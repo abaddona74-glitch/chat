@@ -5,12 +5,36 @@ import React, {
   useEffect,
   useRef,
 } from "react";
+import {
+  Call,
+  CallSlash,
+  CloseCircle,
+  Microphone,
+  MicrophoneSlash,
+  Video,
+  VideoSlash,
+  Screenmirroring,
+  Warning2,
+  Maximize4,
+  DocumentText,
+  VolumeHigh,
+  RecordCircle,
+  Subtitle,
+} from "iconsax-react";
 import { CallStatus, Group, PublicUser } from "../../types";
 import {
   formatCallDuration,
   getInitialLetter,
   normalizeFileUrl,
 } from "../../utils/formatters";
+
+export interface CallCaptionItem {
+  speakerId: string;
+  speakerName: string;
+  text: string;
+  isFinal: boolean;
+  timestamp: number;
+}
 
 export interface CallStatsInfo {
   upKbps: number;
@@ -25,6 +49,8 @@ export interface CallStatsInfo {
   bytesSentTotal: number;
   bytesRecvTotal: number;
   isReconnecting: boolean;
+  reconnectCountdown?: number | null;
+  peerReconnecting?: boolean;
 }
 
 export interface CallEventLog {
@@ -33,12 +59,56 @@ export interface CallEventLog {
   level: "info" | "warn" | "ok" | "err";
 }
 
+function formatCountdown(sec: number | null | undefined): string {
+  if (sec == null) return "";
+  if (sec >= 60) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `(${m}m ${s < 10 ? "0" : ""}${s}s)`;
+  }
+  return `(${sec}s)`;
+}
+
+function StreamVideo({
+  stream,
+  muted,
+  style,
+}: {
+  stream: MediaStream | null;
+  muted?: boolean;
+  style: React.CSSProperties;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
+    if (stream && el.paused) {
+      el.play().catch(() => {});
+    }
+  }, [stream]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted={muted}
+      style={style}
+    />
+  );
+}
+
 interface CallOverlayProps {
   callStatus: CallStatus;
   callMinimized: boolean;
   setCallMinimized: (v: boolean) => void;
   isMobileViewport: boolean;
   sidebarWidth: number;
+  rightPanelOpen?: boolean;
   callStats: CallStatsInfo;
   isSocketConnected: boolean;
   networkOnline: boolean;
@@ -84,6 +154,15 @@ interface CallOverlayProps {
   setScreenFullscreen: (v: boolean) => void;
   localScreenFullscreen: boolean;
   setLocalScreenFullscreen: (v: boolean) => void;
+  forceReconnect?: () => void;
+  isRecordingCall?: boolean;
+  callRecordDurationSec?: number;
+  toggleCallRecording?: () => void;
+  captionsEnabled?: boolean;
+  setCaptionsEnabled?: (v: boolean) => void;
+  captionLang?: "uz-UZ" | "ru-RU" | "en-US";
+  setCaptionLang?: (lang: "uz-UZ" | "ru-RU" | "en-US") => void;
+  activeCaptions?: CallCaptionItem[];
 }
 
 export function CallOverlay({
@@ -92,6 +171,7 @@ export function CallOverlay({
   setCallMinimized,
   isMobileViewport,
   sidebarWidth,
+  rightPanelOpen = false,
   callStats,
   isSocketConnected,
   networkOnline,
@@ -100,6 +180,14 @@ export function CallOverlay({
   callMicMuted,
   toggleCallMicMute,
   stopCall,
+  isRecordingCall,
+  callRecordDurationSec,
+  toggleCallRecording,
+  captionsEnabled = false,
+  setCaptionsEnabled,
+  captionLang = "uz-UZ",
+  setCaptionLang,
+  activeCaptions = [],
   callEvents,
   currentUser,
   users,
@@ -123,6 +211,7 @@ export function CallOverlay({
   setScreenFullscreen,
   localScreenFullscreen,
   setLocalScreenFullscreen,
+  forceReconnect,
 }: CallOverlayProps) {
   // ── CALL WIDGET DRAG & POSITION (Remembers last position) ──
   const [widgetPos, setWidgetPos] = useState<{ x: number; y: number } | null>(() => {
@@ -139,7 +228,7 @@ export function CallOverlay({
           };
         }
       }
-    } catch {}
+    } catch { }
     return null;
   });
 
@@ -193,7 +282,7 @@ export function CallOverlay({
     if (widgetPos) {
       try {
         localStorage.setItem("call_widget_position", JSON.stringify(widgetPos));
-      } catch {}
+      } catch { }
     }
   }, [widgetPos]);
 
@@ -234,6 +323,11 @@ export function CallOverlay({
       ? "#ff9800"
       : "#4caf50";
 
+  const isWideForRightClearance =
+    typeof window !== "undefined" ? window.innerWidth >= 700 : true;
+  const defaultRightOffset =
+    !isMobileViewport && rightPanelOpen && isWideForRightClearance ? 320 : 20;
+
   return (
     <>
       {/* Minimized call strip - centered, not blocking edges */}
@@ -246,20 +340,20 @@ export function CallOverlay({
               ? "50%"
               : `calc(${sidebarWidth}px + 4px + (100vw - ${sidebarWidth}px - 4px) / 2)`,
             transform: "translateX(-50%)",
-            background: "var(--bg)",
+            background: "var(--bg-card, var(--bg, #1b2636))",
             padding: "5px 18px",
             borderRadius: "10px",
-            border: "1px solid var(--line)",
-            zIndex: 9990,
+            border: "1px solid var(--border, var(--line))",
+            zIndex: 150,
             display: "flex",
             alignItems: "center",
             gap: 10,
-            boxShadow: "0 3px 10px rgba(0,0,0,0.25)",
+            boxShadow: "0 6px 18px rgba(0,0,0,0.4)",
             whiteSpace: "nowrap",
             maxWidth: "calc(100vw - 24px)",
           }}
         >
-          <span style={{ fontSize: 14 }}>📞</span>
+          <Call size={16} color="var(--primary, #38bdf8)" variant="Linear" />
           <span
             style={{
               width: 8,
@@ -297,7 +391,8 @@ export function CallOverlay({
                 fontWeight: 600,
               }}
             >
-              Qayta ulanmoqda...
+              {callStats.peerReconnecting ? "Suhbatdosh qayta ulanmoqda" : "Qayta ulanmoqda"}
+              {callStats.reconnectCountdown != null ? ` ${formatCountdown(callStats.reconnectCountdown)}` : "..."}
             </span>
           ) : (
             <span
@@ -319,7 +414,7 @@ export function CallOverlay({
           )}
           <button
             style={{
-              padding: "3px 10px",
+              padding: "4px 10px",
               background: "var(--primary)",
               color: "#fff",
               border: "none",
@@ -327,6 +422,9 @@ export function CallOverlay({
               cursor: "pointer",
               fontWeight: 600,
               fontSize: 12,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
             }}
             onClick={() => setCallMinimized(false)}
           >
@@ -334,7 +432,7 @@ export function CallOverlay({
           </button>
           <button
             style={{
-              padding: "3px 10px",
+              padding: "4px 10px",
               background: callMicMuted
                 ? "var(--danger)"
                 : "var(--panel-hover)",
@@ -344,15 +442,95 @@ export function CallOverlay({
               cursor: "pointer",
               fontWeight: 600,
               fontSize: 12,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
             }}
             onClick={toggleCallMicMute}
-            title={callMicMuted ? "Unmute mic" : "Mute mic"}
+            title={callMicMuted ? "Mikrofonni yoqish (Unmute mic)" : "Mikrofonni o'chirish (Mute mic)"}
           >
+            {callMicMuted ? (
+              <MicrophoneSlash size="14" variant="Bold" color="#fff" />
+            ) : (
+              <Microphone size="14" variant="Linear" color="currentColor" />
+            )}
             {callMicMuted ? "Unmute" : "Mute"}
           </button>
+          {toggleCallRecording && (
+            <button
+              style={{
+                padding: "4px 10px",
+                background: isRecordingCall
+                  ? "rgba(239, 68, 68, 0.25)"
+                  : "var(--panel-hover)",
+                color: isRecordingCall ? "#ef4444" : "var(--text)",
+                border: isRecordingCall
+                  ? "1px solid #ef4444"
+                  : "1px solid var(--line)",
+                borderRadius: 6,
+                cursor: "pointer",
+                fontWeight: 600,
+                fontSize: 12,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleCallRecording();
+              }}
+              title={
+                isRecordingCall
+                  ? "Yozuvni to'xtatish va saqlash"
+                  : "Suhbatni yozib olish (Record call)"
+              }
+            >
+              <RecordCircle
+                size="14"
+                variant={isRecordingCall ? "Bold" : "Linear"}
+                color={isRecordingCall ? "#ef4444" : "currentColor"}
+              />
+              {isRecordingCall
+                ? formatCallDuration(callRecordDurationSec || 0)
+                : "REC"}
+            </button>
+          )}
+          {setCaptionsEnabled && (
+            <button
+              style={{
+                padding: "4px 8px",
+                background: captionsEnabled
+                  ? "rgba(59, 130, 246, 0.25)"
+                  : "var(--panel-hover)",
+                color: captionsEnabled ? "#60a5fa" : "var(--text)",
+                border: captionsEnabled
+                  ? "1px solid #3b82f6"
+                  : "1px solid var(--line)",
+                borderRadius: 6,
+                cursor: "pointer",
+                fontWeight: 600,
+                fontSize: 12,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setCaptionsEnabled(!captionsEnabled);
+              }}
+              title={captionsEnabled ? "Subtitrlarni o'chirish" : "Jonli subtitr (CC)"}
+            >
+              <Subtitle
+                size="14"
+                variant={captionsEnabled ? "Bold" : "Linear"}
+                color={captionsEnabled ? "#60a5fa" : "currentColor"}
+              />
+              CC
+            </button>
+          )}
           <button
             style={{
-              padding: "3px 10px",
+              padding: "4px 10px",
               background: "var(--danger)",
               color: "#fff",
               border: "none",
@@ -360,12 +538,16 @@ export function CallOverlay({
               cursor: "pointer",
               fontWeight: 600,
               fontSize: 12,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
             }}
             onClick={(e) => {
               e.stopPropagation();
               stopCall(false);
             }}
           >
+            <CallSlash size="14" variant="Bold" color="#fff" />
             End
           </button>
         </div>
@@ -380,17 +562,21 @@ export function CallOverlay({
           left: widgetPos ? `${widgetPos.x}px` : undefined,
           top: widgetPos ? `${widgetPos.y}px` : undefined,
           bottom: widgetPos ? undefined : 20,
-          right: widgetPos ? undefined : 20,
-          width: 340,
-          background: "var(--bg-card)",
-          borderRadius: 12,
+          right: widgetPos ? undefined : defaultRightOffset,
+          width: "min(350px, calc(100vw - 24px))",
+          maxWidth: "calc(100vw - 24px)",
+          maxHeight: "calc(100vh - 32px)",
+          overflowY: "auto",
+          background: "var(--bg-card, var(--panel, #1b2636))",
+          isolation: "isolate",
+          borderRadius: 16,
           padding: 16,
-          border: "1px solid var(--line)",
+          border: "1px solid var(--border, var(--line, rgba(255,255,255,0.14)))",
           zIndex: 9999,
           display: callMinimized ? "none" : "flex",
           flexDirection: "column",
           gap: 12,
-          boxShadow: "0 8px 24px rgba(0,0,0,0.3)",
+          boxShadow: "0 16px 44px rgba(0,0,0,0.58), 0 0 0 1px rgba(255,255,255,0.08)",
         }}
       >
         <div
@@ -399,20 +585,58 @@ export function CallOverlay({
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
+            gap: 8,
             cursor: "grab",
             padding: "2px 0",
             userSelect: "none",
           }}
           title="Ushlab surish mumkin (Drag to move)"
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ opacity: 0.45, cursor: "grab", fontSize: 13, userSelect: "none" }}>⠿</span>
-            <strong style={{ color: "var(--text)" }}>Call in progress</strong>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+            <span style={{ opacity: 0.45, cursor: "grab", fontSize: 13, userSelect: "none", flexShrink: 0 }}>⠿</span>
+            <strong
+              style={{
+                color: "var(--text)",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              Call in progress
+            </strong>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             <span style={{ color: "var(--primary)", fontSize: 13 }}>
               {formatCallDuration(callStats.durationSec)}
             </span>
+            {isRecordingCall && (
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "2px 8px",
+                  borderRadius: 12,
+                  background: "rgba(239, 68, 68, 0.2)",
+                  color: "#ef4444",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: "0.5px",
+                }}
+                title="Suhbat yozilmoqda"
+              >
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: "50%",
+                    background: "#ef4444",
+                    boxShadow: "0 0 6px #ef4444",
+                  }}
+                />
+                REC {formatCallDuration(callRecordDurationSec || 0)}
+              </span>
+            )}
             <button
               onClick={() => setCallMinimized(true)}
               style={{
@@ -420,13 +644,14 @@ export function CallOverlay({
                 border: "none",
                 color: "var(--text-muted)",
                 cursor: "pointer",
-                fontSize: 18,
-                lineHeight: 1,
-                padding: "0 2px",
+                padding: "2px",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
               }}
               title="Close"
             >
-              ✕
+              <CloseCircle size="18" variant="Linear" color="currentColor" />
             </button>
           </div>
         </div>
@@ -465,7 +690,7 @@ export function CallOverlay({
             style={{
               color:
                 callStats.iceState === "connected" ||
-                callStats.iceState === "completed"
+                  callStats.iceState === "completed"
                   ? "#4caf50"
                   : callStats.iceState === "failed"
                     ? "#f44336"
@@ -491,31 +716,58 @@ export function CallOverlay({
           <div
             style={{
               padding: "6px 8px",
-              background: "rgba(244,67,54,0.15)",
-              border: "1px solid rgba(244,67,54,0.4)",
+              background: "rgba(244,67,54,0.12)",
+              border: "1px solid rgba(244,67,54,0.3)",
               borderRadius: 6,
               fontSize: 11,
               color: "#f44336",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
             }}
           >
-            ⚠ Hech qanday audio jonatilmayapti! Mikrofon yoki ICE muammosi.
+            <Warning2 size="14" variant="Linear" color="#f44336" />
+            <span>Hech qanday audio jo'natilmayapti (mikrofon yoki tarmoq muammosi)</span>
           </div>
         )}
         {(callStats.iceState === "failed" ||
           callStats.connState === "failed") && (
-          <div
-            style={{
-              padding: "6px 8px",
-              background: "rgba(244,67,54,0.15)",
-              border: "1px solid rgba(244,67,54,0.4)",
-              borderRadius: 6,
-              fontSize: 11,
-              color: "#f44336",
-            }}
-          >
-            ⚠ ICE/Conn FAILED — TURN server yoki tarmoq muammosi.
-          </div>
-        )}
+            <div
+              style={{
+                padding: "6px 8px",
+                background: "rgba(244,67,54,0.12)",
+                border: "1px solid rgba(244,67,54,0.3)",
+                borderRadius: 6,
+                fontSize: 11,
+                color: "#f44336",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+              }}
+            >
+              <Warning2 size="14" variant="Linear" color="#f44336" />
+              <span>Tarmoq uzildi (ICE/Conn failed — TURN yoki tarmoq muammosi)</span>
+              {forceReconnect && (
+                <button
+                  type="button"
+                  onClick={forceReconnect}
+                  style={{
+                    background: "rgba(244,67,54,0.25)",
+                    border: "1px solid rgba(244,67,54,0.6)",
+                    borderRadius: 4,
+                    color: "#fff",
+                    padding: "2px 8px",
+                    fontSize: 11,
+                    cursor: "pointer",
+                    marginLeft: 6,
+                    fontWeight: 600,
+                  }}
+                >
+                  Qayta ulanish
+                </button>
+              )}
+            </div>
+          )}
         {!callGroupId &&
           callStats.isReconnecting &&
           callStats.iceState !== "failed" &&
@@ -528,9 +780,36 @@ export function CallOverlay({
                 borderRadius: 6,
                 fontSize: 11,
                 color: "#ff9800",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
               }}
             >
-              ⏳ Aloqa vaqtincha uzildi. Qayta ulanish kutilmoqda...
+              <Warning2 size="14" variant="Linear" color="#ff9800" />
+              <span>
+                {callStats.peerReconnecting
+                  ? `Suhbatdosh interneti uzildi. Qayta ulanish kutilmoqda... ${formatCountdown(callStats.reconnectCountdown)}`
+                  : `Aloqa vaqtincha uzildi. Qayta ulanmoqda... ${formatCountdown(callStats.reconnectCountdown)}`}
+              </span>
+              {forceReconnect && (
+                <button
+                  type="button"
+                  onClick={forceReconnect}
+                  style={{
+                    background: "rgba(255,152,0,0.3)",
+                    border: "1px solid rgba(255,152,0,0.6)",
+                    borderRadius: 4,
+                    color: "#fff",
+                    padding: "2px 8px",
+                    fontSize: 11,
+                    cursor: "pointer",
+                    marginLeft: 6,
+                    fontWeight: 600,
+                  }}
+                >
+                  Hoziroq qayta ulanish
+                </button>
+              )}
             </div>
           )}
         {callGroupId && (!isSocketConnected || !networkOnline) && (
@@ -564,9 +843,12 @@ export function CallOverlay({
                 color: "var(--text-muted)",
                 cursor: "pointer",
                 userSelect: "none",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
               }}
             >
-              📜 Event log ({callEvents.length})
+              <DocumentText size="13" variant="Linear" /> Event log ({callEvents.length})
             </summary>
             <div
               style={{
@@ -784,19 +1066,26 @@ export function CallOverlay({
                       }}
                     >
                       <span
-                        style={{
-                          fontSize: 12,
-                          userSelect: "none",
-                          lineHeight: 1,
-                          flexShrink: 0,
-                        }}
                         title={
                           isMe
                             ? "Mikrofoningiz balandligi"
                             : "Ishtirokchi ovozi balandligi"
                         }
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: 12,
+                          userSelect: "none",
+                          lineHeight: 1,
+                          flexShrink: 0,
+                        }}
                       >
-                        {isMe ? "🎤" : "🔊"}
+                        {isMe ? (
+                          <Microphone size="13" variant="Linear" color="currentColor" />
+                        ) : (
+                          <VolumeHigh size="13" variant="Linear" color="currentColor" />
+                        )}
                       </span>
                       <input
                         type="range"
@@ -864,11 +1153,11 @@ export function CallOverlay({
                             if (
                               groupAudioContextRef.current &&
                               groupAudioContextRef.current.state ===
-                                "suspended"
+                              "suspended"
                             ) {
                               groupAudioContextRef.current
                                 .resume()
-                                .catch(() => {});
+                                .catch(() => { });
                             }
                           }
                         }}
@@ -945,17 +1234,24 @@ export function CallOverlay({
             cursor: hasVideo ? "pointer" : "default",
           }}
           onClick={() => {
-            if (hasVideo) {
+            if (isRemoteScreenSharing) {
               setScreenFullscreen(true);
+            } else if (isScreenSharing) {
+              setLocalScreenFullscreen(true);
             }
           }}
-          title={isRemoteScreenSharing ? "Katta qilish" : ""}
+          title={isRemoteScreenSharing || isScreenSharing ? "Katta qilish" : ""}
         >
           <video
             ref={remoteVideoRef}
             autoPlay
             playsInline
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              display: isRemoteScreenSharing ? "block" : "none",
+            }}
           />
           <video
             ref={localVideoRef}
@@ -968,18 +1264,29 @@ export function CallOverlay({
                 setLocalScreenFullscreen(true);
               }
             }}
-            style={{
-              width: 100,
-              position: "absolute",
-              bottom: 10,
-              right: 10,
-              borderRadius: 6,
-              border: "2px solid var(--primary)",
-              background: "#000",
-              objectFit: "cover",
-              display: isScreenSharing ? "block" : "none",
-              cursor: isScreenSharing ? "pointer" : "default",
-            }}
+            style={
+              isRemoteScreenSharing
+                ? {
+                    width: 100,
+                    position: "absolute",
+                    bottom: 10,
+                    right: 10,
+                    borderRadius: 6,
+                    border: "2px solid var(--primary)",
+                    background: "#000",
+                    objectFit: "cover",
+                    display: isScreenSharing ? "block" : "none",
+                    cursor: isScreenSharing ? "pointer" : "default",
+                  }
+                : {
+                    width: "100%",
+                    height: "100%",
+                    background: "#000",
+                    objectFit: "cover",
+                    display: isScreenSharing ? "block" : "none",
+                    cursor: isScreenSharing ? "pointer" : "default",
+                  }
+            }
           />
           {isScreenSharing && (
             <div
@@ -993,9 +1300,12 @@ export function CallOverlay({
                 borderRadius: 4,
                 fontSize: 11,
                 pointerEvents: "none",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
               }}
             >
-              ⛶ Katta qilish
+              <Maximize4 size="12" variant="Linear" /> Katta qilish
             </div>
           )}
           {isRemoteScreenSharing && (
@@ -1009,62 +1319,191 @@ export function CallOverlay({
                 padding: "2px 8px",
                 borderRadius: 4,
                 fontSize: 11,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
               }}
             >
-              ⛶ Katta qilish
+              <Maximize4 size="12" variant="Linear" /> Katta qilish
             </div>
           )}
         </div>
 
-        <div style={{ display: "flex", gap: 10 }}>
-          <button
+        {/* ── LIVE SUBTITLES (CAPTIONS) DISPLAY ── */}
+        {captionsEnabled && (
+          <div
             style={{
-              flex: 1,
-              padding: "10px 0",
-              background: callMicMuted
-                ? "var(--danger)"
-                : "var(--panel-hover)",
-              color: callMicMuted ? "#fff" : "var(--text)",
-              border: "1px solid var(--line)",
-              borderRadius: 8,
-              cursor: "pointer",
-              fontWeight: 600,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: activeCaptions.length > 0 ? 6 : 8,
+              padding: "0 2px",
             }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#94a3b8" }}>
+              <span
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: "50%",
+                  background: "#4ade80",
+                  display: "inline-block",
+                  boxShadow: "0 0 6px #4ade80",
+                }}
+              />
+              Jonli subtitr (Live Captions)
+            </div>
+            {setCaptionLang && (
+              <div style={{ display: "flex", gap: 4 }}>
+                {(["uz-UZ", "ru-RU", "en-US"] as const).map((lang) => {
+                  const label = lang === "uz-UZ" ? "UZ" : lang === "ru-RU" ? "RU" : "EN";
+                  const isSel = captionLang === lang;
+                  return (
+                    <button
+                      key={lang}
+                      onClick={() => setCaptionLang(lang)}
+                      style={{
+                        padding: "2px 6px",
+                        fontSize: 10,
+                        fontWeight: isSel ? 700 : 500,
+                        borderRadius: 4,
+                        border: isSel ? "1px solid var(--primary)" : "1px solid rgba(255,255,255,0.1)",
+                        background: isSel ? "var(--primary)" : "rgba(255,255,255,0.05)",
+                        color: isSel ? "#fff" : "var(--text-muted)",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {captionsEnabled && activeCaptions.length > 0 && (
+          <div
+            style={{
+              marginBottom: 10,
+              padding: "8px 12px",
+              borderRadius: 8,
+              background: "#0f172a",
+              border: "1px solid rgba(255, 255, 255, 0.14)",
+              boxShadow: "0 4px 16px rgba(0, 0, 0, 0.35)",
+              display: "flex",
+              flexDirection: "column",
+              gap: 4,
+              maxHeight: 110,
+              overflowY: "auto",
+            }}
+          >
+            {activeCaptions.map((cap, idx) => (
+              <div key={idx} style={{ fontSize: 12, lineHeight: "1.4", wordBreak: "break-word" }}>
+                <span
+                  style={{
+                    fontWeight: 700,
+                    color: cap.speakerId === currentUser?.id ? "#38bdf8" : "#4ade80",
+                    marginRight: 6,
+                  }}
+                >
+                  {cap.speakerName}:
+                </span>
+                <span style={{ color: cap.isFinal ? "#f8fafc" : "#94a3b8", fontStyle: cap.isFinal ? "normal" : "italic" }}>
+                  {cap.text}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="call-overlay-action-bar">
+          <button
+            type="button"
+            className={`call-ctrl-btn ${callMicMuted ? "muted" : "default"}`}
             onClick={toggleCallMicMute}
+            title={callMicMuted ? "Mikrofonni yoqish (Unmute)" : "Mikrofonni o'chirish (Mute)"}
           >
-            {callMicMuted ? "Unmute" : "Mute"}
+            <div className="call-ctrl-icon-wrap">
+              {callMicMuted ? (
+                <MicrophoneSlash size="20" variant="Bold" color="#ef4444" />
+              ) : (
+                <Microphone size="20" variant="Linear" color="currentColor" />
+              )}
+            </div>
+            <span className="call-ctrl-label">{callMicMuted ? "Unmute" : "Mute"}</span>
           </button>
+
+          {toggleCallRecording && (
+            <button
+              type="button"
+              className={`call-ctrl-btn ${isRecordingCall ? "recording" : "default"}`}
+              onClick={toggleCallRecording}
+              title={
+                isRecordingCall
+                  ? "Yozib olishni to'xtatish va saqlash"
+                  : "Suhbatni yozib olish (Record call)"
+              }
+            >
+              <div className="call-ctrl-icon-wrap">
+                <RecordCircle
+                  size="20"
+                  variant={isRecordingCall ? "Bold" : "Linear"}
+                  color={isRecordingCall ? "#ef4444" : "currentColor"}
+                />
+              </div>
+              <span className="call-ctrl-label">
+                {isRecordingCall
+                  ? (callRecordDurationSec ? formatCallDuration(callRecordDurationSec) : "REC")
+                  : "Record"}
+              </span>
+            </button>
+          )}
+
+          {setCaptionsEnabled && (
+            <button
+              type="button"
+              className={`call-ctrl-btn ${captionsEnabled ? "active-blue" : "default"}`}
+              onClick={() => setCaptionsEnabled(!captionsEnabled)}
+              title={captionsEnabled ? "Subtitrlarni o'chirish" : "Jonli subtitr (CC)"}
+            >
+              <div className="call-ctrl-icon-wrap">
+                <Subtitle
+                  size="20"
+                  variant={captionsEnabled ? "Bold" : "Linear"}
+                  color={captionsEnabled ? "#38bdf8" : "currentColor"}
+                />
+              </div>
+              <span className="call-ctrl-label">CC</span>
+            </button>
+          )}
+
           <button
-            style={{
-              flex: 1,
-              padding: "10px 0",
-              background: isScreenSharing
-                ? "var(--danger)"
-                : "var(--primary)",
-              color: "#fff",
-              border: "none",
-              borderRadius: 8,
-              cursor: "pointer",
-              fontWeight: 600,
-            }}
+            type="button"
+            className={`call-ctrl-btn ${isScreenSharing ? "active-green" : "default"}`}
             onClick={toggleScreenShare}
+            title={isScreenSharing ? "Ekran ulashishni to'xtatish" : "Ekranni ulashish (Share screen)"}
           >
-            {isScreenSharing ? "Stop sharing" : "Share screen"}
+            <div className="call-ctrl-icon-wrap">
+              <Screenmirroring
+                size="20"
+                variant={isScreenSharing ? "Bold" : "Linear"}
+                color={isScreenSharing ? "#10b981" : "currentColor"}
+              />
+            </div>
+            <span className="call-ctrl-label">{isScreenSharing ? "Stop" : "Share"}</span>
           </button>
+
           <button
-            style={{
-              flex: 1,
-              padding: "10px 0",
-              background: "var(--danger)",
-              color: "#fff",
-              border: "none",
-              borderRadius: 8,
-              cursor: "pointer",
-              fontWeight: 600,
-            }}
+            type="button"
+            className="call-ctrl-btn end-call"
             onClick={() => stopCall(false)}
+            title="Qo'ng'iroqni tugatish (End call)"
           >
-            End call
+            <div className="call-ctrl-icon-wrap">
+              <CallSlash size="20" variant="Bold" color="#ffffff" />
+            </div>
+            <span className="call-ctrl-label">End</span>
           </button>
         </div>
       </div>
@@ -1085,7 +1524,7 @@ export function CallOverlay({
         >
           <div
             style={{
-              background: "rgba(0,0,0,0.85)",
+              background: "rgba(15,23,42,0.92)",
               color: "#fff",
               padding: "8px 20px",
               borderRadius: "0 0 12px 12px",
@@ -1094,10 +1533,9 @@ export function CallOverlay({
               gap: 12,
               pointerEvents: "auto",
               boxShadow: "0 4px 16px rgba(0,0,0,0.4)",
-              backdropFilter: "blur(8px)",
             }}
           >
-            <span style={{ fontSize: 14 }}>🖥️</span>
+            <Screenmirroring size="18" variant="Linear" color="#38bdf8" />
             <span style={{ fontSize: 13, fontWeight: 600 }}>
               Ekran ulashilmoqda
             </span>
@@ -1132,15 +1570,9 @@ export function CallOverlay({
             flexDirection: "column",
           }}
         >
-          <video
-            autoPlay
-            playsInline
+          <StreamVideo
+            stream={localScreenStreamRef.current}
             muted
-            ref={(el) => {
-              if (el && localScreenStreamRef.current) {
-                el.srcObject = localScreenStreamRef.current;
-              }
-            }}
             style={{
               flex: 1,
               width: "100%",
@@ -1162,17 +1594,19 @@ export function CallOverlay({
               onClick={() => setLocalScreenFullscreen(false)}
               style={{
                 padding: "8px 16px",
-                background: "rgba(255,255,255,0.15)",
+                background: "rgba(15,23,42,0.78)",
                 color: "#fff",
                 border: "1px solid rgba(255,255,255,0.3)",
                 borderRadius: 8,
                 cursor: "pointer",
                 fontWeight: 600,
                 fontSize: 14,
-                backdropFilter: "blur(8px)",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
               }}
             >
-              ✕ Yopish
+              <CloseCircle size="16" variant="Linear" /> Yopish
             </button>
             <button
               onClick={toggleScreenShare}
@@ -1209,14 +1643,8 @@ export function CallOverlay({
               flexDirection: "column",
             }}
           >
-            <video
-              autoPlay
-              playsInline
-              ref={(el) => {
-                if (el && remoteVideoRef.current) {
-                  el.srcObject = remoteVideoRef.current.srcObject;
-                }
-              }}
+            <StreamVideo
+              stream={(remoteVideoRef.current?.srcObject as MediaStream | null) ?? null}
               style={{
                 flex: 1,
                 width: "100%",
@@ -1238,17 +1666,19 @@ export function CallOverlay({
                 onClick={() => setScreenFullscreen(false)}
                 style={{
                   padding: "8px 16px",
-                  background: "rgba(255,255,255,0.15)",
+                  background: "rgba(15,23,42,0.78)",
                   color: "#fff",
                   border: "1px solid rgba(255,255,255,0.3)",
                   borderRadius: 8,
                   cursor: "pointer",
                   fontWeight: 600,
                   fontSize: 14,
-                  backdropFilter: "blur(8px)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
                 }}
               >
-                ✕ Yopish
+                <CloseCircle size="16" variant="Linear" /> Yopish
               </button>
               <button
                 onClick={() => stopCall(false)}

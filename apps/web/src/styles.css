@@ -17,6 +17,15 @@
   --bubble-mine-text: #ffffff;
   --bubble-theirs: #e4e6eb;
   --bubble-theirs-text: #1a1a1a;
+  --bg-primary: #f0f2f5;
+  --bg-secondary: #ffffff;
+  --bg-card: #ffffff;
+  --border: #e4e6eb;
+  --primary: #0e7c66;
+  --hover: rgba(0, 0, 0, 0.04);
+  --text-muted: #65676b;
+  --text-primary: #1a1a1a;
+  --text-secondary: #65676b;
   --tab-bar-height: 56px;
   --header-height: 56px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -1975,6 +1984,15 @@ input:focus, select:focus, textarea:focus {
   --bubble-mine-text: #ffffff;
   --bubble-theirs: #263849;
   --bubble-theirs-text: #e1e8ef;
+  --bg-primary: #17212b;
+  --bg-secondary: #1e2c3a;
+  --bg-card: #1b2636;
+  --border: #2b3d4f;
+  --primary: #0e7c66;
+  --hover: rgba(255, 255, 255, 0.04);
+  --text-muted: #8899a6;
+  --text-primary: #e1e8ef;
+  --text-secondary: #8899a6;
 }
 
 .dark body,

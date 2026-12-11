@@ -6,6 +6,7 @@ import {
   Setting2,
   Lock1,
   LogoutCurve,
+  UserAdd,
 } from "iconsax-react";
 import { OpenInstagramWindow } from "../../platform/bridge";
 import { API_URL } from "../../lib/api";
@@ -21,6 +22,8 @@ export interface BurgerMenuProps {
     React.SetStateAction<Record<string, true>>
   >;
   onOpenMyProfile: () => void;
+  onOpenAddFriend: () => void;
+  incomingFriendRequestsCount?: number;
   onOpenCreateGroup: () => void;
   onOpenSavedMessages: () => void;
   onOpenSettings: () => void;
@@ -39,6 +42,8 @@ export function BurgerMenu(props: BurgerMenuProps) {
     brokenAvatarIds,
     setBrokenAvatarIds,
     onOpenMyProfile,
+    onOpenAddFriend,
+    incomingFriendRequestsCount,
     onOpenCreateGroup,
     onOpenSavedMessages,
     onOpenSettings,
@@ -95,6 +100,33 @@ export function BurgerMenu(props: BurgerMenuProps) {
         </div>
 
         <div className="sidebar-menu">
+          <button
+            className="sidebar-menu-item"
+            onClick={() => {
+              onOpenAddFriend();
+              onClose();
+            }}
+          >
+            <UserAdd size="20" variant="Linear" />
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flex: 1 }}>
+              <span>Add Friend</span>
+              {(incomingFriendRequestsCount || 0) > 0 && (
+                <span
+                  style={{
+                    background: "#f43f5e",
+                    color: "#ffffff",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    padding: "1px 6px",
+                    borderRadius: "10px",
+                    marginLeft: "6px",
+                  }}
+                >
+                  {incomingFriendRequestsCount}
+                </span>
+              )}
+            </div>
+          </button>
           <button
             className="sidebar-menu-item"
             onClick={() => {

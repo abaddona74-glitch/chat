@@ -892,7 +892,7 @@ router.get("/me", authRequired, async (req, res) => {
   });
 
   if (!user) {
-    return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
+    return res.status(401).json({ message: "Session eskirgan yoki foydalanuvchi topilmadi." });
   }
 
   return res.json({ user: toPublicUser(user) });
@@ -903,7 +903,7 @@ router.post("/2fa/setup", authRequired, async (req, res) => {
     where: { id: req.user!.id }
   });
   if (!user) {
-    return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
+    return res.status(401).json({ message: "Session eskirgan yoki foydalanuvchi topilmadi." });
   }
 
   const secret = speakeasy.generateSecret({

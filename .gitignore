@@ -28,3 +28,5 @@ env-backup.zip
 *.zip
 scratch/
 test-results/
+.venv/
+graphify-out/

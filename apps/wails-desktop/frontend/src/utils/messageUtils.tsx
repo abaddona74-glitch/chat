@@ -1,4 +1,5 @@
 import React from "react";
+import { Call, CallSlash, Location } from "iconsax-react";
 import { Message } from "../types";
 import {
   normalizeLegacyCallLogText,
@@ -21,9 +22,49 @@ import {
 
 export { extractMusicTitle };
 
+export interface CallLogInfo {
+  isCall: boolean;
+  isMissed: boolean;
+  label: string;
+}
+
+export function parseCallLogMessage(text?: string | null): CallLogInfo | null {
+  if (!text) return null;
+  const raw = text.trim();
+  const normalized = normalizeLegacyCallLogText(raw).trim();
+
+  // Missed call patterns: "Missed call", "📞 Missed call", "O'tkazib yuborilgan qo'ng'iroq"
+  const missedMatch = normalized.match(/^(?:📞\s*)?(Missed call|O'tkazib yuborilgan qo'ng'iroq|Qo'ng'iroq javobsiz qoldi)(.*)$/i);
+  if (missedMatch) {
+    return {
+      isCall: true,
+      isMissed: true,
+      label: "Missed call" + (missedMatch[2] ? missedMatch[2].trim() : ""),
+    };
+  }
+
+  // Ended call patterns: "Call ended • 34s", "Call ended", "Qo'ng'iroq yakunlandi"
+  const endedMatch = normalized.match(/^(?:📞\s*)?(Call ended(?:\s*•\s*.*)?|Qo'ng'iroq yakunlandi(?:\s*•\s*.*)?)$/i);
+  if (endedMatch) {
+    const cleanLabel = endedMatch[1].replace(/^📞\s*/, "").trim();
+    return {
+      isCall: true,
+      isMissed: false,
+      label: cleanLabel,
+    };
+  }
+
+  return null;
+}
+
 export function buildMessagePreview(message: Message) {
   if (message.type === "TEXT") {
-    return message.text ?? "Text";
+    const raw = message.text ?? "";
+    const callLog = parseCallLogMessage(raw);
+    if (callLog) {
+      return callLog.label;
+    }
+    return raw || "Text";
   }
   if (message.type === "LOCATION") {
     return "Location yuborildi";
@@ -240,8 +281,22 @@ export function renderMessage(
   voiceQueue?: { id: string; src: string; durationSec?: number | null }[],
 ) {
   if (message.type === "TEXT") {
+    const raw = message.text ?? "";
+    const callLog = parseCallLogMessage(raw);
+    if (callLog) {
+      return (
+        <div className={`call-log-bubble-content ${callLog.isMissed ? "missed" : "ended"}`}>
+          {callLog.isMissed ? (
+            <CallSlash size={16} color="currentColor" variant="Linear" className="call-log-icon" />
+          ) : (
+            <Call size={16} color="currentColor" variant="Linear" className="call-log-icon" />
+          )}
+          <span className="call-log-text">{callLog.label}</span>
+        </div>
+      );
+    }
     return renderTextWithLinks(
-      normalizeLegacyCallLogText(message.text ?? ""),
+      normalizeLegacyCallLogText(raw),
       onMentionClick,
     );
   }
@@ -249,7 +304,11 @@ export function renderMessage(
     const lat = Number(message.latitude);
     const lng = Number(message.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      return <span>📍 Location yuborildi</span>;
+      return (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+          <Location size={14} variant="Linear" /> Location yuborildi
+        </span>
+      );
     }
 
     const mapUrl = `https://www.google.com/maps?q=${lat},${lng}`;
@@ -274,8 +333,9 @@ export function renderMessage(
           target="_blank"
           rel="noreferrer"
           className="location-preview-caption"
+          style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
         >
-          📍 {lat.toFixed(5)}, {lng.toFixed(5)}
+          <Location size={14} variant="Linear" /> {lat.toFixed(5)}, {lng.toFixed(5)}
         </a>
       </div>
     );

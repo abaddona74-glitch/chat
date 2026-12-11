@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Clock, Flash, Setting2, Timer1 } from "iconsax-react";
 
 interface ScheduleModalProps {
   isOpen: boolean;
@@ -62,19 +63,19 @@ export function ScheduleModal({ isOpen, onClose, onConfirm }: ScheduleModalProps
         style={{
           background: "var(--layout, #1e2c3a)",
           color: "var(--text, #e1e8ef)",
-          borderRadius: 18,
+          borderRadius: 16,
           padding: 24,
           maxWidth: 430,
           width: "92%",
-          boxShadow: "0 16px 40px rgba(0,0,0,0.55)",
+          boxShadow: "0 16px 36px rgba(0,0,0,0.4)",
           border: "1px solid rgba(255,255,255,0.08)",
           animation: "modalFadeIn 0.15s ease-out",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-          <span style={{ fontSize: 26 }}>⏱️</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
+          <Clock size={26} color="var(--accent, #0e7c66)" variant="Linear" />
           <div>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
+            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>
               Xabarni timer orqali yuborish
             </h3>
             <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "rgba(225,232,239,0.7)" }}>
@@ -91,7 +92,7 @@ export function ScheduleModal({ isOpen, onClose, onConfirm }: ScheduleModalProps
             gap: 6,
             background: "rgba(0,0,0,0.25)",
             padding: 4,
-            borderRadius: 12,
+            borderRadius: 10,
             marginBottom: 16,
             border: "1px solid rgba(255,255,255,0.06)",
           }}
@@ -101,34 +102,42 @@ export function ScheduleModal({ isOpen, onClose, onConfirm }: ScheduleModalProps
             onClick={() => setActiveTab("preset")}
             style={{
               padding: "8px 12px",
-              borderRadius: 9,
+              borderRadius: 8,
               border: "none",
               fontSize: 13,
-              fontWeight: 600,
+              fontWeight: 500,
               cursor: "pointer",
               background: activeTab === "preset" ? "var(--accent, #0e7c66)" : "transparent",
               color: activeTab === "preset" ? "#ffffff" : "rgba(225,232,239,0.65)",
               transition: "all 0.15s ease",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
             }}
           >
-            ⚡ Tezkor muddatlar
+            <Flash size={15} variant="Linear" /> Tezkor muddatlar
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("custom")}
             style={{
               padding: "8px 12px",
-              borderRadius: 9,
+              borderRadius: 8,
               border: "none",
               fontSize: 13,
-              fontWeight: 600,
+              fontWeight: 500,
               cursor: "pointer",
               background: activeTab === "custom" ? "var(--accent, #0e7c66)" : "transparent",
               color: activeTab === "custom" ? "#ffffff" : "rgba(225,232,239,0.65)",
               transition: "all 0.15s ease",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
             }}
           >
-            ⚙️ O'zingiz belgilang
+            <Setting2 size={15} variant="Linear" /> O'zingiz belgilang
           </button>
         </div>
 
@@ -252,7 +261,7 @@ export function ScheduleModal({ isOpen, onClose, onConfirm }: ScheduleModalProps
             marginBottom: 20,
           }}
         >
-          <span>⏳</span>
+          <Timer1 size={18} variant="Linear" color="var(--accent, #0e7c66)" />
           <div>
             Xabar <strong>{getComputedDisplay()}</strong>dan keyin yuboriladi.
           </div>
@@ -267,15 +276,19 @@ export function ScheduleModal({ isOpen, onClose, onConfirm }: ScheduleModalProps
               flex: 1,
               padding: "11px 16px",
               borderRadius: 10,
-              fontWeight: 600,
+              fontWeight: 500,
               fontSize: 14,
               cursor: "pointer",
               background: "var(--accent, #0e7c66)",
               color: "#fff",
               border: "none",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
             }}
           >
-            ⏱️ Taymerni boshlash
+            <Clock size={16} variant="Linear" /> Taymerni boshlash
           </button>
           <button
             type="button"

@@ -35,12 +35,14 @@ var (
 	procEnumWindows              = user32.NewProc("EnumWindows")
 	procGetWindowTextW           = user32.NewProc("GetWindowTextW")
 	procIsWindowVisible          = user32.NewProc("IsWindowVisible")
+	procGetLastInputInfo         = user32.NewProc("GetLastInputInfo")
+	procGetTickCount64           = kernel32.NewProc("GetTickCount64")
 
-	winmm         = syscall.NewLazyDLL("winmm.dll")
-	procPlaySound = winmm.NewProc("PlaySoundW")
-	dwmapi                  = syscall.NewLazyDLL("dwmapi.dll")
+	winmm                     = syscall.NewLazyDLL("winmm.dll")
+	procPlaySound             = winmm.NewProc("PlaySoundW")
+	dwmapi                    = syscall.NewLazyDLL("dwmapi.dll")
 	procDwmSetWindowAttribute = dwmapi.NewProc("DwmSetWindowAttribute")
-	xmlEscaper    = strings.NewReplacer(
+	xmlEscaper                = strings.NewReplacer(
 		"&", "&amp;",
 		"<", "&lt;",
 		">", "&gt;",
@@ -51,16 +53,17 @@ var (
 
 // App struct - main backend, all methods exposed to React frontend
 type App struct {
-	ctx         context.Context
-	closeToTray bool
+	ctx                      context.Context
+	closeToTray              bool
 	launchMinimizedOnStartup bool
-	appName     string
-	exePath     string
-	isToastMode bool
-	isUpdating  bool
-	toastTitle  string
-	toastBody   string
-	toastTarget string
+	isWindowHidden           bool
+	appName                  string
+	exePath                  string
+	isToastMode              bool
+	isUpdating               bool
+	toastTitle               string
+	toastBody                string
+	toastTarget              string
 }
 
 func hasStartupMinimizedArg() bool {
@@ -82,9 +85,11 @@ func (a *App) startupCommand() string {
 // NewApp creates a new App application struct
 func NewApp() *App {
 	exe, _ := os.Executable()
+	minimized := hasStartupMinimizedArg()
 	return &App{
 		closeToTray:              true,
-		launchMinimizedOnStartup: hasStartupMinimizedArg(),
+		launchMinimizedOnStartup: minimized,
+		isWindowHidden:           minimized,
 		appName:                  "ChatDesktop",
 		exePath:                  exe,
 	}
@@ -111,6 +116,7 @@ func (a *App) startup(ctx context.Context) {
 	go a.applyWindowCaptionTheme()
 	go a.startActivityMonitor()
 	if a.launchMinimizedOnStartup {
+		a.isWindowHidden = true
 		runtime.WindowHide(ctx)
 	}
 }
@@ -208,6 +214,7 @@ func (a *App) beforeClose(ctx context.Context) (prevent bool) {
 		return false // allow close during update
 	}
 	if a.closeToTray {
+		a.isWindowHidden = true
 		runtime.WindowHide(ctx)
 		return true // prevent close, hide instead
 	}
@@ -282,13 +289,41 @@ func (a *App) IsWindowFocused() bool {
 
 // MinimizeToTray hides the main window (minimize to system tray)
 func (a *App) MinimizeToTray() bool {
+	a.isWindowHidden = true
 	runtime.WindowHide(a.ctx)
 	return true
 }
 
 // ShowWindow brings the window back from tray
 func (a *App) ShowWindow() {
+	a.isWindowHidden = false
 	runtime.WindowShow(a.ctx)
+}
+
+// IsWindowHidden returns true if the main window is currently hidden in tray
+func (a *App) IsWindowHidden() bool {
+	return a.isWindowHidden
+}
+
+type lastInputInfo struct {
+	cbSize uint32
+	dwTime uint32
+}
+
+// GetSystemIdleTimeMs returns milliseconds since last user input across the entire OS (Windows)
+func (a *App) GetSystemIdleTimeMs() int64 {
+	var lii lastInputInfo
+	lii.cbSize = uint32(unsafe.Sizeof(lii))
+
+	r1, _, _ := procGetLastInputInfo.Call(uintptr(unsafe.Pointer(&lii)))
+	if r1 == 0 {
+		return 0
+	}
+
+	tick, _, _ := procGetTickCount64.Call()
+	currentTick := uint32(tick & 0xFFFFFFFF)
+	idleMs := currentTick - lii.dwTime
+	return int64(idleMs)
 }
 
 // FocusMainWindow restores and focuses the primary Chat Desktop window.
@@ -732,7 +767,7 @@ if ($null -ne $lat) {
 // ProxyConfig holds the proxy settings
 type ProxyConfig struct {
 	Enabled bool   `json:"enabled"`
-	Type    string `json:"type"`    // "http", "socks5"
+	Type    string `json:"type"` // "http", "socks5"
 	Host    string `json:"host"`
 	Port    string `json:"port"`
 }
@@ -874,11 +909,11 @@ func applyProxyFromConfig() {
 	fmt.Println("[Proxy] Applied:", proxyURL)
 }
 
-// FetchPublicIp fetches the public IP, using proxy if configured
-func (a *App) FetchPublicIp() map[string]interface{} {
+// buildPublicIpClient creates an HTTP client for public IP checks with optional proxy and fast IPv4 dialing.
+func (a *App) buildPublicIpClient(timeout time.Duration) (*http.Client, error) {
 	cfg := a.GetProxyConfig()
+	dialer := &net.Dialer{Timeout: 4 * time.Second}
 
-	var client *http.Client
 	if cfg.Enabled && cfg.Host != "" && cfg.Port != "" {
 		var proxyURL string
 		switch cfg.Type {
@@ -889,35 +924,116 @@ func (a *App) FetchPublicIp() map[string]interface{} {
 		}
 		parsed, err := url.Parse(proxyURL)
 		if err != nil {
-			return map[string]interface{}{"error": "Invalid proxy URL: " + err.Error()}
+			return nil, fmt.Errorf("invalid proxy URL: %w", err)
 		}
 		transport := &http.Transport{
-			Proxy: http.ProxyURL(parsed),
-			DialContext: (&net.Dialer{
-				Timeout: 10 * time.Second,
-			}).DialContext,
+			Proxy:       http.ProxyURL(parsed),
+			DialContext: dialer.DialContext,
 		}
-		client = &http.Client{Transport: transport, Timeout: 15 * time.Second}
-	} else {
-		client = &http.Client{Timeout: 10 * time.Second}
+		return &http.Client{Transport: transport, Timeout: timeout}, nil
 	}
 
-	resp, err := client.Get("https://api.ipify.org?format=json")
+	// Prefer IPv4 directly so broken/stalled IPv6 routes don't trigger client header timeouts.
+	transport := &http.Transport{
+		DialContext: func(ctx context.Context, _ string, addr string) (net.Conn, error) {
+			return dialer.DialContext(ctx, "tcp4", addr)
+		},
+	}
+	return &http.Client{Transport: transport, Timeout: timeout}, nil
+}
+
+// FetchPublicIp fetches the public IP by racing multiple providers, using proxy if configured.
+func (a *App) FetchPublicIp() map[string]interface{} {
+	endpoints := []string{
+		"https://checkip.amazonaws.com",
+		"https://api.ipify.org?format=json",
+		"https://ifconfig.me/ip",
+		"https://ipinfo.io/ip",
+	}
+
+	timeout := 6 * time.Second
+	if cfg := a.GetProxyConfig(); cfg.Enabled && cfg.Host != "" {
+		timeout = 8 * time.Second
+	}
+
+	client, err := a.buildPublicIpClient(timeout)
 	if err != nil {
-		return map[string]interface{}{"error": "Request failed: " + err.Error()}
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return map[string]interface{}{"error": "Read failed: " + err.Error()}
+		return map[string]interface{}{"error": err.Error()}
 	}
 
-	var result map[string]interface{}
-	if err := json.Unmarshal(body, &result); err != nil {
-		return map[string]interface{}{"ip": strings.TrimSpace(string(body))}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	ipCh := make(chan string, 1)
+	var errMu sync.Mutex
+	var errs []string
+	var wg sync.WaitGroup
+
+	for _, endpoint := range endpoints {
+		wg.Add(1)
+		go func(ep string) {
+			defer wg.Done()
+			req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, ep, nil)
+			if reqErr != nil {
+				return
+			}
+			req.Header.Set("User-Agent", "ChatDesktop/1.0")
+			resp, doErr := client.Do(req)
+			if doErr != nil {
+				errMu.Lock()
+				errs = append(errs, doErr.Error())
+				errMu.Unlock()
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+				return
+			}
+
+			body, readErr := io.ReadAll(io.LimitReader(resp.Body, 4096))
+			if readErr != nil {
+				return
+			}
+			raw := strings.TrimSpace(string(body))
+			candidate := raw
+			if strings.HasPrefix(raw, "{") {
+				var decoded struct {
+					IP string `json:"ip"`
+				}
+				if jsonErr := json.Unmarshal(body, &decoded); jsonErr == nil && decoded.IP != "" {
+					candidate = strings.TrimSpace(decoded.IP)
+				}
+			}
+			if parsed := net.ParseIP(candidate); parsed != nil {
+				select {
+				case ipCh <- parsed.String():
+					cancel()
+				default:
+				}
+			}
+		}(endpoint)
 	}
-	return result
+
+	doneCh := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(doneCh)
+	}()
+
+	select {
+	case ip := <-ipCh:
+		return map[string]interface{}{"ip": ip}
+	case <-doneCh:
+		select {
+		case ip := <-ipCh:
+			return map[string]interface{}{"ip": ip}
+		default:
+			if len(errs) > 0 {
+				fmt.Printf("[Network] FetchPublicIp failed across all providers: %s\n", strings.Join(errs, " | "))
+			}
+			return map[string]interface{}{"error": "Aniqlanmadi (tarmoq javob bermadi)"}
+		}
+	}
 }
 
 // GetAppliedProxy returns the currently applied proxy info for debugging
@@ -939,8 +1055,10 @@ type ZeroTierNetwork struct {
 func (a *App) GetZeroTierNetworks() []ZeroTierNetwork {
 	networks := make([]ZeroTierNetwork, 0)
 
-	// 1. Try zerotier-cli -j listnetworks (best source: includes network name, ID, and IPs)
-	cmd := exec.Command("zerotier-cli", "-j", "listnetworks")
+	// 1. Try zerotier-cli -j listnetworks with a bounded timeout so UI refresh never hangs
+	ztCtx, ztCancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer ztCancel()
+	cmd := exec.CommandContext(ztCtx, "zerotier-cli", "-j", "listnetworks")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	output, err := cmd.Output()
 	if err == nil && len(output) > 0 {
@@ -1030,7 +1148,7 @@ func (a *App) GetZeroTierNetworks() []ZeroTierNetwork {
 	return networks
 }
 
-// findAndFocusInstagramWindow looks for an already-open Instagram browser window and brings it to the front.
+// findAndFocusInstagramWindow looks for an already-open standalone Instagram app window and brings it to the front.
 func findAndFocusInstagramWindow() bool {
 	var foundHwnd uintptr
 	cb := syscall.NewCallback(func(hwnd uintptr, lParam uintptr) uintptr {
@@ -1042,7 +1160,13 @@ func findAndFocusInstagramWindow() bool {
 		textLen, _, _ := procGetWindowTextW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), 256)
 		if textLen > 0 {
 			title := strings.ToLower(syscall.UTF16ToString(buf))
-			if strings.Contains(title, "instagram") {
+			// Only match standalone Instagram app window, NOT regular browser tabs like "Instagram - Google Chrome"
+			if strings.Contains(title, "instagram") &&
+				!strings.Contains(title, "google chrome") &&
+				!strings.Contains(title, "microsoft edge") &&
+				!strings.Contains(title, "brave") &&
+				!strings.Contains(title, "firefox") &&
+				!strings.Contains(title, "opera") {
 				foundHwnd = hwnd
 				return 0
 			}
@@ -1088,6 +1212,7 @@ func (a *App) OpenInstagramWindow() error {
 	_ = os.Remove(filepath.Join(profileDir, "SingletonLock"))
 	_ = os.Remove(filepath.Join(profileDir, "SingletonCookie"))
 	_ = os.Remove(filepath.Join(profileDir, "SingletonSocket"))
+	_ = os.Remove(filepath.Join(profileDir, "lockfile"))
 
 	candidates := []string{
 		filepath.Join(os.Getenv("ProgramFiles"), "Google", "Chrome", "Application", "chrome.exe"),
@@ -1140,11 +1265,13 @@ func (a *App) OpenInstagramWindow() error {
 		"--no-default-browser-check",
 		"--disable-background-mode",
 		"--disable-features=Translate",
-		"--enable-features=NetworkService,NetworkServiceInProcess",
 		"--new-window",
 	}
 
 	cmd := exec.Command(browserExe, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		CreationFlags: 0x00000008, // DETACHED_PROCESS
+	}
 	return cmd.Start()
 }
 
@@ -1492,6 +1619,156 @@ type DetectedActivity struct {
 	Details string `json:"details"`
 }
 
+var popularSteamAppIDs = map[uint32]string{
+	570:     "Dota 2",
+	730:     "Counter-Strike 2",
+	578080:  "PUBG: BATTLEGROUNDS",
+	1172470: "Apex Legends",
+	271590:  "GTA V",
+	252490:  "Rust",
+	1086940: "Baldur's Gate 3",
+	1091500: "Cyberpunk 2077",
+	2358720: "Black Myth: Wukong",
+	1422450: "Deadlock",
+	553850:  "Helldivers 2",
+	1623730: "Palworld",
+	1245620: "Elden Ring",
+	105600:  "Terraria",
+	230410:  "Warframe",
+	359550:  "Rainbow Six Siege",
+	440:     "Team Fortress 2",
+	550:     "Left 4 Dead 2",
+	227300:  "Euro Truck Simulator 2",
+	1551360: "Forza Horizon 5",
+	2195250: "EA SPORTS FC 24",
+	2669320: "EA SPORTS FC 25",
+	739630:  "Phasmophobia",
+	1966720: "Lethal Company",
+	292030:  "The Witcher 3: Wild Hunt",
+	1144200: "Ready or Not",
+	236390:  "War Thunder",
+	413150:  "Stardew Valley",
+	4000:    "Garry's Mod",
+	218620:  "PAYDAY 2",
+	346110:  "ARK: Survival Evolved",
+	252950:  "Rocket League",
+	1145360: "Hades",
+	2124490: "Silent Hill 2",
+	892970:  "Valheim",
+	1172620: "Sea of Thieves",
+	962130:  "Grounded",
+	1817070: "Marvel's Spider-Man Remastered",
+	990080:  "Hogwarts Legacy",
+	1203220: "NARAKA: BLADEPOINT",
+	1938090: "Call of Duty",
+	2050650: "Resident Evil 4",
+	1774580: "STAR WARS Jedi: Survivor",
+	1238810: "Battlefield 2042",
+	107410:  "Arma 3",
+	281990:  "Stellaris",
+	289070:  "Sid Meier's Civilization VI",
+	1904540: "Football Manager 2024",
+	39210:   "FINAL FANTASY XIV Online",
+	306130:  "The Elder Scrolls Online",
+	489830:  "Skyrim Special Edition",
+	242760:  "The Forest",
+	1326470: "Sons of the Forest",
+}
+
+func parseManifestGameName(manifestPath string) string {
+	data, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return ""
+	}
+	content := string(data)
+	nameIdx := strings.Index(strings.ToLower(content), `"name"`)
+	if nameIdx == -1 {
+		return ""
+	}
+	sub := content[nameIdx+6:]
+	firstQuote := strings.Index(sub, `"`)
+	if firstQuote == -1 {
+		return ""
+	}
+	secondQuote := strings.Index(sub[firstQuote+1:], `"`)
+	if secondQuote == -1 {
+		return ""
+	}
+	return strings.TrimSpace(sub[firstQuote+1 : firstQuote+1+secondQuote])
+}
+
+func getSteamGameNameFromManifests(steamPath string, appID uint32) string {
+	// 1. Check main steamapps
+	mainManifest := filepath.Join(steamPath, "steamapps", fmt.Sprintf("appmanifest_%d.acf", appID))
+	if name := parseManifestGameName(mainManifest); name != "" {
+		return name
+	}
+
+	// 2. Parse libraryfolders.vdf for extra library paths
+	vdfPath := filepath.Join(steamPath, "steamapps", "libraryfolders.vdf")
+	vdfData, err := os.ReadFile(vdfPath)
+	if err == nil {
+		lines := strings.Split(string(vdfData), "\n")
+		for _, line := range lines {
+			trimmed := strings.TrimSpace(line)
+			if strings.HasPrefix(strings.ToLower(trimmed), `"path"`) {
+				parts := strings.SplitN(trimmed, `"`, 5)
+				if len(parts) >= 4 {
+					libPath := strings.ReplaceAll(parts[3], `\\`, `\`)
+					manifest := filepath.Join(libPath, "steamapps", fmt.Sprintf("appmanifest_%d.acf", appID))
+					if name := parseManifestGameName(manifest); name != "" {
+						return name
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func getSteamRunningGame() *DetectedActivity {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Valve\Steam`, registry.QUERY_VALUE)
+	if err != nil {
+		return nil
+	}
+	defer k.Close()
+
+	appID, _, err := k.GetIntegerValue("RunningAppId")
+	if err != nil || appID == 0 {
+		return nil
+	}
+
+	// 1. Check local manifest
+	steamPath, _, err := k.GetStringValue("SteamPath")
+	if err == nil && steamPath != "" {
+		if gameName := getSteamGameNameFromManifests(steamPath, uint32(appID)); gameName != "" {
+			return &DetectedActivity{
+				Name:    gameName,
+				Text:    fmt.Sprintf("%s o'ynamoqda", gameName),
+				Emoji:   "🎮",
+				Details: "Steam da",
+			}
+		}
+	}
+
+	// 2. Check built-in popular Steam games
+	if name, ok := popularSteamAppIDs[uint32(appID)]; ok {
+		return &DetectedActivity{
+			Name:    name,
+			Text:    fmt.Sprintf("%s o'ynamoqda", name),
+			Emoji:   "🎮",
+			Details: "Steam da",
+		}
+	}
+
+	return &DetectedActivity{
+		Name:    fmt.Sprintf("Steam Game #%d", appID),
+		Text:    fmt.Sprintf("Steam o'yini o'ynamoqda (#%d)", appID),
+		Emoji:   "🎮",
+		Details: "Steam da",
+	}
+}
+
 var knownApps = map[string]DetectedActivity{
 	"dota2.exe":                         {Name: "Dota 2", Text: "Dota 2 o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
 	"cs2.exe":                           {Name: "Counter-Strike 2", Text: "CS2 o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
@@ -1509,20 +1786,43 @@ var knownApps = map[string]DetectedActivity{
 	"worldoftanks.exe":                  {Name: "World of Tanks", Text: "WoT o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
 	"pubg.exe":                          {Name: "PUBG", Text: "PUBG o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
 	"tslgame.exe":                       {Name: "PUBG", Text: "PUBG o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
-	"steam.exe":                         {Name: "Steam", Text: "Steam da", Emoji: "🎮", Details: "O'yinda"},
-	"code.exe":                          {Name: "Visual Studio Code", Text: "VS Code da ishlamoqda", Emoji: "💻", Details: "Dasturlash"},
-	"devenv.exe":                        {Name: "Visual Studio", Text: "Visual Studio da ishlamoqda", Emoji: "💻", Details: "Dasturlash"},
-	"pycharm64.exe":                     {Name: "PyCharm", Text: "PyCharm da ishlamoqda", Emoji: "🐍", Details: "Dasturlash"},
-	"idea64.exe":                        {Name: "IntelliJ IDEA", Text: "IntelliJ IDEA da ishlamoqda", Emoji: "💻", Details: "Dasturlash"},
-	"webstorm64.exe":                    {Name: "WebStorm", Text: "WebStorm da ishlamoqda", Emoji: "💻", Details: "Dasturlash"},
-	"photoshop.exe":                     {Name: "Adobe Photoshop", Text: "Photoshop da ishlamoqda", Emoji: "🎨", Details: "Dizayn"},
-	"figma.exe":                         {Name: "Figma", Text: "Figma da dizayn qilmoqda", Emoji: "🎨", Details: "Dizayn"},
-	"blender.exe":                       {Name: "Blender", Text: "Blender da ishlamoqda", Emoji: "🎨", Details: "3D Dizayn"},
-	"spotify.exe":                       {Name: "Spotify", Text: "Spotify da musiqa tinglamoqda", Emoji: "🎧", Details: "Musiqa"},
+	"apex.exe":                          {Name: "Apex Legends", Text: "Apex Legends o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"r5apex.exe":                        {Name: "Apex Legends", Text: "Apex Legends o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"genshinimpact.exe":                 {Name: "Genshin Impact", Text: "Genshin Impact o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"starrail.exe":                      {Name: "Honkai: Star Rail", Text: "Honkai: Star Rail o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"zenlesszonezero.exe":               {Name: "Zenless Zone Zero", Text: "Zenless Zone Zero o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"deadlock.exe":                      {Name: "Deadlock", Text: "Deadlock o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"rustclient.exe":                    {Name: "Rust", Text: "Rust o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"rocketleague.exe":                  {Name: "Rocket League", Text: "Rocket League o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"terraria.exe":                      {Name: "Terraria", Text: "Terraria o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"eurotrucks2.exe":                   {Name: "Euro Truck Simulator 2", Text: "ETS2 o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"forzahorizon5.exe":                 {Name: "Forza Horizon 5", Text: "Forza Horizon 5 o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"fc24.exe":                          {Name: "EA SPORTS FC 24", Text: "EA FC 24 o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"fc25.exe":                          {Name: "EA SPORTS FC 25", Text: "EA FC 25 o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"overwatch.exe":                     {Name: "Overwatch 2", Text: "Overwatch 2 o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"warthunder.exe":                    {Name: "War Thunder", Text: "War Thunder o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+	"aces.exe":                          {Name: "War Thunder", Text: "War Thunder o'ynamoqda", Emoji: "🎮", Details: "O'yinda"},
+
+	// Coding & Design Apps
+	"code.exe":       {Name: "Visual Studio Code", Text: "VS Code da ishlamoqda", Emoji: "💻", Details: "Dasturlash"},
+	"devenv.exe":     {Name: "Visual Studio", Text: "Visual Studio da ishlamoqda", Emoji: "💻", Details: "Dasturlash"},
+	"pycharm64.exe":  {Name: "PyCharm", Text: "PyCharm da ishlamoqda", Emoji: "🐍", Details: "Dasturlash"},
+	"idea64.exe":     {Name: "IntelliJ IDEA", Text: "IntelliJ IDEA da ishlamoqda", Emoji: "💻", Details: "Dasturlash"},
+	"webstorm64.exe": {Name: "WebStorm", Text: "WebStorm da ishlamoqda", Emoji: "💻", Details: "Dasturlash"},
+	"photoshop.exe":  {Name: "Adobe Photoshop", Text: "Photoshop da ishlamoqda", Emoji: "🎨", Details: "Dizayn"},
+	"figma.exe":      {Name: "Figma", Text: "Figma da dizayn qilmoqda", Emoji: "🎨", Details: "Dizayn"},
+	"blender.exe":    {Name: "Blender", Text: "Blender da ishlamoqda", Emoji: "🎨", Details: "3D Dizayn"},
+	"spotify.exe":    {Name: "Spotify", Text: "Spotify da musiqa tinglamoqda", Emoji: "🎧", Details: "Musiqa"},
 }
 
 // DetectRunningActivity scans running processes and matches known games/apps
 func (a *App) DetectRunningActivity() *DetectedActivity {
+	// 1. Check if Steam is actively running a game via RunningAppId registry
+	if steamGame := getSteamRunningGame(); steamGame != nil {
+		return steamGame
+	}
+
+	// 2. Scan running processes
 	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return nil
@@ -1536,18 +1836,29 @@ func (a *App) DetectRunningActivity() *DetectedActivity {
 		return nil
 	}
 
+	var foundWorkOrMusic *DetectedActivity
+
 	for {
 		name := windows.UTF16ToString(entry.ExeFile[:])
 		lowerName := strings.ToLower(name)
 		if act, ok := knownApps[lowerName]; ok {
-			result := act
-			return &result
+			// If it's a game, return immediately (games have highest priority)
+			if act.Emoji == "🎮" {
+				result := act
+				return &result
+			}
+			// Save work / music app as fallback if no game is running
+			if foundWorkOrMusic == nil {
+				copyAct := act
+				foundWorkOrMusic = &copyAct
+			}
 		}
 		if err := windows.Process32Next(snapshot, &entry); err != nil {
 			break
 		}
 	}
-	return nil
+
+	return foundWorkOrMusic
 }
 
 // GetDetectedActivity returns current running game or application
@@ -1622,5 +1933,38 @@ func (a *App) OpenMiniBrowser(targetUrl string) error {
 	return nil
 }
 
+// SaveDevFeedbackLocally saves developer report and triggers local agent
+func (a *App) SaveDevFeedbackLocally(jsonData string) (map[string]interface{}, error) {
+	candidates := []string{
+		"F:\\Project\\chat",
+	}
+	if exe, err := os.Executable(); err == nil {
+		candidates = append(candidates, filepath.Dir(exe))
+	}
 
+	var root string
+	for _, c := range candidates {
+		if _, err := os.Stat(filepath.Join(c, ".agents")); err == nil {
+			root = c
+			break
+		}
+		if _, err := os.Stat(filepath.Join(c, "scratch")); err == nil {
+			root = c
+			break
+		}
+	}
+	if root == "" {
+		root = "F:\\Project\\chat"
+	}
 
+	scratchDir := filepath.Join(root, "scratch")
+	agentsDir := filepath.Join(root, ".agents", "dev_requests")
+	_ = os.MkdirAll(scratchDir, 0755)
+	_ = os.MkdirAll(agentsDir, 0755)
+
+	_ = os.WriteFile(filepath.Join(scratchDir, "dev_feedback.json"), []byte(jsonData), 0644)
+	_ = os.WriteFile(filepath.Join(agentsDir, "latest.json"), []byte(jsonData), 0644)
+	_ = os.WriteFile(filepath.Join(agentsDir, "trigger.txt"), []byte(fmt.Sprintf("TRIGGERED_%d", time.Now().UnixNano())), 0644)
+
+	return map[string]interface{}{"ok": true, "path": scratchDir}, nil
+}

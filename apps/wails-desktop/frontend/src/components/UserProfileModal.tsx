@@ -1,5 +1,6 @@
 import React from "react";
 import toast from "react-hot-toast";
+import { User, CloseCircle, Global, Copy, Message } from "iconsax-react";
 import { PublicUser, ZeroTierNetwork } from "../types";
 
 export interface UserProfileModalProps {
@@ -35,9 +36,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     <div className="lightbox-overlay" onClick={onClose}>
       <div className="user-profile-popup" onClick={(e) => e.stopPropagation()}>
         <div className="settings-header">
-          <h3>👤 Profile</h3>
-          <button className="settings-close" onClick={onClose}>
-            ✕
+          <h3 style={{ display: "flex", alignItems: "center", gap: 6, margin: 0 }}>
+            <User size={18} variant="Linear" /> Profile
+          </h3>
+          <button className="settings-close" onClick={onClose} aria-label="Close">
+            <CloseCircle size={20} variant="Linear" />
           </button>
         </div>
         <div className="user-profile-popup-body">
@@ -61,7 +64,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             </span>
           )}
           <small className="user-profile-popup-status">
-            {user.isOnline ? "🟢 Online" : formatLastSeen(user.lastSeenAt)}
+            {user.isOnline ? (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#22c55e" }}>
+                <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22c55e", display: "inline-block" }} />
+                Online
+              </span>
+            ) : (
+              formatLastSeen(user.lastSeenAt)
+            )}
           </small>
 
           {/* Status message/quote if any */}
@@ -75,8 +85,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           {/* ZeroTier Network section */}
           {user.zerotierNetworks && user.zerotierNetworks.length > 0 && (
             <div className="user-profile-zerotier-box">
-              <div className="user-profile-zerotier-title">
-                <span>🌐 ZeroTier IP</span>
+              <div className="user-profile-zerotier-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <Global size={15} variant="Linear" />
+                <span>ZeroTier IP</span>
               </div>
               <div className="user-profile-zerotier-list">
                 {user.zerotierNetworks.map((net) => {
@@ -99,7 +110,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       onClick={() => {
                         if (net.ip) {
                           navigator.clipboard.writeText(net.ip);
-                          toast.success(`${net.ip} nusxalandi!`, { icon: "📋" });
+                          toast.success(`${net.ip} nusxalandi!`);
                         }
                       }}
                       className={`user-profile-zt-item ${isSameNetwork ? "same-network" : "diff-network"}`}
@@ -108,8 +119,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     >
                       <div className="user-profile-zt-info" style={{ width: "100%" }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 4 }}>
-                          <span style={{ fontSize: 12, fontWeight: 600, color: isSameNetwork ? "#4ade80" : "var(--text)" }}>
-                            {isSameNetwork ? "🟢" : "⚪"} {networkDisplayName}
+                          <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: isSameNetwork ? "#4ade80" : "var(--text)" }}>
+                            <span
+                              style={{
+                                width: 7,
+                                height: 7,
+                                borderRadius: "50%",
+                                background: isSameNetwork ? "#22c55e" : "rgba(255, 255, 255, 0.35)",
+                                display: "inline-block",
+                                flexShrink: 0,
+                              }}
+                            />
+                            {networkDisplayName}
                           </span>
                           <span style={{ fontSize: 11, opacity: 0.7 }}>
                             {isSameNetwork ? "Bir xil tarmoq" : "Boshqa tarmoq"}
@@ -117,7 +138,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         </div>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                           <code className="user-profile-zt-ip">{net.ip || "IP kutilmoqda..."}</code>
-                          {net.ip && <span style={{ fontSize: 12, opacity: 0.6 }}>📋</span>}
+                          {net.ip && (
+                            <span style={{ display: "inline-flex", opacity: 0.65 }}>
+                              <Copy size={13} variant="Linear" />
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -135,7 +160,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 onClose();
               }}
             >
-              💬 Send message
+              <Message size={16} variant="Linear" style={{ verticalAlign: "middle", marginRight: 6 }} />
+              Send message
             </button>
           </div>
         </div>

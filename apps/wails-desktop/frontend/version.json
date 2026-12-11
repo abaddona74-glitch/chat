@@ -1,1 +1,1 @@
-{"version":"2.2.1","notes":"Discord uslubidagi o'yin va ilova faoliyati (Rich Presence), Mini-brauzer va havolalar kontekst menyusi qo'shildi, havolalarning aylanib qolishi to'g'irlandi"}
+{"version":"2.3.39","notes":"fix: wails bindings regeneration - activity monitor methods bound to frontend"}

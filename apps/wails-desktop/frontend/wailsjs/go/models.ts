@@ -1,5 +1,65 @@
 export namespace main {
 	
+	export class DetectedActivity {
+	    name: string;
+	    text: string;
+	    emoji: string;
+	    details: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DetectedActivity(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.text = source["text"];
+	        this.emoji = source["emoji"];
+	        this.details = source["details"];
+	    }
+	}
+	export class MonitorAuth {
+	    token: string;
+	    serverUrl: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new MonitorAuth(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.token = source["token"];
+	        this.serverUrl = source["serverUrl"];
+	    }
+	}
+	export class MonitorStatus {
+	    installed: boolean;
+	    running: boolean;
+	    state: string;
+	    exePath: string;
+	    dataDir: string;
+	    hasAuth: boolean;
+	    queued: number;
+	    lastLog: string;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new MonitorStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.installed = source["installed"];
+	        this.running = source["running"];
+	        this.state = source["state"];
+	        this.exePath = source["exePath"];
+	        this.dataDir = source["dataDir"];
+	        this.hasAuth = source["hasAuth"];
+	        this.queued = source["queued"];
+	        this.lastLog = source["lastLog"];
+	        this.error = source["error"];
+	    }
+	}
 	export class ProxyConfig {
 	    enabled: boolean;
 	    type: string;
@@ -16,6 +76,28 @@ export namespace main {
 	        this.type = source["type"];
 	        this.host = source["host"];
 	        this.port = source["port"];
+	    }
+	}
+	export class ZeroTierNetwork {
+	    id: string;
+	    name: string;
+	    ip: string;
+	    status: string;
+	    type?: string;
+	    assignedAddresses?: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ZeroTierNetwork(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.ip = source["ip"];
+	        this.status = source["status"];
+	        this.type = source["type"];
+	        this.assignedAddresses = source["assignedAddresses"];
 	    }
 	}
 

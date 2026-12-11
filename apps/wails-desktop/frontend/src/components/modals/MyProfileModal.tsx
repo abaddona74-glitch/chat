@@ -1,5 +1,6 @@
 import { MutableRefObject, useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { User, Camera, Trash, LogoutCurve, CloseCircle } from "iconsax-react";
 import { Socket } from "socket.io-client";
 import { api, API_URL } from "../../lib/api";
 import { PublicUser } from "../../types";
@@ -14,6 +15,8 @@ interface MyProfileModalProps {
   setLightboxUrl: (url: string | null) => void;
   brokenAvatarIds: Record<string, true>;
   setBrokenAvatarIds: React.Dispatch<React.SetStateAction<Record<string, true>>>;
+  isInline?: boolean;
+  onLogout?: () => void;
 }
 
 export function MyProfileModal({
@@ -25,6 +28,8 @@ export function MyProfileModal({
   setLightboxUrl,
   brokenAvatarIds,
   setBrokenAvatarIds,
+  isInline = false,
+  onLogout,
 }: MyProfileModalProps) {
   const [editDisplayName, setEditDisplayName] = useState("");
   const [editUsername, setEditUsername] = useState("");
@@ -43,16 +48,53 @@ export function MyProfileModal({
 
   if (!isOpen || !currentUser) return null;
 
-  return (
-    <div className="lightbox-overlay" onClick={onClose}>
-      <div className="my-profile-dialog" onClick={(e) => e.stopPropagation()}>
-        <div className="settings-header">
-          <h3>👤 My Profile</h3>
-          <button className="settings-close" onClick={onClose}>
-            ✕
-          </button>
+  const content = (
+    <>
+      <div className={isInline ? "mobile-tab-header" : "settings-header"}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <User size="22" variant="Bold" color="currentColor" />
+          <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Profile</h3>
         </div>
+        {isInline && onLogout ? (
+          <button
+            type="button"
+            className="mobile-header-logout-btn"
+            title="Hisobdan chiqish"
+            onClick={() => {
+              if (window.confirm("Haqiqatan ham hisobdan chiqmoqchimisiz?")) {
+                onClose();
+                onLogout();
+              }
+            }}
+            style={{
+              background: "none",
+              border: "none",
+              color: "#f87171",
+              cursor: "pointer",
+              padding: "4px 8px",
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+              fontSize: 13,
+              fontWeight: 600,
+            }}
+          >
+            <LogoutCurve size="18" variant="Linear" color="#f87171" />
+            <span>Chiqish</span>
+          </button>
+        ) : !isInline ? (
+          <button
+            className="settings-close"
+            onClick={onClose}
+            aria-label="Close"
+            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+          >
+            <CloseCircle size="20" variant="Linear" color="currentColor" />
+          </button>
+        ) : null}
+      </div>
 
+      <div className={isInline ? "mobile-tab-body" : "my-profile-body"}>
         <div className="my-profile-avatar-section">
           <div className="my-profile-avatar-wrapper">
             {hasUsableAvatar(currentUser.avatarUrl) && !brokenAvatarIds[currentUser.id] ? (
@@ -73,8 +115,8 @@ export function MyProfileModal({
                 {getInitialLetter(currentUser.displayName)}
               </div>
             )}
-            <label className="my-profile-avatar-edit" title="Change photo">
-              📷
+            <label className="my-profile-avatar-edit" title="Change photo" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+              <Camera size="16" variant="Linear" color="#ffffff" />
               <input
                 type="file"
                 accept="image/*"
@@ -126,7 +168,7 @@ export function MyProfileModal({
                 type="text"
                 value={editStatusEmoji}
                 onChange={(e) => setEditStatusEmoji(e.target.value)}
-                placeholder="😊"
+                placeholder="🎯"
                 maxLength={4}
                 style={{ width: 50, textAlign: "center", fontSize: 20 }}
               />
@@ -187,9 +229,12 @@ export function MyProfileModal({
                     border: "1px solid rgba(239, 68, 68, 0.3)",
                     color: "#f87171",
                     cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
                   }}
                 >
-                  ✕ Tozalash
+                  <Trash size="12" variant="Linear" /> Tozalash
                 </button>
               )}
             </div>
@@ -266,7 +311,9 @@ export function MyProfileModal({
                   setCurrentUser(res.data.user);
                 }
                 toast.success("Profile updated!");
-                onClose();
+                if (!isInline) {
+                  onClose();
+                }
               } catch (err: any) {
                 toast.error(
                   err?.response?.data?.message ?? "An error occurred",
@@ -276,9 +323,60 @@ export function MyProfileModal({
               }
             }}
           >
-            {profileSaving ? "Saving..." : "💾 Save"}
+            {profileSaving ? "Saving..." : "Save Changes"}
           </button>
+
+          {onLogout && (
+            <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--line, rgba(255, 255, 255, 0.08))" }}>
+              <button
+                type="button"
+                className="settings-btn danger profile-logout-btn"
+                onClick={() => {
+                  if (window.confirm("Haqiqatan ham hisobdan chiqmoqchimisiz?")) {
+                    onClose();
+                    onLogout();
+                  }
+                }}
+                style={{
+                  width: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  padding: "11px 16px",
+                  borderRadius: 10,
+                  fontSize: 14,
+                  fontWeight: 600,
+                  background: "rgba(239, 68, 68, 0.12)",
+                  border: "1px solid rgba(239, 68, 68, 0.3)",
+                  color: "#f87171",
+                  cursor: "pointer",
+                  transition: "all 0.15s ease",
+                  boxSizing: "border-box",
+                }}
+              >
+                <LogoutCurve size="18" variant="Linear" color="#f87171" />
+                <span>Hisobdan chiqish (Logout)</span>
+              </button>
+            </div>
+          )}
         </div>
+      </div>
+    </>
+  );
+
+  if (isInline) {
+    return (
+      <div className="mobile-standalone-tab-view mobile-profile-view">
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <div className="lightbox-overlay" onClick={onClose}>
+      <div className="my-profile-dialog" onClick={(e) => e.stopPropagation()}>
+        {content}
       </div>
     </div>
   );

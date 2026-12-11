@@ -22,10 +22,12 @@ func (a *App) setupTray() {
 
 	// Keep default single-click behavior so right-click context menu stays reliable on Windows.
 	systray.SetOnDClick(func(menu systray.IMenu) {
+		a.isWindowHidden = false
 		runtime.WindowShow(a.ctx)
 	})
 
 	mOpen.Click(func() {
+		a.isWindowHidden = false
 		runtime.WindowShow(a.ctx)
 	})
 	mQuit.Click(func() {

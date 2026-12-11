@@ -1,6 +1,6 @@
 import { App as CapacitorApp } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { API_URL } from "../lib/api";
 import * as WailsApp from "../../wailsjs/go/main/App";
@@ -128,6 +128,19 @@ export async function SetCloseToTray(enabled: boolean): Promise<boolean> {
   return isWailsRuntime ? WailsApp.SetCloseToTray(enabled) : false;
 }
 
+export async function GetSystemIdleTimeMs(): Promise<number> {
+  if (isWailsRuntime && typeof (WailsApp as any).GetSystemIdleTimeMs === "function") {
+    try {
+      const ms = await (WailsApp as any).GetSystemIdleTimeMs();
+      return typeof ms === "number" ? ms : 0;
+    } catch (e) {
+      console.warn("GetSystemIdleTimeMs error:", e);
+      return 0;
+    }
+  }
+  return 0;
+}
+
 export async function SetWindowCaptionTheme(captionHex: string, textHex: string, useDarkMode: boolean): Promise<boolean> {
   if (!isWailsRuntime) return false;
   const dynamicApp = (window as any)?.go?.main?.App;
@@ -250,19 +263,74 @@ export async function GetUpdateHistory(): Promise<Record<string, any>> {
   return { versions: [] };
 }
 
-export async function DownloadAndUpdate(version = "", allowSameVersion = false): Promise<{ success?: boolean; error?: string; external?: boolean }> {
+export interface AppUpdaterPlugin {
+  downloadAndInstall(options: { url: string }): Promise<{ success: boolean; needPermission?: boolean; installing?: boolean }>;
+  installExistingApk(): Promise<{ success: boolean; needPermission?: boolean; installing?: boolean }>;
+  addListener(
+    eventName: "downloadProgress",
+    listenerFunc: (info: { progress: number }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+}
+
+const AppUpdater = registerPlugin<AppUpdaterPlugin>("AppUpdater");
+
+export async function DownloadAndUpdateSilent(
+  version = "",
+  allowSameVersion = false,
+): Promise<{ success?: boolean; error?: string }> {
+  if (isWailsRuntime) {
+    if (typeof (WailsApp as any)?.DownloadAndUpdateSilent === "function") {
+      return (WailsApp as any).DownloadAndUpdateSilent(version, allowSameVersion);
+    }
+    return WailsApp.DownloadAndUpdate(version, allowSameVersion);
+  }
+  return { success: false };
+}
+
+export async function DownloadAndUpdate(
+  version = "",
+  allowSameVersion = false,
+  onProgress?: (progress: number) => void,
+): Promise<{ success?: boolean; error?: string; external?: boolean; needPermission?: boolean }> {
   if (isWailsRuntime) {
     return WailsApp.DownloadAndUpdate(version, allowSameVersion);
   }
 
   if (isNativeMobileRuntime) {
     const downloadUrl = `${API_URL}/update/android/download?ts=${Date.now()}`;
-    // Prefer system browser/download manager for APK so Android can hand off to installer reliably.
-    browserOpenFallback(downloadUrl);
-    return { success: true, external: true };
+    try {
+      let progressListener: { remove: () => Promise<void> } | undefined;
+      if (onProgress) {
+        progressListener = await AppUpdater.addListener("downloadProgress", (info) => {
+          onProgress(info.progress);
+        });
+      }
+
+      const res = await AppUpdater.downloadAndInstall({ url: downloadUrl });
+      if (progressListener) {
+        void progressListener.remove();
+      }
+      return { success: res.success, needPermission: res.needPermission };
+    } catch (err: any) {
+      console.warn("Native AppUpdater error, fallback to browser:", err);
+      browserOpenFallback(downloadUrl);
+      return { success: true, external: true };
+    }
   }
 
   return { success: false, error: "Unsupported on this platform." };
+}
+
+export async function InstallExistingApk(): Promise<{ success?: boolean; needPermission?: boolean }> {
+  if (isNativeMobileRuntime) {
+    try {
+      const res = await AppUpdater.installExistingApk();
+      return { success: res.success, needPermission: res.needPermission };
+    } catch (e: any) {
+      console.warn("installExistingApk error:", e);
+    }
+  }
+  return { success: false };
 }
 
 export async function GetAppVersionInfo(): Promise<string> {
@@ -531,6 +599,113 @@ export async function OpenFolderAndSelect(filePath: string): Promise<void> {
     } catch (e) {
       console.warn("OpenFolderAndSelect error:", e);
     }
+  }
+}
+
+export type ActivityMonitorStatus = {
+  installed: boolean;
+  running: boolean;
+  state: string;
+  exePath: string;
+  dataDir: string;
+  hasAuth: boolean;
+  queued: number;
+  lastLog: string;
+  error?: string;
+};
+
+function emptyMonitorStatus(): ActivityMonitorStatus {
+  return {
+    installed: false,
+    running: false,
+    state: "unsupported",
+    exePath: "",
+    dataDir: "",
+    hasAuth: false,
+    queued: 0,
+    lastLog: "",
+  };
+}
+
+export async function SaveMonitorAuth(token: string, serverUrl?: string): Promise<boolean> {
+  if (!isWailsRuntime) return false;
+  const dynamicApp = (window as any)?.go?.main?.App;
+  if (typeof dynamicApp?.SaveMonitorAuth !== "function") return false;
+  try {
+    return Boolean(await dynamicApp.SaveMonitorAuth(token, serverUrl || API_URL));
+  } catch (e) {
+    console.warn("SaveMonitorAuth error:", e);
+    return false;
+  }
+}
+
+export async function ClearMonitorAuth(): Promise<boolean> {
+  if (!isWailsRuntime) return false;
+  const dynamicApp = (window as any)?.go?.main?.App;
+  if (typeof dynamicApp?.ClearMonitorAuth !== "function") return false;
+  try {
+    return Boolean(await dynamicApp.ClearMonitorAuth());
+  } catch (e) {
+    console.warn("ClearMonitorAuth error:", e);
+    return false;
+  }
+}
+
+export async function GetActivityMonitorStatus(): Promise<ActivityMonitorStatus> {
+  if (!isWailsRuntime) return emptyMonitorStatus();
+  const dynamicApp = (window as any)?.go?.main?.App;
+  if (typeof dynamicApp?.GetActivityMonitorStatus !== "function") return emptyMonitorStatus();
+  try {
+    const status = await dynamicApp.GetActivityMonitorStatus();
+    return { ...emptyMonitorStatus(), ...(status || {}) };
+  } catch (e) {
+    console.warn("GetActivityMonitorStatus error:", e);
+    return emptyMonitorStatus();
+  }
+}
+
+export async function InstallActivityMonitor(): Promise<{ status: ActivityMonitorStatus; error?: string }> {
+  if (!isWailsRuntime) return { status: emptyMonitorStatus(), error: "Faqat desktop versiyada mavjud" };
+  const dynamicApp = (window as any)?.go?.main?.App;
+  if (typeof dynamicApp?.InstallActivityMonitor !== "function") {
+    return { status: emptyMonitorStatus(), error: "Desktop yangilanishini talab qiladi" };
+  }
+  try {
+    const status = await dynamicApp.InstallActivityMonitor();
+    return { status: { ...emptyMonitorStatus(), ...(status || {}) } };
+  } catch (e: any) {
+    const status = await GetActivityMonitorStatus();
+    return { status, error: String(e?.message || e || "O'rnatishda xato") };
+  }
+}
+
+export async function UninstallActivityMonitor(): Promise<{ status: ActivityMonitorStatus; error?: string }> {
+  if (!isWailsRuntime) return { status: emptyMonitorStatus(), error: "Faqat desktop versiyada mavjud" };
+  const dynamicApp = (window as any)?.go?.main?.App;
+  if (typeof dynamicApp?.UninstallActivityMonitor !== "function") {
+    return { status: emptyMonitorStatus(), error: "Desktop yangilanishini talab qiladi" };
+  }
+  try {
+    const status = await dynamicApp.UninstallActivityMonitor();
+    return { status: { ...emptyMonitorStatus(), ...(status || {}) } };
+  } catch (e: any) {
+    const status = await GetActivityMonitorStatus();
+    return { status, error: String(e?.message || e || "O'chirishda xato") };
+  }
+}
+
+export async function RestartActivityMonitor(): Promise<{ status: ActivityMonitorStatus; error?: string }> {
+  if (!isWailsRuntime) return { status: emptyMonitorStatus(), error: "Faqat desktop versiyada mavjud" };
+  const dynamicApp = (window as any)?.go?.main?.App;
+  if (typeof dynamicApp?.RestartActivityMonitor !== "function") {
+    return { status: emptyMonitorStatus(), error: "Desktop yangilanishini talab qiladi" };
+  }
+  try {
+    const status = await dynamicApp.RestartActivityMonitor();
+    return { status: { ...emptyMonitorStatus(), ...(status || {}) } };
+  } catch (e: any) {
+    const status = await GetActivityMonitorStatus();
+    return { status, error: String(e?.message || e || "Qayta ishga tushirishda xato") };
   }
 }
 

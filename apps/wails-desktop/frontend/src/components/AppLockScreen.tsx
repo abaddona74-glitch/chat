@@ -1,4 +1,5 @@
 import React from "react";
+import { Lock } from "iconsax-react";
 import { UpdateModal, UpdateModalProps } from "./UpdateModal";
 
 export interface AppLockScreenProps {
@@ -31,7 +32,9 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
           className="auth-card"
           onClick={() => lockPasscodeInputRef.current?.focus()}
         >
-          <div className="auth-logo">🔒</div>
+          <div className="auth-logo" style={{ display: "flex", justifyContent: "center", alignItems: "center" }}>
+            <Lock size={36} color="var(--accent, #0e7c66)" variant="Linear" />
+          </div>
           <h1>App Locked</h1>
           <p>Enter passcode to continue</p>
           <form

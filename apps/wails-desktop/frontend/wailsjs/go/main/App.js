@@ -10,16 +10,32 @@ export function CallNotifRespond(arg1) {
   return window['go']['main']['App']['CallNotifRespond'](arg1);
 }
 
+export function CancelP2PTransfer(arg1) {
+  return window['go']['main']['App']['CancelP2PTransfer'](arg1);
+}
+
 export function CheckForUpdate() {
   return window['go']['main']['App']['CheckForUpdate']();
+}
+
+export function ClearMonitorAuth() {
+  return window['go']['main']['App']['ClearMonitorAuth']();
 }
 
 export function ConsumePendingNotificationTarget() {
   return window['go']['main']['App']['ConsumePendingNotificationTarget']();
 }
 
+export function DetectRunningActivity() {
+  return window['go']['main']['App']['DetectRunningActivity']();
+}
+
 export function DownloadAndUpdate(arg1, arg2) {
   return window['go']['main']['App']['DownloadAndUpdate'](arg1, arg2);
+}
+
+export function DownloadAndUpdateSilent(arg1, arg2) {
+  return window['go']['main']['App']['DownloadAndUpdateSilent'](arg1, arg2);
 }
 
 export function FetchPublicIp() {
@@ -32,6 +48,10 @@ export function FileExistsInDownloads(arg1) {
 
 export function FocusMainWindow() {
   return window['go']['main']['App']['FocusMainWindow']();
+}
+
+export function GetActivityMonitorStatus() {
+  return window['go']['main']['App']['GetActivityMonitorStatus']();
 }
 
 export function GetAppVersion() {
@@ -50,6 +70,10 @@ export function GetCloseToTray() {
   return window['go']['main']['App']['GetCloseToTray']();
 }
 
+export function GetDetectedActivity() {
+  return window['go']['main']['App']['GetDetectedActivity']();
+}
+
 export function GetDownloadPath(arg1) {
   return window['go']['main']['App']['GetDownloadPath'](arg1);
 }
@@ -58,12 +82,20 @@ export function GetGeoLocation() {
   return window['go']['main']['App']['GetGeoLocation']();
 }
 
+export function GetMonitorAuth() {
+  return window['go']['main']['App']['GetMonitorAuth']();
+}
+
 export function GetProxyConfig() {
   return window['go']['main']['App']['GetProxyConfig']();
 }
 
 export function GetStartupEnabled() {
   return window['go']['main']['App']['GetStartupEnabled']();
+}
+
+export function GetSystemIdleTimeMs() {
+  return window['go']['main']['App']['GetSystemIdleTimeMs']();
 }
 
 export function GetToastData() {
@@ -78,12 +110,24 @@ export function GetUpdateHistory() {
   return window['go']['main']['App']['GetUpdateHistory']();
 }
 
+export function GetZeroTierNetworks() {
+  return window['go']['main']['App']['GetZeroTierNetworks']();
+}
+
 export function HideCallNotif() {
   return window['go']['main']['App']['HideCallNotif']();
 }
 
+export function InstallActivityMonitor() {
+  return window['go']['main']['App']['InstallActivityMonitor']();
+}
+
 export function IsWindowFocused() {
   return window['go']['main']['App']['IsWindowFocused']();
+}
+
+export function IsWindowHidden() {
+  return window['go']['main']['App']['IsWindowHidden']();
 }
 
 export function MinimizeToTray() {
@@ -98,8 +142,24 @@ export function OpenDevTools() {
   return window['go']['main']['App']['OpenDevTools']();
 }
 
+export function OpenFolderAndSelect(arg1) {
+  return window['go']['main']['App']['OpenFolderAndSelect'](arg1);
+}
+
+export function OpenInstagramWindow() {
+  return window['go']['main']['App']['OpenInstagramWindow']();
+}
+
+export function OpenMiniBrowser(arg1) {
+  return window['go']['main']['App']['OpenMiniBrowser'](arg1);
+}
+
 export function PlayNotificationSound() {
   return window['go']['main']['App']['PlayNotificationSound']();
+}
+
+export function RestartActivityMonitor() {
+  return window['go']['main']['App']['RestartActivityMonitor']();
 }
 
 export function RestartApp() {
@@ -110,12 +170,28 @@ export function RestoreNormalWindow() {
   return window['go']['main']['App']['RestoreNormalWindow']();
 }
 
+export function SaveDevFeedbackLocally(arg1) {
+  return window['go']['main']['App']['SaveDevFeedbackLocally'](arg1);
+}
+
 export function SaveFileFromURL(arg1, arg2) {
   return window['go']['main']['App']['SaveFileFromURL'](arg1, arg2);
 }
 
+export function SaveMonitorAuth(arg1, arg2) {
+  return window['go']['main']['App']['SaveMonitorAuth'](arg1, arg2);
+}
+
 export function SaveProxyConfig(arg1) {
   return window['go']['main']['App']['SaveProxyConfig'](arg1);
+}
+
+export function SelectFileForP2P() {
+  return window['go']['main']['App']['SelectFileForP2P']();
+}
+
+export function SelectSaveFileForP2P(arg1) {
+  return window['go']['main']['App']['SelectSaveFileForP2P'](arg1);
 }
 
 export function SetCloseToTray(arg1) {
@@ -166,22 +242,6 @@ export function ShowWindow() {
   return window['go']['main']['App']['ShowWindow']();
 }
 
-export function GetZeroTierNetworks() {
-  return window['go']['main']['App']['GetZeroTierNetworks']();
-}
-
-export function OpenInstagramWindow() {
-  return window['go']['main']['App']['OpenInstagramWindow']();
-}
-
-export function SelectFileForP2P() {
-  return window['go']['main']['App']['SelectFileForP2P']();
-}
-
-export function SelectSaveFileForP2P(arg1) {
-  return window['go']['main']['App']['SelectSaveFileForP2P'](arg1);
-}
-
 export function StartP2PReceiver(arg1, arg2) {
   return window['go']['main']['App']['StartP2PReceiver'](arg1, arg2);
 }
@@ -190,12 +250,6 @@ export function StartP2PSender(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['StartP2PSender'](arg1, arg2, arg3, arg4, arg5);
 }
 
-export function CancelP2PTransfer(arg1) {
-  return window['go']['main']['App']['CancelP2PTransfer'](arg1);
+export function UninstallActivityMonitor() {
+  return window['go']['main']['App']['UninstallActivityMonitor']();
 }
-
-export function OpenFolderAndSelect(arg1) {
-  return window['go']['main']['App']['OpenFolderAndSelect'](arg1);
-}
-
-

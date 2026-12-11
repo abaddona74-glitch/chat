@@ -94,6 +94,42 @@ export function shiftHexColor(hex: string, offset: number): string {
   return `#${toHex(rgb.r + offset)}${toHex(rgb.g + offset)}${toHex(rgb.b + offset)}`;
 }
 
+export function computeDarkBubbleMine(accentHex: string, layoutHex?: string): string {
+  const clean = (hex: string) => (hex.startsWith("#") ? hex : `#${hex}`);
+  const accent = clean(accentHex || "#0088cc").toLowerCase();
+  // Classic Telegram / Dark Slate Blue presets:
+  if (
+    accent === "#0088cc" ||
+    accent === "#2f8ee8" ||
+    accent === "#0284c7" ||
+    accent === "#0ea5e9" ||
+    accent === "#3b82f6"
+  ) {
+    return "#2b5278";
+  }
+  if (accent === "#0e7c66" || accent === "#10b981") {
+    return "#174338";
+  }
+  if (accent === "#be608f" || accent === "#ec4899") {
+    return "#5c2a44";
+  }
+  if (accent === "#a855f7" || accent === "#8b5cf6") {
+    return "#3b2854";
+  }
+  if (accent === "#f97316" || accent === "#ef4444") {
+    return "#52261e";
+  }
+
+  const rgb = hexToRgb(accent);
+  const layRgb = (layoutHex ? hexToRgb(layoutHex) : null) || { r: 23, g: 33, b: 43 };
+  if (!rgb) return "#2b5278";
+
+  // Blend 40% accent with 60% dark layout background to ensure soft, comfortable contrast
+  const blend = (c: number, bg: number) => Math.max(0, Math.min(255, Math.round(c * 0.4 + bg * 0.6)));
+  const toHex = (v: number) => v.toString(16).padStart(2, "0");
+  return `#${toHex(blend(rgb.r, layRgb.r))}${toHex(blend(rgb.g, layRgb.g))}${toHex(blend(rgb.b, layRgb.b))}`;
+}
+
 export function formatCallDuration(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) sec = 0;
   const h = Math.floor(sec / 3600);
@@ -119,19 +155,19 @@ export function formatCallLogDuration(totalSeconds: number): string {
 }
 
 export function normalizeLegacyCallLogText(text: string): string {
-  const match = text.match(/^📞\s*Call ended\s*•\s*(\d+):(\d{2})$/);
+  const match = text.match(/^(?:📞\s*)?Call ended\s*•\s*(\d+):(\d{2})$/);
   if (!match) {
-    return text;
+    return text.replace(/^📞\s*/, "");
   }
 
   const minutes = Number(match[1]);
   const seconds = Number(match[2]);
   if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) {
-    return text;
+    return text.replace(/^📞\s*/, "");
   }
 
   const totalSeconds = Math.max(0, minutes * 60 + seconds);
-  return `📞 Call ended • ${formatCallLogDuration(totalSeconds)}`;
+  return `Call ended • ${formatCallLogDuration(totalSeconds)}`;
 }
 
 export function formatLastSeen(lastSeenAt?: string | null): string {
@@ -168,6 +204,35 @@ export function formatLastSeen(lastSeenAt?: string | null): string {
     numeric: "auto",
   }).format(-dayDiff, "day");
   return `${relativeDay} ${time}`;
+}
+
+export function formatReadReceiptTime(dateString?: string | null): string {
+  if (!dateString) return "";
+  const d = new Date(dateString);
+  if (Number.isNaN(d.getTime())) return "";
+
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dateStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const dayDiff = Math.round(
+    (todayStart.getTime() - dateStart.getTime()) / 86400000,
+  );
+
+  const time = d.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  if (dayDiff === 0) {
+    return `Bugun ${time}`;
+  }
+  if (dayDiff === 1) {
+    return `Kecha ${time}`;
+  }
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  return `${day}.${month}.${year} ${time}`;
 }
 
 export function readAxiosMessage(error: unknown, fallback: string): string {

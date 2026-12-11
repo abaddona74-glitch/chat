@@ -25,6 +25,16 @@ export type PublicUser = {
   clientVersion?: string | null;
   lastMessageAt?: string | null;
   zerotierNetworks?: ZeroTierNetwork[] | null;
+  friendshipId?: string | null;
+  friendshipStatus?: "NONE" | "FRIENDS" | "PENDING_SENT" | "PENDING_RECEIVED";
+};
+
+export type FriendshipStatus = "NONE" | "FRIENDS" | "PENDING_SENT" | "PENDING_RECEIVED";
+
+export type FriendRequestItem = {
+  id: string;
+  createdAt: string;
+  user: PublicUser;
 };
 
 export type Message = {

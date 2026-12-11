@@ -9,6 +9,11 @@ import { authRequired } from "../middleware/auth.js";
 const uploadDir = path.resolve(process.cwd(), env.UPLOAD_DIR);
 fs.mkdirSync(uploadDir, { recursive: true });
 
+const BLOCKED_EXTENSIONS = new Set([
+  ".exe", ".bat", ".cmd", ".sh", ".bash", ".vbs", ".vbe", ".msi", ".com", ".scr", ".pif",
+  ".hta", ".cpl", ".jar", ".ps1", ".ps2", ".psc1", ".psc2", ".php", ".phtml", ".cgi"
+]);
+
 const storage = multer.diskStorage({
   destination: (_, __, cb) => {
     cb(null, uploadDir);
@@ -16,6 +21,9 @@ const storage = multer.diskStorage({
   filename: (_, file, cb) => {
     const rawExt = path.extname(file.originalname).toLowerCase();
     const safeExt = rawExt.replace(/[^a-z0-9._-]/g, "");
+    if (BLOCKED_EXTENSIONS.has(safeExt)) {
+      return cb(new Error("Xavfsizlik nuqtai nazaridan bajariluvchi (executable) fayllarni yuklash taqiqlangan."), "");
+    }
     const name = `${Date.now()}-${Math.round(Math.random() * 1e9)}${safeExt || ""}`;
     cb(null, name);
   }

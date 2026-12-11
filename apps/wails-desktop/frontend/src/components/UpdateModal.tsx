@@ -1,4 +1,5 @@
 import React from "react";
+import { RefreshCircle } from "iconsax-react";
 
 export interface UpdateModalProps {
   updateAvailable: { newVersion: string; notes?: string } | null;
@@ -28,8 +29,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="update-dialog-header">
-          <span className="update-dialog-icon">🔄</span>
-          <h3>New version available!</h3>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
+            <RefreshCircle size={36} color="var(--accent, #0e7c66)" variant="Linear" />
+          </div>
+          <h3>New version available</h3>
           <p>
             Version <strong>{updateAvailable.newVersion}</strong> is ready to
             download

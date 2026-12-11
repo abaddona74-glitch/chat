@@ -48,3 +48,8 @@ if (fs.existsSync('frontend/package.json')) {
     fs.writeFileSync('frontend/package.json', JSON.stringify(pkg, null, 2));
     console.log(`[+] frontend/package.json yangilandi: ${newVer}`);
 }
+
+if (fs.existsSync('frontend/android/version.json')) {
+    fs.writeFileSync('frontend/android/version.json', JSON.stringify({ version: newVer, notes: notes }, null, 4));
+    console.log(`[+] frontend/android/version.json yangilandi: ${newVer}`);
+}

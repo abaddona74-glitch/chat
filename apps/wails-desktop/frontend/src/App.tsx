@@ -18,6 +18,7 @@ import {
   Send2,
   Paperclip2,
   Microphone2,
+  VolumeHigh,
   Location,
   DocumentUpload,
   Clock,
@@ -28,6 +29,27 @@ import {
   Video,
   VideoSlash,
   DirectInbox,
+  MessageText,
+  People,
+  Setting2,
+  User,
+  HambergerMenu,
+  ArrowLeft,
+  Headphone,
+  CloseCircle,
+  EmojiNormal,
+  Back,
+  Edit2,
+  Bookmark2,
+  DirectNormal,
+  Flash,
+  StopCircle,
+  Microphone,
+  QuoteUp,
+  EyeSlash,
+  Trash,
+  VolumeCross,
+  Copy,
 } from "iconsax-react";
 import { api, API_URL, persistToken, readPersistedToken } from "./lib/api";
 import {
@@ -54,6 +76,7 @@ import {
   GroupRole,
   ZeroTierNetwork,
   AutoAnswerConfig,
+  FriendRequestItem,
 } from "./types";
 import { AutoAnswerModal, DEFAULT_AUTO_ANSWER_CONFIG } from "./components/modals/AutoAnswerModal";
 import { RNNoiseNode } from "simple-rnnoise-wasm";
@@ -66,6 +89,7 @@ import {
   MinimizeToTray,
   ShowWindow,
   SetCloseToTray,
+  GetSystemIdleTimeMs,
   ShowCallNotif,
   HideCallNotif,
   CallNotifRespond,
@@ -75,6 +99,7 @@ import {
   ShowOSNotification,
   CheckForUpdate,
   DownloadAndUpdate,
+  DownloadAndUpdateSilent,
   GetAppVersionInfo,
   GetUpdateHistory,
   ShowInExplorer,
@@ -89,7 +114,6 @@ import {
   EventsOff,
   BrowserOpenURL,
   ConsumePendingNotificationTarget,
-  SetWindowCaptionTheme,
   GetZeroTierNetworks,
   OpenInstagramWindow,
   SelectFileForP2P,
@@ -98,6 +122,8 @@ import {
   StartP2PSender,
   CancelP2PTransfer,
   OpenFolderAndSelect,
+  SaveMonitorAuth,
+  ClearMonitorAuth,
   isWailsRuntime,
   isNativeMobileRuntime,
 } from "./platform/bridge";
@@ -111,31 +137,30 @@ import { AddMembersModal } from "./components/modals/AddMembersModal";
 import { MyProfileModal } from "./components/modals/MyProfileModal";
 import { ForwardModal } from "./components/modals/ForwardModal";
 import { ScheduleModal } from "./components/modals/ScheduleModal";
+import { AddFriendModal } from "./components/modals/AddFriendModal";
 import { AuthScreen } from "./components/auth/AuthScreen";
-import { CallOverlay } from "./components/call/CallOverlay";
+import { CallOverlay, CallCaptionItem } from "./components/call/CallOverlay";
 import { SettingsModal } from "./components/settings/SettingsModal";
+import { DevBridge } from "./components/dev/DevBridge";
 import { RightPanel } from "./components/chat/RightPanel";
 import { BurgerMenu } from "./components/navigation/BurgerMenu";
 import {
   ChatContextMenu,
   MessageContextMenu,
 } from "./components/chat/ContextMenus";
+import { EmojiPicker } from "./components/chat/EmojiPicker";
 import {
   normalizeFileUrl,
   getInitialLetter,
   hasUsableAvatar,
-  escapeForRegex,
   mentionInsertText,
-  downloadJsonFile,
   normalizeVolumeLevel,
   toMediaElementVolume,
-  normalizeHexColor,
-  hexToRgb,
-  shiftHexColor,
   formatCallDuration,
   formatCallLogDuration,
   normalizeLegacyCallLogText,
   formatLastSeen,
+  formatReadReceiptTime,
   readAxiosMessage,
   getAxiosStatus,
 } from "./utils/formatters";
@@ -168,6 +193,38 @@ import { VideoMessagePlayer } from "./components/media/VideoMessagePlayer";
 import { AudioWaveformPlayer } from "./components/media/AudioWaveformPlayer";
 import { LinkPreview } from "./components/media/LinkPreview";
 import { FileMessageBubble } from "./components/media/FileMessageBubble";
+import { AudioSliderRuler } from "./components/media/AudioSliderRuler";
+import { useThemeSettings } from "./hooks/useThemeSettings";
+import { useAppLock } from "./hooks/useAppLock";
+import { useChatBackground } from "./hooks/useChatBackground";
+import {
+  FORCE_WEBRTC_RELAY,
+  getRtcConfiguration,
+  loadIceProbeResults,
+  probeAllIceServers,
+} from "./lib/webrtc";
+import type { IceProbeResult } from "./lib/webrtc";
+import {
+  ACTIVE_CALL_RESUME_WINDOW_MS,
+  clearActiveCallState,
+  loadActiveCallState,
+  saveActiveCallState,
+} from "./lib/callState";
+import { messageMentionsUser } from "./lib/mentions";
+import { getCallEndToastText } from "./lib/callEvents";
+import type {
+  DirectCallEndPayload,
+  IncomingCallPayload,
+  PresencePayload,
+} from "./lib/callEvents";
+import { readNotificationTarget } from "./lib/notificationTarget";
+import type {
+  DesktopInlineNotification,
+  NotificationTarget,
+} from "./lib/notificationTarget";
+import { PASSCODE_MAX_LENGTH, sanitizeUnlockInput } from "./lib/passcode";
+import { formatFileSize } from "./lib/p2p";
+import type { P2PTransferItem } from "./lib/p2p";
 
 const RNNOISE_WORKLET_PUBLIC_URL = "/rnnoise.worklet.js";
 
@@ -196,133 +253,12 @@ type PendingAttachment = {
   previewUrl: string | null;
 };
 
-type ThemePalette = {
-  accentColor: string;
-  layoutColor: string;
-  textColor: string;
-  backgroundColor: string;
-  inputColor: string;
-};
-
-type LocalThemeProfile = {
-  id: string;
-  name: string;
-  palette: ThemePalette;
-  createdAt: string;
-};
-
-type CommunityThemeProfile = {
-  id: string;
-  name: string;
-  accentColor: string;
-  layoutColor: string;
-  textColor: string;
-  backgroundColor: string;
-  inputColor: string;
-  createdAt: string;
-  author: {
-    id: string;
-    displayName: string;
-    username?: string | null;
-  };
-};
-
 type UpdateHistoryEntry = {
   version: string;
   notes: string;
   releasedAt: string;
   isLatest: boolean;
 };
-
-const DEFAULT_THEME_PALETTE: ThemePalette = {
-  accentColor: "#0e7c66",
-  layoutColor: "#1e2c3a",
-  textColor: "#e1e8ef",
-  backgroundColor: "#17212b",
-  inputColor: "#17212b",
-};
-
-const THEME_PROFILES_STORAGE_KEY = "theme_profiles_local_v1";
-const THEME_PROFILES_FILE_VERSION = 1;
-
-function createThemeProfileId(): string {
-  if (
-    typeof crypto !== "undefined" &&
-    typeof crypto.randomUUID === "function"
-  ) {
-    return crypto.randomUUID();
-  }
-  return `theme_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-}
-
-function normalizeThemePalette(
-  raw: Partial<ThemePalette> | null | undefined,
-): ThemePalette {
-  return {
-    accentColor: normalizeHexColor(
-      raw?.accentColor,
-      DEFAULT_THEME_PALETTE.accentColor,
-    ),
-    layoutColor: normalizeHexColor(
-      raw?.layoutColor,
-      DEFAULT_THEME_PALETTE.layoutColor,
-    ),
-    textColor: normalizeHexColor(
-      raw?.textColor,
-      DEFAULT_THEME_PALETTE.textColor,
-    ),
-    backgroundColor: normalizeHexColor(
-      raw?.backgroundColor,
-      DEFAULT_THEME_PALETTE.backgroundColor,
-    ),
-    inputColor: normalizeHexColor(
-      raw?.inputColor,
-      DEFAULT_THEME_PALETTE.inputColor,
-    ),
-  };
-}
-
-function parseThemeProfileFromUnknown(raw: unknown): LocalThemeProfile | null {
-  if (!raw || typeof raw !== "object") return null;
-  const source = raw as Record<string, unknown>;
-  const paletteCandidate =
-    source.palette && typeof source.palette === "object"
-      ? (source.palette as Partial<ThemePalette>)
-      : (source as Partial<ThemePalette>);
-  const palette = normalizeThemePalette(paletteCandidate);
-
-  const name =
-    typeof source.name === "string" && source.name.trim()
-      ? source.name.trim().slice(0, 60)
-      : "Imported theme";
-
-  return {
-    id:
-      typeof source.id === "string" && source.id.trim()
-        ? source.id
-        : createThemeProfileId(),
-    name,
-    palette,
-    createdAt:
-      typeof source.createdAt === "string" && source.createdAt
-        ? source.createdAt
-        : new Date().toISOString(),
-  };
-}
-
-function readLocalThemeProfiles(): LocalThemeProfile[] {
-  try {
-    const raw = localStorage.getItem(THEME_PROFILES_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map(parseThemeProfileFromUnknown)
-      .filter((v): v is LocalThemeProfile => Boolean(v));
-  } catch {
-    return [];
-  }
-}
 
 const copyImageToClipboard = async (url: string) => {
   try {
@@ -370,347 +306,6 @@ const copyImageToClipboard = async (url: string) => {
   }
 };
 
-const WEBRTC_ICE_SERVERS: RTCIceServer[] = [
-  { urls: "stun:stun.l.google.com:19302" },
-  { urls: "stun:stun1.l.google.com:19302" },
-  { urls: "stun:mytelegramchat.ddns.net:3478" },
-  {
-    urls: "turn:mytelegramchat.ddns.net:3478",
-    username: "chatturn",
-    credential: "9Fzi61Srx5OU9isIoJ8vwJ7N",
-  },
-  {
-    urls: "turn:mytelegramchat.ddns.net:3478?transport=tcp",
-    username: "chatturn",
-    credential: "9Fzi61Srx5OU9isIoJ8vwJ7N",
-  },
-  {
-    urls: "turn:mytelegramchat.ddns.net:3478",
-    username: "chatuser",
-    credential: "ChatTurnPass2026",
-  },
-  {
-    urls: "turn:mytelegramchat.ddns.net:3478?transport=tcp",
-    username: "chatuser",
-    credential: "ChatTurnPass2026",
-  },
-];
-
-const FORCE_WEBRTC_RELAY = (() => {
-  try {
-    return (
-      typeof window !== "undefined" &&
-      window.localStorage.getItem("webrtc_force_relay") === "true"
-    );
-  } catch {
-    return false;
-  }
-})();
-
-// ── ICE server probe results (saved in localStorage) ──
-type IceProbeResult = {
-  url: string;
-  ok: boolean;
-  candidateTypes: string[]; // host/srflx/relay
-  rttMs: number; // gather time
-  error?: string;
-};
-
-const ICE_PROBE_LS_KEY = "ice_probe_results_v1";
-
-// ── Active-call persistence (auto-resume after restart/update) ──
-const ACTIVE_CALL_LS_KEY = "active_call_state_v1";
-const ACTIVE_CALL_RESUME_WINDOW_MS = 180_000; // resume only if call was active in the last 3 minutes
-
-type ActiveCallState = {
-  peerId: string; // userId for direct, groupId for group
-  type: "direct" | "group";
-  startedAt: number;
-  lastTickAt: number; // updated periodically while in-call
-};
-
-function loadActiveCallState(): ActiveCallState | null {
-  try {
-    const raw = window.localStorage.getItem(ACTIVE_CALL_LS_KEY);
-    if (!raw) return null;
-    const v = JSON.parse(raw) as ActiveCallState;
-    if (!v?.peerId || !v?.type) return null;
-    return v;
-  } catch {
-    return null;
-  }
-}
-
-function saveActiveCallState(state: ActiveCallState): void {
-  try {
-    window.localStorage.setItem(ACTIVE_CALL_LS_KEY, JSON.stringify(state));
-  } catch {
-    /* ignore */
-  }
-}
-
-function clearActiveCallState(): void {
-  try {
-    window.localStorage.removeItem(ACTIVE_CALL_LS_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
-function loadIceProbeResults(): IceProbeResult[] {
-  try {
-    const raw = window.localStorage.getItem(ICE_PROBE_LS_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as IceProbeResult[];
-  } catch {
-    return [];
-  }
-}
-
-function saveIceProbeResults(results: IceProbeResult[]): void {
-  try {
-    window.localStorage.setItem(ICE_PROBE_LS_KEY, JSON.stringify(results));
-  } catch {
-    // ignore
-  }
-}
-
-async function probeIceServer(
-  server: RTCIceServer,
-  timeoutMs = 5000,
-): Promise<IceProbeResult> {
-  const url = Array.isArray(server.urls)
-    ? server.urls[0]
-    : (server.urls as string);
-  const start = Date.now();
-  const types = new Set<string>();
-  let pc: RTCPeerConnection | null = null;
-  try {
-    pc = new RTCPeerConnection({
-      iceServers: [server],
-      iceCandidatePoolSize: 0,
-    });
-    pc.createDataChannel("probe");
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-
-    await new Promise<void>((resolve) => {
-      const timer = window.setTimeout(resolve, timeoutMs);
-      pc!.onicegatheringstatechange = () => {
-        if (pc!.iceGatheringState === "complete") {
-          window.clearTimeout(timer);
-          resolve();
-        }
-      };
-      pc!.onicecandidate = (e) => {
-        if (!e.candidate) {
-          window.clearTimeout(timer);
-          resolve();
-          return;
-        }
-        const m = (e.candidate.candidate || "").match(/ typ (\w+)/);
-        if (m) types.add(m[1]);
-      };
-    });
-
-    const isStun = url.startsWith("stun:");
-    const isTurn = url.startsWith("turn:") || url.startsWith("turns:");
-    const ok = isStun
-      ? types.has("srflx")
-      : isTurn
-        ? types.has("relay")
-        : types.size > 0;
-    return {
-      url,
-      ok,
-      candidateTypes: Array.from(types),
-      rttMs: Date.now() - start,
-    };
-  } catch (err: any) {
-    return {
-      url,
-      ok: false,
-      candidateTypes: Array.from(types),
-      rttMs: Date.now() - start,
-      error: String(err?.message || err),
-    };
-  } finally {
-    try {
-      pc?.close();
-    } catch {
-      /* ignore */
-    }
-  }
-}
-
-async function probeAllIceServers(): Promise<IceProbeResult[]> {
-  console.info(
-    `[ICE-Probe] Boshlandi (${WEBRTC_ICE_SERVERS.length} ta server)`,
-  );
-  const results = await Promise.all(
-    WEBRTC_ICE_SERVERS.map((s) => probeIceServer(s)),
-  );
-  results.forEach((r) => {
-    console.info(
-      `[ICE-Probe] ${r.ok ? "✅" : "❌"} ${r.url} types=[${r.candidateTypes.join(",")}] ${r.rttMs}ms${r.error ? ` err=${r.error}` : ""}`,
-    );
-  });
-  saveIceProbeResults(results);
-  return results;
-}
-
-function getRtcConfiguration(): RTCConfiguration {
-  // Reorder: working servers first, dead ones last (still kept as fallback)
-  const probeResults = loadIceProbeResults();
-  const okUrls = new Set(probeResults.filter((r) => r.ok).map((r) => r.url));
-  const sorted = [...WEBRTC_ICE_SERVERS].sort((a, b) => {
-    const au = Array.isArray(a.urls) ? a.urls[0] : (a.urls as string);
-    const bu = Array.isArray(b.urls) ? b.urls[0] : (b.urls as string);
-    const aOk = okUrls.has(au) ? 1 : 0;
-    const bOk = okUrls.has(bu) ? 1 : 0;
-    return bOk - aOk;
-  });
-  // Auto-force relay: ONLY if user explicitly requested via localStorage or env flag.
-  // Default = "all" → ICE will try host/srflx (P2P) first, fallback to relay automatically.
-  // P2P gives 30-100ms RTT vs TURN 150-300ms. ICE handles fallback transparently.
-  const turnWorks = probeResults.some(
-    (r) => r.ok && (r.url.startsWith("turn:") || r.url.startsWith("turns:")),
-  );
-  const lsOverride = (() => {
-    try {
-      const v = window.localStorage.getItem("webrtc_force_relay");
-      if (v === "true") return true;
-      if (v === "false") return false;
-      return null;
-    } catch {
-      return null;
-    }
-  })();
-  // Priority: explicit user setting > env flag > default (all = prefer P2P)
-  const useRelay = lsOverride !== null ? lsOverride : FORCE_WEBRTC_RELAY;
-  if (useRelay) {
-    console.info(
-      `[RTC] iceTransportPolicy=relay (forceFlag=${FORCE_WEBRTC_RELAY} ls=${lsOverride})`,
-    );
-  } else {
-    console.info(
-      `[RTC] iceTransportPolicy=all — prefer P2P, TURN as fallback (turnWorks=${turnWorks})`,
-    );
-  }
-  return {
-    iceServers: sorted,
-    iceCandidatePoolSize: 10,
-    ...(useRelay
-      ? { iceTransportPolicy: "relay" as RTCIceTransportPolicy }
-      : {}),
-  };
-}
-
-function messageMentionsUser(
-  messageText: string,
-  me: PublicUser | null,
-): boolean {
-  if (!messageText || !me) return false;
-
-  const legacyRegex = new RegExp(
-    `@\\[[^\\]]+\\]\\(${escapeForRegex(me.id)}\\)`,
-  );
-  if (legacyRegex.test(messageText)) return true;
-
-  const candidates = [me.username?.trim(), me.displayName?.trim()].filter(
-    (v): v is string => Boolean(v),
-  );
-  for (const candidate of candidates) {
-    const tokenRegex = new RegExp(
-      `(^|\\s)@${escapeForRegex(candidate)}(?=$|\\s|[.,!?;:])`,
-      "i",
-    );
-    if (tokenRegex.test(messageText)) return true;
-  }
-
-  return false;
-}
-
-type PresencePayload = {
-  userId: string;
-  isOnline: boolean;
-  lastSeenAt?: string;
-  clientType?: string;
-  clientVersion?: string;
-};
-
-type IncomingCallPayload = {
-  fromUserId: string;
-  sdp: RTCSessionDescriptionInit;
-};
-
-type DirectCallEndReason =
-  | "ended"
-  | "declined"
-  | "busy"
-  | "window-unload"
-  | "peer-disconnected"
-  | "unknown";
-
-type DirectCallEndPayload = {
-  fromUserId?: string;
-  reason?: DirectCallEndReason | string;
-};
-
-function getCallEndToastText(reason?: string) {
-  switch (reason) {
-    case "declined":
-      return "Call declined.";
-    case "busy":
-      return "User is busy in another call.";
-    case "window-unload":
-      return "Call ended (app closed).";
-    case "peer-disconnected":
-      return "Call ended (peer disconnected).";
-    case "update_restart":
-      return "Suhbatdosh ilovasini yangilamoqda. Qayta ulanadi...";
-    default:
-      return "Call ended.";
-  }
-}
-
-type DesktopInlineNotification = {
-  id: string;
-  title: string;
-  body: string;
-  target?: NotificationTarget;
-};
-
-type NotificationTarget =
-  | { chatMode: "user"; userId: string; kind?: "incoming-call" }
-  | { chatMode: "group"; groupId: string; kind?: "incoming-call" };
-
-function readNotificationTarget(
-  extra: unknown,
-): NotificationTarget | undefined {
-  if (!extra || typeof extra !== "object") {
-    return undefined;
-  }
-
-  const data = extra as Record<string, unknown>;
-  if (
-    data.chatMode === "user" &&
-    typeof data.userId === "string" &&
-    data.userId.trim()
-  ) {
-    return { chatMode: "user", userId: data.userId };
-  }
-  if (
-    data.chatMode === "group" &&
-    typeof data.groupId === "string" &&
-    data.groupId.trim()
-  ) {
-    return { chatMode: "group", groupId: data.groupId };
-  }
-
-  return undefined;
-}
-
 const MOBILE_GOOGLE_AUTH_RETURN_TO =
   import.meta.env.VITE_MOBILE_DEEP_LINK_URL ?? "chatmobile://auth/google";
 const GOOGLE_AUTH_STATE_STARTED_AT_KEY = "pending_google_auth_started_at";
@@ -724,41 +319,6 @@ const MOBILE_MESSAGE_CHANNEL_ID = "messages-v1";
 const MOBILE_UPDATE_CHANNEL_ID = "updates-v1";
 const MOBILE_PUSH_TOKEN_KEY = "mobile_push_token_v1";
 const MAX_LOCATION_ACCURACY_M = 500;
-const PASSCODE_MAX_LENGTH = 12;
-
-function sanitizePasscodeInput(value: string): string {
-  return value.replace(/\D/g, "").slice(0, PASSCODE_MAX_LENGTH);
-}
-
-function sanitizeUnlockInput(value: string, mode: "numeric" | "text"): string {
-  if (mode === "numeric") {
-    return sanitizePasscodeInput(value);
-  }
-  return value.slice(0, PASSCODE_MAX_LENGTH);
-}
-
-interface P2PTransferItem {
-  id: string;
-  peerUserId: string;
-  peerName: string;
-  fileName: string;
-  fileSize: number;
-  filePath?: string;
-  status: "offered" | "incoming" | "saving" | "transferring" | "completed" | "declined" | "cancelled" | "failed";
-  isReceiver: boolean;
-  bytes: number;
-  speed: string;
-  percent: number;
-  receiverIp?: string;
-  error?: string;
-}
-
-function formatFileSize(bytes: number): string {
-  if (!bytes || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
 
 function App() {
   const [token, setToken] = useState<string | null>(() => readPersistedToken());
@@ -822,24 +382,24 @@ function App() {
   const scheduledTimerRef = useRef<any>(null);
 
   // ── APP LOCK / PASSCODE ──
-  const [appLockEnabled, setAppLockEnabled] = useState(
-    () => !!localStorage.getItem("app_lock_hash"),
-  );
-  const [appLocked, setAppLocked] = useState(
-    () => !!localStorage.getItem("app_lock_hash"),
-  );
-  const [lockPasscodeInput, setLockPasscodeInput] = useState("");
-  const [unlockKeyboardMode, setUnlockKeyboardMode] = useState<
-    "numeric" | "text"
-  >("numeric");
-  const [autoLockEnabled, setAutoLockEnabled] = useState(
-    () => localStorage.getItem("auto_lock") === "true",
-  );
-  const [autoLockMinutes, setAutoLockMinutes] = useState(() =>
-    parseInt(localStorage.getItem("auto_lock_minutes") ?? "5", 10),
-  );
-  const autoLockTimerRef = useRef<number | null>(null);
-  const lockPasscodeInputRef = useRef<HTMLInputElement | null>(null);
+  const {
+    appLockEnabled,
+    setAppLockEnabled,
+    appLocked,
+    setAppLocked,
+    lockPasscodeInput,
+    setLockPasscodeInput,
+    unlockKeyboardMode,
+    setUnlockKeyboardMode,
+    autoLockEnabled,
+    setAutoLockEnabled,
+    autoLockMinutes,
+    setAutoLockMinutes,
+    autoLockTimerRef,
+    lockPasscodeInputRef,
+    hashPasscode,
+    handleUnlock,
+  } = useAppLock();
 
   // ── SETTINGS / NIGHT MODE ──
   const [showSettings, setShowSettings] = useState(false);
@@ -847,34 +407,31 @@ function App() {
     "general" | "call" | "design" | "security" | "developer"
   >("general");
   const [settingsShowPasscode, setSettingsShowPasscode] = useState(false);
-  const [nightMode] = useState(true);
-  const [themeAccentColor, setThemeAccentColor] = useState(() =>
-    normalizeHexColor(localStorage.getItem("theme_accent_color"), "#0e7c66"),
-  );
-  const [themeLayoutColor, setThemeLayoutColor] = useState(() =>
-    normalizeHexColor(localStorage.getItem("theme_layout_color"), "#1e2c3a"),
-  );
-  const [themeTextColor, setThemeTextColor] = useState(() =>
-    normalizeHexColor(localStorage.getItem("theme_text_color"), "#e1e8ef"),
-  );
-  const [themeBackgroundColor, setThemeBackgroundColor] = useState(() =>
-    normalizeHexColor(
-      localStorage.getItem("theme_background_color"),
-      "#17212b",
-    ),
-  );
-  const [themeInputColor, setThemeInputColor] = useState(() =>
-    normalizeHexColor(localStorage.getItem("theme_input_color"), "#17212b"),
-  );
-  const [themeProfileName, setThemeProfileName] = useState("");
-  const [localThemeProfiles, setLocalThemeProfiles] = useState<
-    LocalThemeProfile[]
-  >(() => readLocalThemeProfiles());
-  const [communityThemeProfiles, setCommunityThemeProfiles] = useState<
-    CommunityThemeProfile[]
-  >([]);
-  const [themeProfilesLoading, setThemeProfilesLoading] = useState(false);
-  const [themeProfilesSharing, setThemeProfilesSharing] = useState(false);
+  const {
+    themeAccentColor,
+    setThemeAccentColor,
+    themeLayoutColor,
+    setThemeLayoutColor,
+    themeTextColor,
+    setThemeTextColor,
+    themeBackgroundColor,
+    setThemeBackgroundColor,
+    themeInputColor,
+    setThemeInputColor,
+    themeProfileName,
+    setThemeProfileName,
+    localThemeProfiles,
+    setLocalThemeProfiles,
+    communityThemeProfiles,
+    themeProfilesLoading,
+    themeProfilesSharing,
+    getCurrentThemePalette,
+    applyThemePalette,
+    saveCurrentThemeProfileLocally,
+    exportThemeProfilesToFile,
+    importThemeProfilesFromFile,
+    shareCurrentThemeProfile,
+  } = useThemeSettings({ token, currentUser, showSettings });
   const [brokenAvatarIds, setBrokenAvatarIds] = useState<Record<string, true>>(
     {},
   );
@@ -888,9 +445,7 @@ function App() {
   const [toastPosition, setToastPositionState] = useState<
     "bottom-left" | "bottom-right"
   >("bottom-right");
-  const [chatBackgroundImage, setChatBackgroundImage] = useState(
-    () => localStorage.getItem("chat_bg_image") ?? "",
-  );
+  const { chatBackgroundImage, setChatBackgroundImage } = useChatBackground();
   const [ringtoneUrl, setRingtoneUrl] = useState(
     () => getRingtoneSourceInfo().url,
   );
@@ -966,7 +521,7 @@ function App() {
         const next = { ...prev, [chatId]: t };
         try {
           localStorage.setItem("chat_activity", JSON.stringify(next));
-        } catch {}
+        } catch { }
         return next;
       });
     },
@@ -1007,6 +562,7 @@ function App() {
 
   // ── MENTION STATE ──
   const [showMentionDropdown, setShowMentionDropdown] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [mentionStartIndex, setMentionStartIndex] = useState<number>(-1);
   const [mentionSelectedIdx, setMentionSelectedIdx] = useState(0);
@@ -1068,6 +624,78 @@ function App() {
   } | null>(null);
   const [showForwardModal, setShowForwardModal] = useState(false);
 
+  // ── REPLY & EDIT STATE ──
+  const [replyingToMessage, setReplyingToMessage] = useState<{
+    id: string;
+    senderName: string;
+    text: string;
+    isGroup: boolean;
+  } | null>(null);
+
+  const [editingMessage, setEditingMessage] = useState<{
+    id: string;
+    text: string;
+    isGroup: boolean;
+  } | null>(null);
+
+  const scrollToMessage = (msgId?: string | null) => {
+    if (!msgId) return;
+    const el = document.getElementById(`msg-${msgId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("msg-highlighted");
+      setTimeout(() => el.classList.remove("msg-highlighted"), 2000);
+    }
+  };
+
+  const handleStartReply = (msg: Message | GroupMessage, isGroup: boolean) => {
+    let senderName = "Suhbatdosh";
+    if (msg.senderId === currentUser?.id) {
+      senderName = "Siz";
+    } else if (isGroup) {
+      const gMsg = msg as GroupMessage;
+      senderName =
+        gMsg.sender?.displayName ||
+        users.find((u) => u.id === msg.senderId)?.displayName ||
+        "Foydalanuvchi";
+    } else {
+      senderName =
+        users.find((u) => u.id === msg.senderId)?.displayName || "Suhbatdosh";
+    }
+
+    let previewText = msg.text || "";
+    if (msg.type === "FILE")
+      previewText = msg.fileName ? `Fayl: ${msg.fileName}` : "Fayl";
+    else if (msg.type === "VOICE") previewText = "Ovozli xabar";
+    else if (msg.type === "LOCATION") previewText = "Geolokatsiya";
+
+    setEditingMessage(null);
+    setReplyingToMessage({
+      id: msg.id,
+      senderName,
+      text: previewText,
+      isGroup,
+    });
+    textareaRef.current?.focus();
+  };
+
+  const handleStartEdit = (msg: Message | GroupMessage, isGroup: boolean) => {
+    if (msg.senderId !== currentUser?.id || msg.type !== "TEXT") return;
+    setReplyingToMessage(null);
+    setEditingMessage({
+      id: msg.id,
+      text: msg.text || "",
+      isGroup,
+    });
+    setMessageText(msg.text || "");
+    textareaRef.current?.focus();
+  };
+
+  const handleCancelEdit = () => {
+    setEditingMessage(null);
+    setMessageText("");
+  };
+
   const [callStatus, setCallStatus] = useState<CallStatus>("idle");
   const [callPeerId, setCallPeerId] = useState<string | null>(null);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
@@ -1093,6 +721,8 @@ function App() {
     bytesSentTotal: number;
     bytesRecvTotal: number;
     isReconnecting: boolean;
+    reconnectCountdown?: number | null;
+    peerReconnecting?: boolean;
   }>({
     upKbps: 0,
     downKbps: 0,
@@ -1106,6 +736,8 @@ function App() {
     bytesSentTotal: 0,
     bytesRecvTotal: 0,
     isReconnecting: false,
+    reconnectCountdown: null,
+    peerReconnecting: false,
   });
   const [callEvents, setCallEvents] = useState<
     { t: number; msg: string; level: "info" | "warn" | "ok" | "err" }[]
@@ -1146,10 +778,43 @@ function App() {
     () => localStorage.getItem("audio_output") ?? "",
   );
   const [showDeviceSettings, setShowDeviceSettings] = useState(false);
+  const deviceSettingsRef = useRef<HTMLDivElement>(null);
+  const deviceSettingsBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!showDeviceSettings) return;
+
+    const handleOutsideClick = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (
+        deviceSettingsRef.current &&
+        !deviceSettingsRef.current.contains(target) &&
+        deviceSettingsBtnRef.current &&
+        !deviceSettingsBtnRef.current.contains(target)
+      ) {
+        setShowDeviceSettings(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowDeviceSettings(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showDeviceSettings]);
   const [noiseReduction, setNoiseReduction] = useState<boolean>(() => {
     const saved = localStorage.getItem("noise_reduction");
     return saved ? saved === "true" : true;
   });
+  const noiseReductionRef = useRef<boolean>(noiseReduction);
+  noiseReductionRef.current = noiseReduction;
   const [micVolume, setMicVolume] = useState<number>(() =>
     normalizeVolumeLevel(parseFloat(localStorage.getItem("mic_volume") ?? "1")),
   );
@@ -1160,6 +825,7 @@ function App() {
   );
   const [isMicTesting, setIsMicTesting] = useState(false);
   const rnnoiseAssetsRef = useRef<any>(null);
+  const rnnoiseInitPromiseRef = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     const initPurify = async () => {
@@ -1176,7 +842,7 @@ function App() {
         console.error("RNNoise init error:", err);
       }
     };
-    initPurify();
+    rnnoiseInitPromiseRef.current = initPurify();
   }, []);
 
   // ── GROUP STATE ──
@@ -1194,6 +860,12 @@ function App() {
   );
   const [groups, setGroups] = useState<Group[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState("");
+
+  useEffect(() => {
+    setShowEmojiPicker(false);
+    setReplyingToMessage(null);
+    setEditingMessage(null);
+  }, [selectedUserId, selectedGroupId, chatMode]);
   const [groupMessages, setGroupMessages] = useState<GroupMessage[]>([]);
   const [isLoadingGroupMessages, setIsLoadingGroupMessages] = useState(false);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
@@ -1235,12 +907,15 @@ function App() {
     try {
       const raw = localStorage.getItem("chat_auto_answer_config");
       if (raw) return { ...DEFAULT_AUTO_ANSWER_CONFIG, ...JSON.parse(raw) };
-    } catch {}
+    } catch { }
     return DEFAULT_AUTO_ANSWER_CONFIG;
   });
   const autoAnswerConfigRef = useRef<AutoAnswerConfig>(autoAnswerConfig);
   autoAnswerConfigRef.current = autoAnswerConfig;
   const [isAutoAnswerModalOpen, setIsAutoAnswerModalOpen] = useState(false);
+  const [isAddFriendOpen, setIsAddFriendOpen] = useState(false);
+  const [incomingFriendRequests, setIncomingFriendRequests] = useState<FriendRequestItem[]>([]);
+  const [outgoingFriendRequests, setOutgoingFriendRequests] = useState<FriendRequestItem[]>([]);
   const autoAnswerTimerRef = useRef<number | null>(null);
   const isAutoAnsweringRef = useRef(false);
 
@@ -1249,7 +924,7 @@ function App() {
     autoAnswerConfigRef.current = next;
     try {
       localStorage.setItem("chat_auto_answer_config", JSON.stringify(next));
-    } catch {}
+    } catch { }
   }, []);
 
   // ── AUTO-UPDATE STATE ──
@@ -1264,6 +939,9 @@ function App() {
   const appVersionRef = useRef("...");
   const [autoUpdateEnabled, setAutoUpdateEnabled] = useState(
     () => localStorage.getItem("auto_update") !== "false",
+  );
+  const [silentAutoUpdateEnabled, setSilentAutoUpdateEnabled] = useState(
+    () => localStorage.getItem("silent_auto_update") !== "false",
   );
   const [updateHistory, setUpdateHistory] = useState<UpdateHistoryEntry[]>([]);
   const [selectedUpdateVersion, setSelectedUpdateVersion] = useState("");
@@ -1281,14 +959,14 @@ function App() {
       const result: any = await GetUpdateHistory();
       const versions: UpdateHistoryEntry[] = Array.isArray(result?.versions)
         ? result.versions
-            .filter((item: any) => item && typeof item.version === "string")
-            .map((item: any) => ({
-              version: String(item.version),
-              notes: typeof item.notes === "string" ? item.notes : "",
-              releasedAt:
-                typeof item.releasedAt === "string" ? item.releasedAt : "",
-              isLatest: Boolean(item.isLatest),
-            }))
+          .filter((item: any) => item && typeof item.version === "string")
+          .map((item: any) => ({
+            version: String(item.version),
+            notes: typeof item.notes === "string" ? item.notes : "",
+            releasedAt:
+              typeof item.releasedAt === "string" ? item.releasedAt : "",
+            isLatest: Boolean(item.isLatest),
+          }))
         : [];
 
       setUpdateHistory(versions);
@@ -1319,6 +997,8 @@ function App() {
   const selectedUserIdRef = useRef("");
   const currentUserIdRef = useRef("");
   const selectedGroupIdRef = useRef("");
+  const messagesRef = useRef<Message[]>([]);
+  const groupMessagesRef = useRef<GroupMessage[]>([]);
   const usersRef = useRef<PublicUser[]>([]);
   const typingTimerRef = useRef<number | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -1331,9 +1011,51 @@ function App() {
   const callAnswerTimeoutRef = useRef<number | null>(null);
   const localCallStreamRef = useRef<MediaStream | null>(null);
   const localScreenStreamRef = useRef<MediaStream | null>(null);
+  const remoteScreenStreamRef = useRef<MediaStream | null>(null);
+  const isScreenSharingInFlightRef = useRef(false);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (callStatus !== "in-call") return;
+    const localEl = localVideoRef.current;
+    const localStream = isScreenSharing ? localScreenStreamRef.current : null;
+    if (localEl && localEl.srcObject !== localStream) {
+      localEl.srcObject = localStream;
+      if (localStream) localEl.play().catch(() => { });
+    }
+    const remoteEl = remoteVideoRef.current;
+    const remoteStream = isRemoteScreenSharing ? remoteScreenStreamRef.current : null;
+    if (remoteEl && remoteEl.srcObject !== remoteStream) {
+      remoteEl.srcObject = remoteStream;
+      if (remoteStream) remoteEl.play().catch(() => { });
+    }
+  }, [callStatus, isScreenSharing, isRemoteScreenSharing]);
+
+  // ── CALL RECORDING STATE & REFS ──
+  const [isRecordingCall, setIsRecordingCall] = useState(false);
+  const [callRecordDurationSec, setCallRecordDurationSec] = useState(0);
+  const callRecorderRef = useRef<MediaRecorder | null>(null);
+  const callRecordAudioCtxRef = useRef<AudioContext | null>(null);
+  const callRecordStartedAtRef = useRef<number>(0);
+  const callRecordTimerRef = useRef<number | null>(null);
+  const isRecordingCallRef = useRef<boolean>(false);
+  isRecordingCallRef.current = isRecordingCall;
+
+  // ── LIVE CALL CAPTIONS (SUBTITLES) STATE & REFS ──
+  const [captionsEnabled, setCaptionsEnabled] = useState(false);
+  const [captionLang, setCaptionLang] = useState<"uz-UZ" | "ru-RU" | "en-US">("uz-UZ");
+  const [activeCaptions, setActiveCaptions] = useState<CallCaptionItem[]>([]);
+  const captionsEnabledRef = useRef(false);
+  captionsEnabledRef.current = captionsEnabled;
+  const captionLangRef = useRef<"uz-UZ" | "ru-RU" | "en-US">("uz-UZ");
+  captionLangRef.current = captionLang;
+  const peerWantsCaptionsRef = useRef(false);
+  const speechRecognitionRef = useRef<any>(null);
+  const isSpeechListeningRef = useRef(false);
+  const captionsMapRef = useRef<Map<string, CallCaptionItem>>(new Map());
+
   const micGainNodeRef = useRef<GainNode | null>(null);
   const micAudioContextRef = useRef<AudioContext | null>(null);
   const micTestStreamRef = useRef<MediaStream | null>(null);
@@ -1375,15 +1097,20 @@ function App() {
     >
   >(new Map());
   const callDisconnectedTimerRef = useRef<number | null>(null);
+  const callDisconnectDeadlineRef = useRef<number | null>(null);
+  const peerReconnectingRef = useRef<boolean>(false);
+  const [peerReconnecting, setPeerReconnecting] = useState<boolean>(false);
   const callStartTsRef = useRef<number>(0);
+  const updatingPeerResumeRef = useRef<{ peerId: string; timestamp: number } | null>(null);
   const startCallRef = useRef<
-    ((overridePeerId?: string) => Promise<void>) | null
+    ((overridePeerId?: string, isUpdateResume?: boolean) => Promise<void>) | null
   >(null);
+  const forceReconnectCallRef = useRef<(() => Promise<void>) | null>(null);
+  const lastAutoReconnectAttemptRef = useRef<number>(0);
   const stopCallRef = useRef<
     ((keepRemoteState?: boolean, keepPersistentState?: boolean) => void) | null
   >(null);
   const autoResumeAttemptedRef = useRef<boolean>(false);
-  const defaultThemeAppliedRef = useRef<boolean>(false);
   const callStatsPrevRef = useRef<{
     ts: number;
     bytesSent: number;
@@ -1416,10 +1143,10 @@ function App() {
   const googleAuthTimeoutRef = useRef<number | null>(null);
   const googleAuthPollInFlightRef = useRef(false);
   const stopGoogleLoginPollingFnRef = useRef<(clearState?: boolean) => void>(
-    () => {},
+    () => { },
   );
   const startGoogleLoginPollingFnRef = useRef<(state: string) => void>(
-    () => {},
+    () => { },
   );
   const pollGoogleLoginOnceFnRef = useRef<
     (stateOverride?: string) => Promise<boolean>
@@ -1435,12 +1162,14 @@ function App() {
   const desktopNotifTimersRef = useRef<number[]>([]);
   const pendingCallActionHandlerRef = useRef<
     (action: "accept" | "decline", userId?: string) => void
-  >(() => {});
+  >(() => { });
 
   selectedUserIdRef.current = selectedUserId;
   currentUserIdRef.current = currentUser?.id ?? "";
   callMicMutedRef.current = callMicMuted;
   selectedGroupIdRef.current = selectedGroupId;
+  messagesRef.current = messages;
+  groupMessagesRef.current = groupMessages;
   usersRef.current = users;
   callStatusRef.current = callStatus;
   callPeerIdRef.current = callPeerId;
@@ -1512,9 +1241,13 @@ function App() {
       ) {
         (participantAudio as any)
           .setSinkId(selectedAudioOutput)
-          .catch(() => {});
+          .catch(() => { });
       }
     });
+    const testAudio = document.getElementById("mic-test-audio") as HTMLAudioElement | null;
+    if (testAudio && selectedAudioOutput && typeof (testAudio as any).setSinkId === "function") {
+      (testAudio as any).setSinkId(selectedAudioOutput).catch(() => { });
+    }
   }, [selectedAudioOutput]);
 
   // Apply speaker volume to remote audio elements (direct and group participants)
@@ -1522,6 +1255,8 @@ function App() {
     const nextVolume = toMediaElementVolume(speakerVolume);
     const audio = remoteAudioRef.current;
     if (audio) audio.volume = nextVolume;
+    const testAudio = document.getElementById("mic-test-audio") as HTMLAudioElement | null;
+    if (testAudio) testAudio.volume = nextVolume;
     groupParticipantAudiosRef.current.forEach((participantAudio, uid) => {
       const userVol = (participantVolumes[uid] ?? 100) / 100;
       participantAudio.volume = Math.max(0, Math.min(1, userVol * nextVolume));
@@ -1714,11 +1449,89 @@ function App() {
         const isSocketOk = socketRef.current ? socketRef.current.connected : true;
         const isOnline = navigator.onLine;
 
+        // Aniq uzilish holati (internet yo'q, socket uzilgan, ICE uzilgan yoki suhbatdosh uzilgan)
+        const hasActiveDisconnection =
+          !isSocketOk ||
+          !isOnline ||
+          (!isGroupCall && isConnDisconnected) ||
+          peerReconnectingRef.current;
+
+        // In-call paytida 2 daqiqalik (120 soniya) qat'iy muhlat (deadline) tizimi:
+        // Internet yoki aloqa uzilib qolsa, cheksiz aylanib turmaydi, 2 daqiqadan so'ng to'xtatiladi.
+        if (callStatusRef.current === "in-call" && !isGroupCall) {
+          if (hasActiveDisconnection) {
+            if (callDisconnectDeadlineRef.current === null) {
+              callDisconnectDeadlineRef.current = Date.now() + 120000;
+              console.warn(
+                "[WebRTC Watchdog] Disconnection detected — started 120s deadline timer",
+              );
+            }
+            const remaining = Math.max(
+              0,
+              Math.ceil((callDisconnectDeadlineRef.current - Date.now()) / 1000),
+            );
+            if (remaining <= 0) {
+              console.error(
+                "[WebRTC Watchdog] 120s deadline expired without reconnection — terminating call",
+              );
+              callDisconnectDeadlineRef.current = null;
+              peerReconnectingRef.current = false;
+              setPeerReconnecting(false);
+              stopCall(false);
+              toast.error(
+                "Aloqa 2 daqiqa ichida tiklanmadi. Qo'ng'iroq tugatildi.",
+                { id: "call-timeout", duration: 6000 },
+              );
+              return;
+            }
+
+            // AUTO-RECONNECT FALLBACK:
+            // Agar internet bor bo'lsa (isSocketOk && isOnline), lekin ICE hali ham disconnected/failed bo'lsa
+            // va 8 soniyadan ortiq vaqt o'tgan bo'lsa, o'lik peer'ni kutib o'tirmasdan avtomatik yangidan ulaymiz!
+            const elapsedDisconnected = 120 - remaining;
+            if (
+              isSocketOk &&
+              isOnline &&
+              elapsedDisconnected >= 8 &&
+              Date.now() - lastAutoReconnectAttemptRef.current > 15000
+            ) {
+              lastAutoReconnectAttemptRef.current = Date.now();
+              console.warn(
+                `[WebRTC Watchdog] Internet is connected but ICE remains ${primaryIceState} after ${elapsedDisconnected}s. Triggering clean auto-reconnect!`,
+              );
+              void forceReconnectCallRef.current?.();
+            }
+          } else {
+            // Aloqa to'liq tiklangan: ICE connected/completed va socket connected va peer uzilmagan
+            if (callDisconnectDeadlineRef.current !== null) {
+              console.info(
+                "[WebRTC Watchdog] Connection fully restored — cancelled deadline timer",
+              );
+              callDisconnectDeadlineRef.current = null;
+              peerReconnectingRef.current = false;
+              setPeerReconnecting(false);
+              toast.success("Aloqa tiklandi!", {
+                id: "call-reconnected",
+                duration: 3000,
+              });
+            }
+          }
+        } else {
+          callDisconnectDeadlineRef.current = null;
+        }
+
+        const reconnectCountdown = callDisconnectDeadlineRef.current
+          ? Math.max(
+            0,
+            Math.ceil((callDisconnectDeadlineRef.current - Date.now()) / 1000),
+          )
+          : null;
+
         // In a group call: reconnection is ONLY relevant if the user's socket or internet is down.
         // In a direct call: reconnection is when socket/net is down, or an established connection disconnected/failed.
         const isReconnecting = isGroupCall
-          ? (!isSocketOk || !isOnline)
-          : (!isSocketOk || !isOnline || isConnDisconnected);
+          ? !isSocketOk || !isOnline
+          : hasActiveDisconnection;
 
         // When internet or socket is down, or direct call connection actually dropped
         if (!isSocketOk || !isOnline || (!isGroupCall && isConnDisconnected)) {
@@ -1744,7 +1557,7 @@ function App() {
             void triggerDirectIceRestartRef.current?.();
             const audio = remoteAudioRef.current;
             if (audio && (audio.paused || audio.readyState < 2)) {
-              audio.play().catch(() => {});
+              audio.play().catch(() => { });
             }
           }
         }
@@ -1765,6 +1578,8 @@ function App() {
           bytesSentTotal: bytesSent,
           bytesRecvTotal: bytesRecv,
           isReconnecting,
+          reconnectCountdown,
+          peerReconnecting: peerReconnectingRef.current,
         });
       } catch {
         // ignore transient getStats errors
@@ -1841,7 +1656,7 @@ function App() {
   }, [activeGroup?.id, activeGroup?.name]);
 
   const isWails = isWailsRuntime;
-  const updateActionLabel = isNativeMobileRuntime ? "Download APK" : "Update";
+  const updateActionLabel = isNativeMobileRuntime ? "Install Update" : "Update";
 
   // ── AUTO-SCROLL TO BOTTOM ──
   const scrollToBottom = useCallback((smooth = false) => {
@@ -1947,13 +1762,13 @@ function App() {
         .then((handle) => {
           browserFinishedHandle = handle;
         })
-        .catch(() => {});
+        .catch(() => { });
 
       CapacitorApp.addListener("resume", resumeGoogleAuth)
         .then((handle) => {
           appResumeHandle = handle;
         })
-        .catch(() => {});
+        .catch(() => { });
 
       CapacitorApp.addListener("appUrlOpen", ({ url }) => {
         if (
@@ -1974,7 +1789,7 @@ function App() {
         .then((handle) => {
           appUrlOpenHandle = handle;
         })
-        .catch(() => {});
+        .catch(() => { });
     }
 
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -1988,236 +1803,7 @@ function App() {
   }, [currentUser, token]);
 
   // ── NIGHT MODE EFFECT ──
-  useEffect(() => {
-    document.documentElement.classList.add("dark");
-    localStorage.setItem("night_mode", "true");
-  }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const accent = normalizeHexColor(themeAccentColor, "#0e7c66");
-    const layout = normalizeHexColor(themeLayoutColor, "#1e2c3a");
-    const text = normalizeHexColor(themeTextColor, "#e1e8ef");
-    const bg = normalizeHexColor(themeBackgroundColor, "#17212b");
-    const input = normalizeHexColor(themeInputColor, "#17212b");
-
-    const accentRgb = hexToRgb(accent);
-    const textRgb = hexToRgb(text);
-
-    root.style.setProperty("--custom-accent", accent);
-    root.style.setProperty(
-      "--custom-accent-strong",
-      shiftHexColor(accent, -24),
-    );
-    root.style.setProperty(
-      "--custom-accent-light",
-      accentRgb
-        ? `rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, 0.15)`
-        : "rgba(14, 124, 102, 0.15)",
-    );
-
-    root.style.setProperty("--custom-dark-bg", bg);
-    root.style.setProperty("--custom-dark-panel", layout);
-    root.style.setProperty(
-      "--custom-dark-panel-hover",
-      shiftHexColor(layout, 12),
-    );
-    root.style.setProperty("--custom-dark-line", shiftHexColor(layout, 20));
-    root.style.setProperty("--custom-dark-text", text);
-    root.style.setProperty(
-      "--custom-dark-muted",
-      textRgb
-        ? `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.65)`
-        : "#8899a6",
-    );
-    root.style.setProperty(
-      "--custom-dark-bubble-theirs",
-      shiftHexColor(layout, 14),
-    );
-
-    root.style.setProperty("--custom-light-bg", bg);
-    root.style.setProperty("--custom-light-panel", layout);
-    root.style.setProperty(
-      "--custom-light-panel-hover",
-      shiftHexColor(layout, 10),
-    );
-    root.style.setProperty("--custom-light-line", shiftHexColor(layout, -12));
-    root.style.setProperty("--custom-light-text", text);
-    root.style.setProperty(
-      "--custom-light-muted",
-      textRgb
-        ? `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.68)`
-        : "#65676b",
-    );
-    root.style.setProperty(
-      "--custom-light-bubble-theirs",
-      shiftHexColor(layout, -8),
-    );
-    root.style.setProperty("--custom-light-bubble-theirs-text", text);
-    root.style.setProperty("--custom-dark-input-bg", input);
-    root.style.setProperty("--custom-light-input-bg", input);
-
-    const captionColor = nightMode ? layout : shiftHexColor(layout, 6);
-    const captionTextColor = nightMode ? text : shiftHexColor(text, -36);
-    SetWindowCaptionTheme(captionColor, captionTextColor, nightMode).catch(
-      () => {},
-    );
-
-    localStorage.setItem("theme_accent_color", accent);
-    localStorage.setItem("theme_layout_color", layout);
-    localStorage.setItem("theme_text_color", text);
-    localStorage.setItem("theme_background_color", bg);
-    localStorage.setItem("theme_input_color", input);
-  }, [
-    themeAccentColor,
-    themeLayoutColor,
-    themeTextColor,
-    themeBackgroundColor,
-    themeInputColor,
-    nightMode,
-  ]);
-
-  const getCurrentThemePalette = useCallback(
-    (): ThemePalette => ({
-      accentColor: normalizeHexColor(
-        themeAccentColor,
-        DEFAULT_THEME_PALETTE.accentColor,
-      ),
-      layoutColor: normalizeHexColor(
-        themeLayoutColor,
-        DEFAULT_THEME_PALETTE.layoutColor,
-      ),
-      textColor: normalizeHexColor(
-        themeTextColor,
-        DEFAULT_THEME_PALETTE.textColor,
-      ),
-      backgroundColor: normalizeHexColor(
-        themeBackgroundColor,
-        DEFAULT_THEME_PALETTE.backgroundColor,
-      ),
-      inputColor: normalizeHexColor(
-        themeInputColor,
-        DEFAULT_THEME_PALETTE.inputColor,
-      ),
-    }),
-    [
-      themeAccentColor,
-      themeLayoutColor,
-      themeTextColor,
-      themeBackgroundColor,
-      themeInputColor,
-    ],
-  );
-
-  const applyThemePalette = useCallback((palette: Partial<ThemePalette>) => {
-    const next = normalizeThemePalette(palette);
-    setThemeAccentColor(next.accentColor);
-    setThemeLayoutColor(next.layoutColor);
-    setThemeTextColor(next.textColor);
-    setThemeBackgroundColor(next.backgroundColor);
-    setThemeInputColor(next.inputColor);
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        THEME_PROFILES_STORAGE_KEY,
-        JSON.stringify(localThemeProfiles),
-      );
-    } catch {
-      // ignore quota/storage errors
-    }
-  }, [localThemeProfiles]);
-
-  useEffect(() => {
-    if (!showSettings || !token) return;
-    let cancelled = false;
-
-    const loadCommunityProfiles = async (silent = false) => {
-      if (!silent) setThemeProfilesLoading(true);
-      try {
-        const res = await api.get<{ profiles: CommunityThemeProfile[] }>(
-          "/users/theme-profiles",
-          {
-            params: { limit: 80 },
-          },
-        );
-        if (!cancelled) {
-          setCommunityThemeProfiles(
-            Array.isArray(res.data?.profiles) ? res.data.profiles : [],
-          );
-        }
-      } catch {
-        if (!cancelled && !silent) {
-          toast.error("Community colorlar yuklanmadi");
-        }
-      } finally {
-        if (!cancelled && !silent) {
-          setThemeProfilesLoading(false);
-        }
-      }
-    };
-
-    void loadCommunityProfiles();
-    const intervalId = window.setInterval(() => {
-      void loadCommunityProfiles(true);
-    }, 10000);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
-    };
-  }, [showSettings, token]);
-
-  useEffect(() => {
-    if (!token || !currentUser || defaultThemeAppliedRef.current) return;
-
-    const hasSavedTheme = [
-      "theme_accent_color",
-      "theme_layout_color",
-      "theme_text_color",
-      "theme_background_color",
-      "theme_input_color",
-    ].some((key) => Boolean(localStorage.getItem(key)));
-
-    if (hasSavedTheme) {
-      defaultThemeAppliedRef.current = true;
-      return;
-    }
-
-    let cancelled = false;
-    const loadDefaultTheme = async () => {
-      try {
-        const res = await api.get<{ profiles: CommunityThemeProfile[] }>(
-          "/users/theme-profiles",
-          {
-            params: { limit: 1 },
-          },
-        );
-        const profile = Array.isArray(res.data?.profiles)
-          ? res.data.profiles[0]
-          : null;
-        if (!cancelled && profile) {
-          applyThemePalette({
-            accentColor: profile.accentColor,
-            layoutColor: profile.layoutColor,
-            textColor: profile.textColor,
-            backgroundColor: profile.backgroundColor,
-            inputColor: profile.inputColor,
-          });
-        }
-      } catch {
-        // ignore: keep fallback palette
-      } finally {
-        defaultThemeAppliedRef.current = true;
-      }
-    };
-
-    void loadDefaultTheme();
-    return () => {
-      cancelled = true;
-    };
-  }, [token, currentUser, applyThemePalette]);
+  // (useThemeSettings hook ichiga ko'chirildi)
 
   const updateSpeedLabel = useMemo(() => {
     if (updateSpeedMbps === null) return "";
@@ -2225,106 +1811,6 @@ function App() {
     const mbyte = mbps / 8;
     return ` · ${mbps.toFixed(2)} Mbit/s (${mbyte.toFixed(2)} MB/s)`;
   }, [updateSpeedMbps]);
-
-  const saveCurrentThemeProfileLocally = useCallback(() => {
-    const name =
-      themeProfileName.trim() || `Theme ${localThemeProfiles.length + 1}`;
-    const profile: LocalThemeProfile = {
-      id: createThemeProfileId(),
-      name: name.slice(0, 60),
-      palette: getCurrentThemePalette(),
-      createdAt: new Date().toISOString(),
-    };
-    setLocalThemeProfiles((prev) => [profile, ...prev].slice(0, 300));
-    setThemeProfileName("");
-    toast.success("Theme local saqlandi");
-  }, [getCurrentThemePalette, localThemeProfiles.length, themeProfileName]);
-
-  const exportThemeProfilesToFile = useCallback(() => {
-    const payload = {
-      version: THEME_PROFILES_FILE_VERSION,
-      exportedAt: new Date().toISOString(),
-      profiles: localThemeProfiles,
-    };
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
-    downloadJsonFile(`theme-profiles-${stamp}.json`, payload);
-    toast.success("Theme profilelar JSON ga export qilindi");
-  }, [localThemeProfiles]);
-
-  const importThemeProfilesFromFile = useCallback(async (file: File) => {
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as unknown;
-      const incomingRaw = Array.isArray(parsed)
-        ? parsed
-        : parsed &&
-            typeof parsed === "object" &&
-            Array.isArray((parsed as { profiles?: unknown[] }).profiles)
-          ? (parsed as { profiles: unknown[] }).profiles
-          : [parsed];
-
-      const imported = incomingRaw
-        .map(parseThemeProfileFromUnknown)
-        .filter((p): p is LocalThemeProfile => Boolean(p))
-        .map((p) => ({
-          ...p,
-          id: createThemeProfileId(),
-          createdAt: new Date().toISOString(),
-        }));
-
-      if (!imported.length) {
-        toast.error("Import faylda profile topilmadi");
-        return;
-      }
-
-      setLocalThemeProfiles((prev) => [...imported, ...prev].slice(0, 300));
-      toast.success(`${imported.length} ta profile import qilindi`);
-    } catch {
-      toast.error("Import fayl noto'g'ri");
-    }
-  }, []);
-
-  const shareCurrentThemeProfile = useCallback(async () => {
-    const name = themeProfileName.trim();
-    if (!name) {
-      toast.error("Share qilish uchun nom kiriting");
-      return;
-    }
-    setThemeProfilesSharing(true);
-    try {
-      const payload = {
-        name: name.slice(0, 60),
-        ...getCurrentThemePalette(),
-        isPublic: true,
-      };
-      const res = await api.post<{ profile: CommunityThemeProfile }>(
-        "/users/theme-profiles",
-        payload,
-      );
-      const created = res.data?.profile;
-      if (created) {
-        setCommunityThemeProfiles((prev) => [created, ...prev]);
-      }
-      setThemeProfileName("");
-      toast.success("Theme community ga joylandi");
-    } catch {
-      toast.error("Share bo'lmadi");
-    } finally {
-      setThemeProfilesSharing(false);
-    }
-  }, [getCurrentThemePalette, themeProfileName]);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (chatBackgroundImage) {
-      const escaped = chatBackgroundImage.replace(/"/g, '\\"');
-      root.style.setProperty("--chat-bg-image", `url("${escaped}")`);
-      localStorage.setItem("chat_bg_image", chatBackgroundImage);
-    } else {
-      root.style.removeProperty("--chat-bg-image");
-      localStorage.removeItem("chat_bg_image");
-    }
-  }, [chatBackgroundImage]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -2369,20 +1855,23 @@ function App() {
         setAppVersion(v);
         appVersionRef.current = v;
       })
-      .catch(() => {});
+      .catch(() => { });
 
     const runUpdateCheck = () => {
       if (localStorage.getItem("auto_update") !== "false") {
         CheckForUpdate()
           .then((result: any) => {
             if (result?.available) {
-              setUpdateAvailable({
-                newVersion: result.newVersion,
-                notes: result.notes || "",
-              });
+              const isSilentAuto = isWails && localStorage.getItem("silent_auto_update") !== "false";
+              if (!isSilentAuto) {
+                setUpdateAvailable({
+                  newVersion: result.newVersion,
+                  notes: result.notes || "",
+                });
+              }
             }
           })
-          .catch(() => {});
+          .catch(() => { });
       }
     };
 
@@ -2401,12 +1890,12 @@ function App() {
     if (isWails) {
       GetStartupEnabled()
         .then(setStartupEnabledState)
-        .catch(() => {});
+        .catch(() => { });
       // Sync close-to-tray setting with Wails backend
       const savedCloseToTray =
         localStorage.getItem("close_to_tray") !== "false";
-      SetCloseToTray(savedCloseToTray).catch(() => {});
-      SetStartupLaunchMinimized(launchMinimizedOnStartup).catch(() => {});
+      SetCloseToTray(savedCloseToTray).catch(() => { });
+      SetStartupLaunchMinimized(launchMinimizedOnStartup).catch(() => { });
 
       // ── AUTO-UPDATE CHECK ──
       GetAppVersionInfo()
@@ -2414,31 +1903,8 @@ function App() {
           setAppVersion(v);
           appVersionRef.current = v;
         })
-        .catch(() => {});
-      const runUpdateCheck = () => {
-        if (localStorage.getItem("auto_update") !== "false") {
-          CheckForUpdate()
-            .then((result: any) => {
-              if (result?.available) {
-                setUpdateAvailable({
-                  newVersion: result.newVersion,
-                  notes: result.notes || "",
-                });
-              }
-            })
-            .catch(() => {});
-        }
-      };
-      runUpdateCheck();
+        .catch(() => { });
       void loadUpdateHistory();
-
-      // Re-check update when window is restored from tray
-      const handleVisibility = () => {
-        if (!document.hidden) runUpdateCheck();
-      };
-      document.addEventListener("visibilitychange", handleVisibility);
-      return () =>
-        document.removeEventListener("visibilitychange", handleVisibility);
     }
   }, [isWails, loadUpdateHistory]);
 
@@ -2465,26 +1931,7 @@ function App() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
-  // ── SIMPLE PASSCODE HASH ──
-  const hashPasscode = (code: string) => {
-    let h = 0;
-    for (let i = 0; i < code.length; i++) {
-      h = ((h << 5) - h + code.charCodeAt(i)) | 0;
-    }
-    return String(h);
-  };
-
-  const handleUnlock = () => {
-    const stored = localStorage.getItem("app_lock_hash");
-    if (stored && hashPasscode(lockPasscodeInput) === stored) {
-      setAppLocked(false);
-      setLockPasscodeInput("");
-    } else {
-      toast.error("Incorrect password!");
-      setLockPasscodeInput("");
-    }
-  };
-
+  // ── SIMPLE PASSCODE HASH ── (useAppLock hook ichida)
   const toggleStartup = async () => {
     if (!isWails) return;
     const next = !startupEnabled;
@@ -2526,6 +1973,7 @@ function App() {
 
   const applySession = useCallback((nextToken: string, user: PublicUser) => {
     persistToken(nextToken);
+    void SaveMonitorAuth(nextToken, API_URL);
     setToken(nextToken);
     setCurrentUser(user);
     setIsSessionBootstrapping(false);
@@ -2538,12 +1986,13 @@ function App() {
       if (savedPushToken) {
         api
           .delete("/users/push-token", { data: { token: savedPushToken } })
-          .catch(() => {});
+          .catch(() => { });
         localStorage.removeItem(MOBILE_PUSH_TOKEN_KEY);
       }
     }
 
     persistToken(null);
+    void ClearMonitorAuth();
     setToken(null);
     setCurrentUser(null);
     setIsSessionBootstrapping(false);
@@ -2726,13 +2175,26 @@ function App() {
         const result: any = await DownloadAndUpdate(
           targetVersion,
           allowSameVersion,
+          (progress) => setUpdateProgress(progress),
         );
+        if (result?.needPermission) {
+          toast("Ilovani yangilash uchun noma'lum manbalardan o'rnatish ruxsatini bering va qayting", { duration: 6000 });
+          setIsUpdating(false);
+          return;
+        }
         if (result?.external) {
           setIsUpdating(false);
           setUpdateProgress(0);
           setUpdateSpeedMbps(null);
           setUpdateAvailable(null);
           toast.success("APK yuklab olish ochildi. O'rnatib yangilang.");
+          return;
+        }
+        if (result?.installing || isNativeMobileRuntime) {
+          setIsUpdating(false);
+          setUpdateProgress(100);
+          setUpdateAvailable(null);
+          toast.success("O'rnatish oynasi ochildi. 'O'rnatish'ni bosing.");
           return;
         }
         if (!result?.success) {
@@ -2778,24 +2240,139 @@ function App() {
     [],
   );
 
+  // ── USER ACTIVITY TRACKING FOR IDLE / TRAY / SMART READ RECEIPTS ──
+  const lastUserActivityRef = useRef(Date.now());
+  const isSilentUpdatingRef = useRef(false);
+  const pendingReadSenderIdsRef = useRef<Set<string>>(new Set());
+  const pendingSeenGroupIdsRef = useRef<Set<string>>(new Set());
+  const checkPendingReadsOnActivityRef = useRef<() => void>(() => { });
+  const IDLE_READ_TIMEOUT_MS = 25000; // 25 seconds OS / user idle threshold
+
+  useEffect(() => {
+    const markActivity = () => {
+      lastUserActivityRef.current = Date.now();
+      checkPendingReadsOnActivityRef.current();
+    };
+    window.addEventListener("mousemove", markActivity, { passive: true });
+    window.addEventListener("mousedown", markActivity, { passive: true });
+    window.addEventListener("keydown", markActivity, { passive: true });
+    window.addEventListener("click", markActivity, { passive: true });
+    window.addEventListener("wheel", markActivity, { passive: true });
+    window.addEventListener("touchstart", markActivity, { passive: true });
+    window.addEventListener("focus", markActivity, { passive: true });
+    return () => {
+      window.removeEventListener("mousemove", markActivity);
+      window.removeEventListener("mousedown", markActivity);
+      window.removeEventListener("keydown", markActivity);
+      window.removeEventListener("click", markActivity);
+      window.removeEventListener("wheel", markActivity);
+      window.removeEventListener("touchstart", markActivity);
+      window.removeEventListener("focus", markActivity);
+    };
+  }, []);
+
+  const runSilentBackgroundUpdate = useCallback(async () => {
+    if (!isWails) return;
+    if (localStorage.getItem("auto_update") === "false") return;
+    if (localStorage.getItem("silent_auto_update") === "false") return;
+    if (isSilentUpdatingRef.current || isUpdating) return;
+
+    // Safety checks: NEVER disrupt during an active call, voice recording, or active upload
+    if (callStatusRef.current !== "idle") return;
+    if (isRecordingVoiceRef.current) return;
+    if (isSending || pendingAttachments.length > 0) return;
+
+    // Condition: Window is hidden in tray OR user has been idle for >= 3 minutes
+    const isHiddenInTray = document.hidden;
+    const isIdle = Date.now() - lastUserActivityRef.current >= 3 * 60 * 1000;
+    if (!isHiddenInTray && !isIdle) return;
+
+    try {
+      const result: any = await CheckForUpdate();
+      if (result?.available && result.newVersion) {
+        if (
+          callStatusRef.current !== "idle" ||
+          isRecordingVoiceRef.current ||
+          isSilentUpdatingRef.current
+        ) {
+          return;
+        }
+
+        isSilentUpdatingRef.current = true;
+        console.log(
+          `[SilentAutoUpdate] App is in tray or idle. Installing v${result.newVersion} silently in background...`,
+        );
+
+        // Silent background update: NO UpdateModal, NO intrusive popups, restarts minimized into tray!
+        await DownloadAndUpdateSilent(result.newVersion, false);
+      }
+    } catch (err) {
+      console.warn("[SilentAutoUpdate] Error during background check:", err);
+    } finally {
+      isSilentUpdatingRef.current = false;
+    }
+  }, [isWails, isUpdating, isSending, pendingAttachments.length]);
+
+  // ── PERIODIC & IN-TRAY AUTO-UPDATE TRIGGER ──
+  useEffect(() => {
+    if (!isWails) return;
+
+    // Check periodically every 5 minutes
+    const interval = setInterval(() => {
+      void runSilentBackgroundUpdate();
+    }, 5 * 60 * 1000);
+
+    // When window is minimized or closed to tray:
+    // Wait 12 seconds to ensure user is done putting it in tray, then check
+    let trayTimeout: any = null;
+    const handleVisibility = () => {
+      if (document.hidden) {
+        trayTimeout = setTimeout(() => {
+          if (document.hidden) {
+            void runSilentBackgroundUpdate();
+          }
+        }, 12000);
+      } else {
+        if (trayTimeout) clearTimeout(trayTimeout);
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      if (trayTimeout) clearTimeout(trayTimeout);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [isWails, runSilentBackgroundUpdate]);
+
+  // ── NOTIFY SUCCESSFUL UPDATE ON STARTUP ──
+  useEffect(() => {
+    if (!isWails) return;
+    GetAppVersionInfo()
+      .then((currentVer: string) => {
+        if (currentVer) {
+          const lastVer = localStorage.getItem("chat_desktop_last_run_version");
+          if (lastVer && lastVer !== currentVer) {
+            toast.success(`Chat Desktop v${currentVer} versiyasiga yangilandi!`, {
+              icon: "🚀",
+              duration: 6000,
+            });
+          }
+          localStorage.setItem("chat_desktop_last_run_version", currentVer);
+        }
+      })
+      .catch(() => { });
+  }, [isWails]);
+
   useEffect(() => {
     if (!updateAvailable) {
       autoUpdateTriggeredVersionRef.current = null;
       return;
     }
-
-    if (!isNativeMobileRuntime || !autoUpdateEnabled || isUpdating) {
-      return;
-    }
-
-    if (autoUpdateTriggeredVersionRef.current === updateAvailable.newVersion) {
-      return;
-    }
-
-    autoUpdateTriggeredVersionRef.current = updateAvailable.newVersion;
-    toast("Yangi versiya topildi. Yuklab olish boshlandi...");
-    void handleUpdateInstall(updateAvailable.newVersion);
-  }, [updateAvailable, autoUpdateEnabled, isUpdating, handleUpdateInstall]);
+    // On mobile: Do NOT kick the user out into Chrome automatically!
+    // The UpdateModal is displayed, and user can tap "Update" whenever they choose.
+  }, [updateAvailable]);
 
   stopGoogleLoginPollingFnRef.current = stopGoogleLoginPolling;
   startGoogleLoginPollingFnRef.current = startGoogleLoginPolling;
@@ -3063,7 +2640,7 @@ function App() {
               .then(() => {
                 localStorage.setItem(MOBILE_PUSH_TOKEN_KEY, nextToken);
               })
-              .catch(() => {});
+              .catch(() => { });
           },
         );
 
@@ -3173,10 +2750,26 @@ function App() {
         updateChatActivity(u.id, u.lastMessageAt);
       }
     });
-    if (!selectedUserIdRef.current && fetchedUsers.length > 0) {
-      setSelectedUserId(fetchedUsers[0].id);
+    if (!selectedUserIdRef.current) {
+      if (fetchedUsers.length > 0) {
+        setSelectedUserId(fetchedUsers[0].id);
+      } else if (currentUserIdRef.current) {
+        setSelectedUserId(currentUserIdRef.current);
+      }
     }
   }, [updateChatActivity]);
+
+  const fetchFriends = useCallback(async () => {
+    try {
+      const response = await api.get<{
+        friends: PublicUser[];
+        incomingRequests: FriendRequestItem[];
+        outgoingRequests: FriendRequestItem[];
+      }>("/friends");
+      setIncomingFriendRequests(response.data.incomingRequests ?? []);
+      setOutgoingFriendRequests(response.data.outgoingRequests ?? []);
+    } catch { }
+  }, []);
 
   const fetchMessages = useCallback(async (otherUserId: string) => {
     if (!otherUserId) {
@@ -3196,7 +2789,7 @@ function App() {
         }
       }
       // Mark messages from the other user as read
-      api.post(`/messages/read/${otherUserId}`).catch(() => {});
+      api.post(`/messages/read/${otherUserId}`).catch(() => { });
       if (socketRef.current) {
         socketRef.current.emit("message:read", { senderId: otherUserId });
       }
@@ -3228,11 +2821,18 @@ function App() {
       const canEmitSeen =
         chatModeRef.current === "group" &&
         selectedGroupIdRef.current === groupId &&
+        !document.hidden &&
         document.hasFocus() &&
         (!isNativeMobileRuntime ||
           (isAppActiveRef.current && isMobileChatOpenRef.current));
 
       if (!socket || !groupId || !canEmitSeen || !messagesToCheck.length) {
+        return;
+      }
+
+      // If user is idle (not in call and idle >= 25s), defer seen until user returns
+      if (callStatusRef.current === "idle" && Date.now() - lastUserActivityRef.current >= IDLE_READ_TIMEOUT_MS) {
+        pendingSeenGroupIdsRef.current.add(groupId);
         return;
       }
 
@@ -3248,8 +2848,71 @@ function App() {
         });
       }
     },
-    [],
+    [IDLE_READ_TIMEOUT_MS],
   );
+
+  const isUserActiveForReads = useCallback(async (): Promise<boolean> => {
+    // If in an active call, user is engaged in conversation (never inactive)
+    if (callStatusRef.current !== "idle") return true;
+
+    // If window is minimized or hidden in tray, user is not looking at chat
+    if (document.hidden) return false;
+
+    // If window does not have focus, user is interacting with another application (game, browser, etc.)
+    if (!document.hasFocus()) return false;
+
+    // Check OS-level idle time (Windows API GetLastInputInfo across the entire OS)
+    try {
+      const osIdleMs = await GetSystemIdleTimeMs();
+      if (osIdleMs >= IDLE_READ_TIMEOUT_MS) {
+        return false;
+      }
+    } catch {
+      // ignore
+    }
+
+    // Check local webview activity fallback
+    if (Date.now() - lastUserActivityRef.current >= IDLE_READ_TIMEOUT_MS) {
+      return false;
+    }
+
+    return true;
+  }, [IDLE_READ_TIMEOUT_MS]);
+
+  const checkPendingReadsOnActivity = useCallback(() => {
+    if (document.hidden || !document.hasFocus()) return;
+
+    if (chatModeRef.current === "user" && selectedUserIdRef.current) {
+      const sel = selectedUserIdRef.current;
+      if (pendingReadSenderIdsRef.current.has(sel)) {
+        pendingReadSenderIdsRef.current.delete(sel);
+        socketRef.current?.emit("message:read", { senderId: sel });
+        api.post(`/messages/read/${sel}`).catch(() => { });
+        setUnreadCounts((prev) => {
+          if (!prev[sel]) return prev;
+          const next = { ...prev };
+          delete next[sel];
+          return next;
+        });
+      }
+    } else if (chatModeRef.current === "group" && selectedGroupIdRef.current) {
+      const grp = selectedGroupIdRef.current;
+      if (pendingSeenGroupIdsRef.current.has(grp)) {
+        pendingSeenGroupIdsRef.current.delete(grp);
+        markGroupMessagesSeen(grp, groupMessagesRef.current);
+        setUnreadCounts((prev) => {
+          if (!prev[grp]) return prev;
+          const next = { ...prev };
+          delete next[grp];
+          return next;
+        });
+      }
+    }
+  }, [markGroupMessagesSeen]);
+
+  useEffect(() => {
+    checkPendingReadsOnActivityRef.current = checkPendingReadsOnActivity;
+  }, [checkPendingReadsOnActivity]);
 
   const fetchGroupMessages = useCallback(
     async (groupId: string) => {
@@ -3452,7 +3115,7 @@ function App() {
           }
         }
         ShowCustomToast(title, body, target).catch(() => {
-          ShowOSNotification(title, body).catch(() => {});
+          ShowOSNotification(title, body).catch(() => { });
         });
         return;
       }
@@ -3466,7 +3129,7 @@ function App() {
 
   useEffect(() => {
     return () => {
-      notificationAudioCtxRef.current?.close().catch(() => {});
+      notificationAudioCtxRef.current?.close().catch(() => { });
       notificationAudioCtxRef.current = null;
       desktopNotifTimersRef.current.forEach((timer) =>
         window.clearTimeout(timer),
@@ -3481,6 +3144,9 @@ function App() {
         window.clearTimeout(callDisconnectedTimerRef.current);
         callDisconnectedTimerRef.current = null;
       }
+      callDisconnectDeadlineRef.current = null;
+      peerReconnectingRef.current = false;
+      setPeerReconnecting(false);
       if (callAnswerTimeoutRef.current) {
         window.clearTimeout(callAnswerTimeoutRef.current);
         callAnswerTimeoutRef.current = null;
@@ -3492,14 +3158,27 @@ function App() {
       localCallStreamRef.current?.getTracks().forEach((track) => track.stop());
       localCallStreamRef.current = null;
       localScreenStreamRef.current?.getTracks().forEach((t) => t.stop());
+      localScreenStreamRef.current = null;
+      remoteScreenStreamRef.current = null;
+      isScreenSharingInFlightRef.current = false;
+      if (remoteVideoRef.current) {
+        remoteVideoRef.current.srcObject = null;
+      }
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = null;
+      }
       // Stop mic test if running
+      const testAudio = document.getElementById("mic-test-audio") as HTMLAudioElement | null;
+      if (testAudio) {
+        testAudio.pause();
+        testAudio.srcObject = null;
+      }
       micTestStreamRef.current?.getTracks().forEach((t) => t.stop());
       micTestStreamRef.current = null;
-      micTestAudioCtxRef.current?.close().catch(() => {});
+      micTestAudioCtxRef.current?.close().catch(() => { });
       micTestAudioCtxRef.current = null;
-      localScreenStreamRef.current = null;
       // Clean up mic audio context & gain
-      micAudioContextRef.current?.close().catch(() => {});
+      micAudioContextRef.current?.close().catch(() => { });
       micAudioContextRef.current = null;
       micGainNodeRef.current = null;
       setIsScreenSharing(false);
@@ -3511,12 +3190,47 @@ function App() {
       if (remoteAudioRef.current) {
         remoteAudioRef.current.srcObject = null;
       }
+
+      // Stop call recording if active
+      if (callRecorderRef.current && callRecorderRef.current.state !== "inactive") {
+        try {
+          callRecorderRef.current.stop();
+        } catch { }
+      }
+      if (callRecordTimerRef.current) {
+        clearInterval(callRecordTimerRef.current);
+        callRecordTimerRef.current = null;
+      }
+      callRecorderRef.current = null;
+      if (callRecordAudioCtxRef.current) {
+        callRecordAudioCtxRef.current.close().catch(() => { });
+        callRecordAudioCtxRef.current = null;
+      }
+      setIsRecordingCall(false);
+      setCallRecordDurationSec(0);
+
+      // Stop speech recognition and clear captions
+      if (speechRecognitionRef.current) {
+        try {
+          speechRecognitionRef.current.onend = null;
+          speechRecognitionRef.current.onerror = null;
+          speechRecognitionRef.current.onresult = null;
+          speechRecognitionRef.current.stop();
+        } catch { }
+        speechRecognitionRef.current = null;
+      }
+      isSpeechListeningRef.current = false;
+      captionsMapRef.current.clear();
+      setActiveCaptions([]);
+      setCaptionsEnabled(false);
+      peerWantsCaptionsRef.current = false;
+
       groupParticipantAudiosRef.current.forEach((audioEl) => {
         try {
           audioEl.pause();
           audioEl.srcObject = null;
           audioEl.remove();
-        } catch {}
+        } catch { }
       });
       groupParticipantAudiosRef.current.clear();
       groupPeerConnectionsRef.current.forEach((peer) => {
@@ -3536,25 +3250,25 @@ function App() {
         try {
           node.source.disconnect();
           node.gain.disconnect();
-        } catch {}
+        } catch { }
       });
       groupAudioNodesRef.current.clear();
       if (groupAudioMasterGainRef.current) {
         try {
           groupAudioMasterGainRef.current.disconnect();
-        } catch {}
+        } catch { }
         groupAudioMasterGainRef.current = null;
       }
       if (groupAudioSilentGainRef.current) {
         try {
           groupAudioSilentGainRef.current.disconnect();
-        } catch {}
+        } catch { }
         groupAudioSilentGainRef.current = null;
       }
       if (groupAudioContextRef.current) {
         try {
-          groupAudioContextRef.current.close().catch(() => {});
-        } catch {}
+          groupAudioContextRef.current.close().catch(() => { });
+        } catch { }
         groupAudioContextRef.current = null;
       }
       groupAudioDestinationRef.current = null;
@@ -3593,10 +3307,10 @@ function App() {
       setGroupCallParticipants([]);
       playEndCallSound();
       // Hide floating call notification
-      HideCallNotif().catch(() => {});
+      HideCallNotif().catch(() => { });
       void clearMobileCallNotification();
       // Restore normal window (remove always-on-top)
-      RestoreNormalWindow().catch(() => {});
+      RestoreNormalWindow().catch(() => { });
       setCallStatus("idle");
       setCallPeerId(null);
       setIncomingCall(null);
@@ -3657,6 +3371,318 @@ function App() {
 
     toast(nextMuted ? "Mic muted" : "Mic unmuted");
   }, []);
+
+  const stopCallRecording = useCallback(() => {
+    if (callRecordTimerRef.current) {
+      clearInterval(callRecordTimerRef.current);
+      callRecordTimerRef.current = null;
+    }
+    if (callRecorderRef.current && callRecorderRef.current.state !== "inactive") {
+      try {
+        callRecorderRef.current.stop();
+      } catch (err) {
+        console.warn("Error stopping call recorder:", err);
+      }
+    }
+    callRecorderRef.current = null;
+    if (callRecordAudioCtxRef.current) {
+      callRecordAudioCtxRef.current.close().catch(() => { });
+      callRecordAudioCtxRef.current = null;
+    }
+    setIsRecordingCall(false);
+    setCallRecordDurationSec(0);
+  }, []);
+
+  const startCallRecording = useCallback(() => {
+    if (callStatusRef.current !== "in-call") {
+      toast.error("Qo'ng'iroq faol emas!");
+      return;
+    }
+    try {
+      const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
+      const actx = new AudioCtxClass({ sampleRate: 48000 });
+      const dest = actx.createMediaStreamDestination();
+      let connectedSourceCount = 0;
+
+      // 1. Connect local microphone
+      if (localCallStreamRef.current && localCallStreamRef.current.getAudioTracks().length > 0) {
+        try {
+          const micSource = actx.createMediaStreamSource(localCallStreamRef.current);
+          micSource.connect(dest);
+          connectedSourceCount++;
+        } catch (e) {
+          console.warn("Could not connect local mic to recorder:", e);
+        }
+      }
+
+      // 2. Connect direct remote audio
+      if (remoteAudioRef.current?.srcObject instanceof MediaStream) {
+        const stream = remoteAudioRef.current.srcObject;
+        if (stream.getAudioTracks().length > 0) {
+          try {
+            const remoteSource = actx.createMediaStreamSource(stream);
+            remoteSource.connect(dest);
+            connectedSourceCount++;
+          } catch (e) {
+            console.warn("Could not connect remote audio to recorder:", e);
+          }
+        }
+      }
+
+      // 3. Connect group call participant audios
+      groupParticipantAudiosRef.current.forEach((audioEl) => {
+        if (audioEl.srcObject instanceof MediaStream && audioEl.srcObject.getAudioTracks().length > 0) {
+          try {
+            const partSource = actx.createMediaStreamSource(audioEl.srcObject);
+            partSource.connect(dest);
+            connectedSourceCount++;
+          } catch (e) {
+            console.warn("Could not connect participant audio to recorder:", e);
+          }
+        }
+      });
+
+      if (connectedSourceCount === 0 || dest.stream.getAudioTracks().length === 0) {
+        toast.error("Yozib olish uchun audio oqimi topilmadi!");
+        actx.close().catch(() => { });
+        return;
+      }
+
+      let mimeType = "audio/webm;codecs=opus";
+      if (!MediaRecorder.isTypeSupported(mimeType)) {
+        mimeType = "audio/webm";
+        if (!MediaRecorder.isTypeSupported(mimeType)) {
+          mimeType = "";
+        }
+      }
+
+      const recorder = new MediaRecorder(dest.stream, mimeType ? { mimeType } : undefined);
+      const chunks: Blob[] = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          chunks.push(e.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        if (chunks.length > 0) {
+          const recordedBlob = new Blob(chunks, { type: mimeType || "audio/webm" });
+          const now = new Date();
+          const pad = (n: number) => String(n).padStart(2, "0");
+          const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+          const filename = `call_record_${dateStr}.webm`;
+
+          const url = URL.createObjectURL(recordedBlob);
+          const a = document.createElement("a");
+          a.style.display = "none";
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          }, 1500);
+          toast.success(`Qo'ng'iroq yozuvi yuklab olindi: ${filename} 🎙️`);
+        }
+      };
+
+      recorder.start(1000);
+      callRecorderRef.current = recorder;
+      callRecordAudioCtxRef.current = actx;
+      callRecordStartedAtRef.current = Date.now();
+      setIsRecordingCall(true);
+      setCallRecordDurationSec(0);
+
+      if (callRecordTimerRef.current) clearInterval(callRecordTimerRef.current);
+      callRecordTimerRef.current = window.setInterval(() => {
+        const elapsed = Math.floor((Date.now() - callRecordStartedAtRef.current) / 1000);
+        setCallRecordDurationSec(elapsed);
+      }, 1000);
+
+      toast("Qo'ng'iroq yozilmoqda... ⏺️");
+    } catch (err: any) {
+      console.error("Failed to start call recording:", err);
+      toast.error(`Yozib olishda xatolik: ${err?.message || "Noma'lum"}`);
+    }
+  }, []);
+
+  const toggleCallRecording = useCallback(() => {
+    if (isRecordingCallRef.current) {
+      stopCallRecording();
+    } else {
+      startCallRecording();
+    }
+  }, [startCallRecording, stopCallRecording]);
+
+  const stopSpeechRecognition = useCallback(() => {
+    if (speechRecognitionRef.current) {
+      try {
+        speechRecognitionRef.current.onend = null;
+        speechRecognitionRef.current.onerror = null;
+        speechRecognitionRef.current.onresult = null;
+        speechRecognitionRef.current.stop();
+      } catch { }
+      speechRecognitionRef.current = null;
+    }
+    isSpeechListeningRef.current = false;
+  }, []);
+
+  const startSpeechRecognition = useCallback(() => {
+    const SpeechRecClass = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecClass) {
+      return false;
+    }
+    if (isSpeechListeningRef.current && speechRecognitionRef.current) {
+      return true;
+    }
+
+    try {
+      const rec = new SpeechRecClass();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = captionLangRef.current || "uz-UZ";
+
+      rec.onresult = (event: any) => {
+        let interim = "";
+        let final = "";
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          const res = event.results[i];
+          if (res.isFinal) {
+            final += res[0].transcript;
+          } else {
+            interim += res[0].transcript;
+          }
+        }
+        const text = (final || interim).trim();
+        if (!text) return;
+
+        const myId = currentUserIdRef.current || "";
+        const isFinal = Boolean(final);
+
+        // Update local captions map
+        const item: CallCaptionItem = {
+          speakerId: myId,
+          speakerName: "Siz",
+          text,
+          isFinal,
+          timestamp: Date.now(),
+        };
+        captionsMapRef.current.set(myId, item);
+        setActiveCaptions(Array.from(captionsMapRef.current.values()));
+
+        // Emit over socket
+        if (callGroupIdRef.current) {
+          socketRef.current?.emit("call:caption", {
+            groupId: callGroupIdRef.current,
+            text,
+            isFinal,
+            lang: captionLangRef.current,
+          });
+        } else if (callPeerIdRef.current) {
+          socketRef.current?.emit("call:caption", {
+            recipientId: callPeerIdRef.current,
+            text,
+            isFinal,
+            lang: captionLangRef.current,
+          });
+        }
+      };
+
+      rec.onerror = (e: any) => {
+        console.warn("[SpeechRecognition] error:", e?.error);
+        if (e?.error === "not-allowed" || e?.error === "service-not-allowed") {
+          isSpeechListeningRef.current = false;
+        }
+      };
+
+      rec.onend = () => {
+        isSpeechListeningRef.current = false;
+        // Automatically resume if still in call, mic unmuted, and captions needed
+        if (
+          callStatusRef.current === "in-call" &&
+          !callMicMutedRef.current &&
+          (captionsEnabledRef.current || peerWantsCaptionsRef.current)
+        ) {
+          try {
+            rec.start();
+            isSpeechListeningRef.current = true;
+          } catch { }
+        }
+      };
+
+      rec.start();
+      speechRecognitionRef.current = rec;
+      isSpeechListeningRef.current = true;
+      return true;
+    } catch (err) {
+      console.warn("[SpeechRecognition] start error:", err);
+      isSpeechListeningRef.current = false;
+      return false;
+    }
+  }, []);
+
+  // Clear captions older than 6 seconds
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      const now = Date.now();
+      let changed = false;
+      captionsMapRef.current.forEach((val, key) => {
+        if (now - val.timestamp > 6000) {
+          captionsMapRef.current.delete(key);
+          changed = true;
+        }
+      });
+      if (changed) {
+        setActiveCaptions(Array.from(captionsMapRef.current.values()));
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // When captionsEnabled or callStatus changes, toggle recognition
+  useEffect(() => {
+    if (callStatus !== "in-call") {
+      stopSpeechRecognition();
+      return;
+    }
+
+    if (callGroupIdRef.current) {
+      socketRef.current?.emit("call:caption:state", {
+        groupId: callGroupIdRef.current,
+        enabled: captionsEnabled,
+      });
+    } else if (callPeerIdRef.current) {
+      socketRef.current?.emit("call:caption:state", {
+        recipientId: callPeerIdRef.current,
+        enabled: captionsEnabled,
+      });
+    }
+
+    if (captionsEnabled || peerWantsCaptionsRef.current) {
+      if (!callMicMuted) {
+        const ok = startSpeechRecognition();
+        if (!ok && captionsEnabled) {
+          toast("Qurilmada SpeechRecognition qo'llab-quvvatlanmaydi");
+        }
+      }
+    } else {
+      stopSpeechRecognition();
+    }
+  }, [captionsEnabled, callStatus, callMicMuted, startSpeechRecognition, stopSpeechRecognition]);
+
+  // When captionLang changes, restart recognizer with new language
+  useEffect(() => {
+    if (isSpeechListeningRef.current && (captionsEnabledRef.current || peerWantsCaptionsRef.current)) {
+      stopSpeechRecognition();
+      window.setTimeout(() => {
+        if (callStatusRef.current === "in-call" && !callMicMutedRef.current) {
+          startSpeechRecognition();
+        }
+      }, 150);
+    }
+  }, [captionLang, startSpeechRecognition, stopSpeechRecognition]);
 
   /** Start Voice Activity Detection — emits group:call:speaking events */
   const startVAD = useCallback((stream: MediaStream, groupId: string) => {
@@ -3873,7 +3899,7 @@ function App() {
       groupAudioContextRef.current = ctx;
     }
     if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
+      ctx.resume().catch(() => { });
     }
 
     let master = groupAudioMasterGainRef.current;
@@ -3906,7 +3932,7 @@ function App() {
       audio.srcObject = null;
       try {
         audio.pause();
-      } catch {}
+      } catch { }
     }
   }, []);
 
@@ -3925,6 +3951,7 @@ function App() {
       const stream = new MediaStream([track]);
       audioEl.srcObject = stream;
       audioEl.muted = false;
+      audioEl.play().catch(() => { });
       const savedVol = participantVolumesRef.current[targetUserId] ?? 100;
       audioEl.volume = Math.max(
         0,
@@ -3979,7 +4006,7 @@ function App() {
       try {
         const { ctx, master } = ensureGroupAudioGraph();
         if (ctx.state === "suspended") {
-          ctx.resume().catch(() => {});
+          ctx.resume().catch(() => { });
         }
 
         const prev = groupAudioNodesRef.current.get(targetUserId);
@@ -3991,7 +4018,7 @@ function App() {
           try {
             prev.source.disconnect();
             prev.gain.disconnect();
-          } catch {}
+          } catch { }
           groupAudioNodesRef.current.delete(targetUserId);
         }
 
@@ -4026,7 +4053,7 @@ function App() {
         audioEl.pause();
         audioEl.srcObject = null;
         audioEl.remove();
-      } catch {}
+      } catch { }
       groupParticipantAudiosRef.current.delete(targetUserId);
     }
 
@@ -4035,7 +4062,7 @@ function App() {
       try {
         node.source.disconnect();
         node.gain.disconnect();
-      } catch {}
+      } catch { }
       groupAudioNodesRef.current.delete(targetUserId);
     }
     groupRemoteAudioTracksRef.current.delete(targetUserId);
@@ -4164,21 +4191,45 @@ function App() {
           });
           return;
         }
-        setIncomingCall(payload);
-        setCallPeerId(payload.fromUserId);
-        setCallStatus("ringing");
+
         const callerUser = usersRef.current.find(
           (u) => u.id === payload.fromUserId,
         );
         const callerName = callerUser?.displayName ?? payload.fromUserId;
+
+        // Auto-connect on update-resume (no confirmation/permission required from second party!)
+        const isUpdateResume = Boolean(
+          payload.isUpdateResume ||
+          (updatingPeerResumeRef.current &&
+            updatingPeerResumeRef.current.peerId === payload.fromUserId &&
+            Date.now() - updatingPeerResumeRef.current.timestamp < 180000)
+        );
+        updatingPeerResumeRef.current = null;
+
+        if (isUpdateResume) {
+          console.info(
+            `[Call] Update-resume offer from ${payload.fromUserId} — auto-connecting directly without asking permission!`,
+          );
+          setIncomingCall(payload);
+          setCallPeerId(payload.fromUserId);
+          toast.success(
+            `${callerName} ilovasini yangiladi va qo'ng'iroqqa to'g'ridan-to'g'ri qayta ulandi!`,
+          );
+          void acceptCallRef.current(payload);
+          return;
+        }
+
+        setIncomingCall(payload);
+        setCallPeerId(payload.fromUserId);
+        setCallStatus("ringing");
         await notifyIncoming("Incoming call", `${callerName} is calling you.`, {
           chatMode: "user",
           userId: payload.fromUserId,
           kind: "incoming-call",
         });
         // Show call notification via Wails & bring window to front
-        ShowCallNotif(callerName).catch(() => {});
-        ShowWindow().catch(() => {});
+        ShowCallNotif(callerName).catch(() => { });
+        ShowWindow().catch(() => { });
 
         // Check if Auto-Answer applies
         const autoCfg = autoAnswerConfigRef.current;
@@ -4209,9 +4260,8 @@ function App() {
               if (autoCfg.sendChatMessage && socketRef.current) {
                 socketRef.current.emit("message:send", {
                   recipientId: payload.fromUserId,
-                  text: `🤖 [Avto-javobgich (${
-                    autoCfg.voice === "uz-UZ-SardorNeural" ? "Sardor" : "Madina"
-                  })]: ${autoCfg.greetingText}`,
+                  text: `🤖 [Avto-javobgich (${autoCfg.voice === "uz-UZ-SardorNeural" ? "Sardor" : "Madina"
+                    })]: ${autoCfg.greetingText}`,
                 });
               }
 
@@ -4255,7 +4305,7 @@ function App() {
           for (const c of buffered) {
             await peerConnectionRef.current
               .addIceCandidate(new RTCIceCandidate(c))
-              .catch(() => {});
+              .catch(() => { });
           }
           setCallStatus("in-call");
           setCallMinimized(true);
@@ -4298,7 +4348,18 @@ function App() {
       socket.on(
         "call:renegotiate",
         async (payload: { fromUserId: string; type: string; sdp: any }) => {
-          if (!peerConnectionRef.current) return;
+          if (!peerConnectionRef.current) {
+            console.warn(
+              `[WebRTC] call:renegotiate from ${payload?.fromUserId} but peerConnection is null. Notifying peer.`,
+            );
+            if (payload?.fromUserId && socketRef.current?.connected) {
+              socketRef.current.emit("call:end", {
+                recipientId: payload.fromUserId,
+                reason: "ended",
+              });
+            }
+            return;
+          }
           try {
             if (payload.type === "offer") {
               // Handle glare: if we're already in have-local-offer, rollback first
@@ -4312,6 +4373,15 @@ function App() {
               await peerConnectionRef.current.setRemoteDescription(
                 new RTCSessionDescription(payload.sdp),
               );
+              remoteDescriptionSetRef.current = true;
+              // Qayta ulanishda to'planib qolgan ICE nomzodlarni darhol qo'shish
+              const buffered = remoteIceCandidatesBufferRef.current;
+              remoteIceCandidatesBufferRef.current = [];
+              for (const c of buffered) {
+                await peerConnectionRef.current
+                  .addIceCandidate(new RTCIceCandidate(c))
+                  .catch(() => { });
+              }
               const answer = await peerConnectionRef.current.createAnswer();
               await peerConnectionRef.current.setLocalDescription(answer);
               socketRef.current?.emit("call:renegotiate", {
@@ -4319,19 +4389,24 @@ function App() {
                 type: "answer",
                 sdp: answer,
               });
-              // Check if remote started/stopped screenshare
+              // Check if remote started/stopped screenshare via transceiver direction (avoid muted jitter false-negatives)
               const hasVideo = peerConnectionRef.current
-                .getReceivers()
-                .some(
-                  (r) =>
-                    r.track &&
-                    r.track.kind === "video" &&
-                    r.track.readyState === "live" &&
-                    !r.track.muted,
-                );
+                .getTransceivers()
+                .some((t) => {
+                  const track = t.receiver?.track;
+                  const dir = t.currentDirection;
+                  return (
+                    Boolean(track) &&
+                    track.kind === "video" &&
+                    track.readyState === "live" &&
+                    (dir === "recvonly" || dir === "sendrecv")
+                  );
+                });
               if (hasVideo) {
                 setIsRemoteScreenSharing(true);
               } else {
+                remoteScreenStreamRef.current = null;
+                if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
                 setIsRemoteScreenSharing(false);
                 setScreenFullscreen(false);
               }
@@ -4342,6 +4417,14 @@ function App() {
                 await peerConnectionRef.current.setRemoteDescription(
                   new RTCSessionDescription(payload.sdp),
                 );
+                remoteDescriptionSetRef.current = true;
+                const buffered = remoteIceCandidatesBufferRef.current;
+                remoteIceCandidatesBufferRef.current = [];
+                for (const c of buffered) {
+                  await peerConnectionRef.current
+                    .addIceCandidate(new RTCIceCandidate(c))
+                    .catch(() => { });
+                }
               }
             }
           } catch (e) {
@@ -4350,15 +4433,82 @@ function App() {
         },
       );
 
+      socket.on(
+        "call:peer-reconnecting",
+        (payload: { fromUserId: string; timeoutSec?: number }) => {
+          if (callStatusRef.current === "idle" || callGroupIdRef.current) return;
+          console.warn("[WebRTC] Peer is reconnecting to network:", payload);
+          peerReconnectingRef.current = true;
+          setPeerReconnecting(true);
+          const timeoutSec = payload.timeoutSec || 120;
+          if (callDisconnectDeadlineRef.current === null) {
+            callDisconnectDeadlineRef.current = Date.now() + timeoutSec * 1000;
+          }
+          toast("Suhbatdosh interneti vaqtincha uzildi. Qayta ulanish kutilmoqda...", {
+            id: "peer-reconnect",
+            duration: 4000,
+          });
+        },
+      );
+
+      socket.on("call:peer-reconnected", (payload: { peerId: string }) => {
+        if (callStatusRef.current === "idle" || callGroupIdRef.current) return;
+        console.info("[WebRTC] Peer reconnected successfully! Triggering ICE restart:", payload);
+        peerReconnectingRef.current = false;
+        setPeerReconnecting(false);
+        callDisconnectDeadlineRef.current = null;
+        toast.success("Suhbatdosh qayta ulandi! Aloqa tiklanmoqda...", {
+          id: "peer-reconnect",
+          duration: 3000,
+        });
+        void triggerDirectIceRestartRef.current?.();
+      });
+
       socket.on("call:end", (payload?: DirectCallEndPayload) => {
         // Direct 1-on-1 call end should NOT kill an active group call
         if (callGroupIdRef.current) {
           return;
         }
+        if (payload?.reason === "update_restart" && payload?.fromUserId) {
+          updatingPeerResumeRef.current = {
+            peerId: payload.fromUserId,
+            timestamp: Date.now(),
+          };
+        }
         if (callStatusRef.current !== "idle") {
           stopCall(true);
           playEndCallSound();
           toast(getCallEndToastText(payload?.reason));
+        }
+      });
+
+      // ── LIVE CALL CAPTIONS (SUBTITLES) ──
+      socket.on("call:caption", (payload: { speakerId: string; text: string; isFinal: boolean; lang?: string; timestamp?: number }) => {
+        if (!payload?.text || !payload?.speakerId) return;
+        if (payload.speakerId === currentUserIdRef.current) return;
+
+        const speaker = usersRef.current.find((u) => u.id === payload.speakerId);
+        const speakerName = speaker?.displayName || speaker?.username || "Suhbatdosh";
+
+        const item: CallCaptionItem = {
+          speakerId: payload.speakerId,
+          speakerName,
+          text: payload.text,
+          isFinal: Boolean(payload.isFinal),
+          timestamp: payload.timestamp || Date.now(),
+        };
+        captionsMapRef.current.set(payload.speakerId, item);
+        setActiveCaptions(Array.from(captionsMapRef.current.values()));
+      });
+
+      socket.on("call:caption:state", (payload: { userId: string; enabled: boolean }) => {
+        peerWantsCaptionsRef.current = Boolean(payload?.enabled);
+        if (callStatusRef.current === "in-call" && !callMicMutedRef.current) {
+          if (peerWantsCaptionsRef.current || captionsEnabledRef.current) {
+            startSpeechRecognition();
+          } else {
+            stopSpeechRecognition();
+          }
         }
       });
 
@@ -4377,7 +4527,7 @@ function App() {
         }
       });
     },
-    [notifyIncoming, stopCall],
+    [notifyIncoming, stopCall, startSpeechRecognition, stopSpeechRecognition],
   );
 
   const toggleReaction = useCallback(
@@ -4403,7 +4553,7 @@ function App() {
         const next = { ...prev, [messageId]: msgReactions };
         try {
           localStorage.setItem("chat_message_reactions", JSON.stringify(next));
-        } catch {}
+        } catch { }
         return next;
       });
 
@@ -4438,12 +4588,12 @@ function App() {
           prev.map((user) =>
             user.id === payload.userId
               ? {
-                  ...user,
-                  isOnline: payload.isOnline,
-                  lastSeenAt: payload.lastSeenAt ?? user.lastSeenAt,
-                  clientType: payload.clientType ?? user.clientType,
-                  clientVersion: payload.clientVersion ?? user.clientVersion,
-                }
+                ...user,
+                isOnline: payload.isOnline,
+                lastSeenAt: payload.lastSeenAt ?? user.lastSeenAt,
+                clientType: payload.clientType ?? user.clientType,
+                clientVersion: payload.clientVersion ?? user.clientVersion,
+              }
               : user,
           ),
         );
@@ -4460,20 +4610,20 @@ function App() {
             prev.map((user) =>
               user.id === payload.userId
                 ? {
-                    ...user,
-                    statusText: payload.statusText,
-                    statusEmoji: payload.statusEmoji,
-                  }
+                  ...user,
+                  statusText: payload.statusText,
+                  statusEmoji: payload.statusEmoji,
+                }
                 : user,
             ),
           );
           setCurrentUser((prev) =>
             prev && prev.id === payload.userId
               ? {
-                  ...prev,
-                  statusText: payload.statusText,
-                  statusEmoji: payload.statusEmoji,
-                }
+                ...prev,
+                statusText: payload.statusText,
+                statusEmoji: payload.statusEmoji,
+              }
               : prev,
           );
         },
@@ -4489,9 +4639,9 @@ function App() {
             prev.map((user) =>
               user.id === payload.userId
                 ? {
-                    ...user,
-                    zerotierNetworks: payload.zerotierNetworks,
-                  }
+                  ...user,
+                  zerotierNetworks: payload.zerotierNetworks,
+                }
                 : user,
             ),
           );
@@ -4520,11 +4670,11 @@ function App() {
             prev.map((user) =>
               user.id === payload.userId
                 ? {
-                    ...user,
-                    displayName: payload.displayName,
-                    username: payload.username,
-                    avatarUrl: payload.avatarUrl,
-                  }
+                  ...user,
+                  displayName: payload.displayName,
+                  username: payload.username,
+                  avatarUrl: payload.avatarUrl,
+                }
                 : user,
             ),
           );
@@ -4532,21 +4682,21 @@ function App() {
           setCurrentUser((prev) =>
             prev && prev.id === payload.userId
               ? {
-                  ...prev,
-                  displayName: payload.displayName,
-                  username: payload.username,
-                  avatarUrl: payload.avatarUrl,
-                }
+                ...prev,
+                displayName: payload.displayName,
+                username: payload.username,
+                avatarUrl: payload.avatarUrl,
+              }
               : prev,
           );
           setProfileViewUser((prev) =>
             prev && prev.id === payload.userId
               ? {
-                  ...prev,
-                  displayName: payload.displayName,
-                  username: payload.username,
-                  avatarUrl: payload.avatarUrl,
-                }
+                ...prev,
+                displayName: payload.displayName,
+                username: payload.username,
+                avatarUrl: payload.avatarUrl,
+              }
               : prev,
           );
         },
@@ -4566,11 +4716,41 @@ function App() {
         setScheduledMessage((prev) => (prev?.id === payload.id ? null : prev));
       });
 
+      socket.on("friend:request_received", (req: FriendRequestItem) => {
+        setIncomingFriendRequests((prev) => [req, ...prev.filter((r) => r.id !== req.id)]);
+        toast(`${req.user.displayName} sizga do'stlik so'rovi yubordi!`, {
+          icon: "👋",
+          duration: 5000,
+        });
+      });
+
+      socket.on("friend:request_accepted", (payload: { friendshipId: string; user: PublicUser }) => {
+        setIncomingFriendRequests((prev) => prev.filter((r) => r.id !== payload.friendshipId));
+        setOutgoingFriendRequests((prev) => prev.filter((r) => r.id !== payload.friendshipId));
+        toast.success(`${payload.user.displayName} do'stlik so'rovingizni qabul qildi!`, {
+          icon: "🤝",
+          duration: 5000,
+        });
+        fetchUsers().catch(() => undefined);
+        fetchFriends().catch(() => undefined);
+      });
+
+      socket.on("friend:request_removed", (payload: { friendshipId: string }) => {
+        setIncomingFriendRequests((prev) => prev.filter((r) => r.id !== payload.friendshipId));
+        setOutgoingFriendRequests((prev) => prev.filter((r) => r.id !== payload.friendshipId));
+        fetchUsers().catch(() => undefined);
+      });
+
       socket.on("message:new", async (message: Message) => {
         const me = currentUserIdRef.current;
         const partnerId =
           message.senderId === me ? message.recipientId : message.senderId;
         updateChatActivity(partnerId, message.createdAt);
+
+        const isPartnerKnown = usersRef.current.some((u) => u.id === partnerId);
+        if (!isPartnerKnown && partnerId !== me) {
+          fetchUsers().catch(() => undefined);
+        }
 
         const meUser = usersRef.current.find((u) => u.id === me) ?? currentUser;
         const selected = selectedUserIdRef.current;
@@ -4579,6 +4759,11 @@ function App() {
           ((message.senderId === selected && message.recipientId === me) ||
             (message.senderId === me && message.recipientId === selected));
 
+        let userIsActive = true;
+        if (isActiveConversation && message.senderId === selected && message.recipientId === me) {
+          userIsActive = await isUserActiveForReads();
+        }
+
         if (isActiveConversation) {
           setMessages((prev) => {
             if (prev.some((item) => item.id === message.id)) {
@@ -4586,14 +4771,18 @@ function App() {
             }
             return [...prev, message];
           });
-          // If the incoming message is from the other user, mark it as read immediately
+          // If the incoming message is from the other user:
           if (message.senderId === selected && message.recipientId === me) {
-            socket.emit("message:read", { senderId: selected });
+            if (userIsActive) {
+              socket.emit("message:read", { senderId: selected });
+            } else {
+              pendingReadSenderIdsRef.current.add(selected);
+            }
           }
         }
 
         if (message.senderId !== me) {
-          if (!isActiveConversation) {
+          if (!isActiveConversation || !userIsActive) {
             setUnreadCounts((prev) => ({
               ...prev,
               [message.senderId]: (prev[message.senderId] || 0) + 1,
@@ -4620,6 +4809,16 @@ function App() {
       socket.on("messages:deleted", (payload: { messageIds: string[] }) => {
         const deletedSet = new Set(payload.messageIds);
         setMessages((prev) => prev.filter((m) => !deletedSet.has(m.id)));
+      });
+
+      socket.on("message:edited", (updated: Message) => {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === updated.id
+              ? { ...m, text: updated.text, editedAt: updated.editedAt }
+              : m,
+          ),
+        );
       });
 
       socket.on(
@@ -4703,7 +4902,7 @@ function App() {
             const next = { ...prev, [payload.messageId]: msgReactions };
             try {
               localStorage.setItem("chat_message_reactions", JSON.stringify(next));
-            } catch {}
+            } catch { }
             return next;
           });
         },
@@ -4728,7 +4927,7 @@ function App() {
             const next = { ...prev, [payload.messageId]: msgReactions };
             try {
               localStorage.setItem("chat_message_reactions", JSON.stringify(next));
-            } catch {}
+            } catch { }
             return next;
           });
         },
@@ -4893,16 +5092,25 @@ function App() {
         const meUser = usersRef.current.find((u) => u.id === me) ?? currentUser;
         const selectedGrp = selectedGroupIdRef.current;
 
+        let userIsActive = true;
+        if (message.groupId === selectedGrp && message.senderId !== me) {
+          userIsActive = await isUserActiveForReads();
+        }
+
         if (message.groupId === selectedGrp) {
           setGroupMessages((prev) => {
             if (prev.some((m) => m.id === message.id)) return prev;
             return [...prev, message];
           });
-          markGroupMessagesSeen(message.groupId, [message]);
+          if (userIsActive) {
+            markGroupMessagesSeen(message.groupId, [message]);
+          } else {
+            pendingSeenGroupIdsRef.current.add(message.groupId);
+          }
         }
 
         if (message.senderId !== me) {
-          if (message.groupId !== selectedGrp) {
+          if (message.groupId !== selectedGrp || !userIsActive) {
             setUnreadCounts((prev) => ({
               ...prev,
               [message.groupId]: (prev[message.groupId] || 0) + 1,
@@ -4922,6 +5130,16 @@ function App() {
             groupId: message.groupId,
           });
         }
+      });
+
+      socket.on("group:message:edited", (updated: GroupMessage) => {
+        setGroupMessages((prev) =>
+          prev.map((m) =>
+            m.id === updated.id
+              ? { ...m, text: updated.text, editedAt: updated.editedAt }
+              : m,
+          ),
+        );
       });
 
       socket.on(
@@ -5065,7 +5283,7 @@ function App() {
               `${callerName} - Incoming group call.`,
               { chatMode: "group", groupId: payload.groupId },
             );
-            ShowCallNotif(callerName).catch(() => {});
+            ShowCallNotif(callerName).catch(() => { });
             if (isNativeMobileRuntime) {
               await showMobileIncomingCallNotification(
                 "Group call",
@@ -5116,7 +5334,7 @@ function App() {
           for (const candidate of buffered) {
             await peer
               .addIceCandidate(new RTCIceCandidate(candidate))
-              .catch(() => {});
+              .catch(() => { });
           }
 
           const answer = await peer.createAnswer();
@@ -5150,7 +5368,7 @@ function App() {
           for (const candidate of buffered) {
             await peer
               .addIceCandidate(new RTCIceCandidate(candidate))
-              .catch(() => {});
+              .catch(() => { });
           }
           setCallStatus("in-call");
           setCallMinimized(true);
@@ -5390,7 +5608,7 @@ function App() {
         if (sock?.connected) {
           sock.emit("user:zerotier:sync", { networks: nets });
         } else {
-          void api.put("/users/zerotier", { networks: nets }).catch(() => {});
+          void api.put("/users/zerotier", { networks: nets }).catch(() => { });
         }
       }
     } catch (e) {
@@ -5412,6 +5630,7 @@ function App() {
         await fetchMe();
         await fetchUsers();
         await fetchGroups();
+        await fetchFriends();
         if (cancelled) {
           return;
         }
@@ -5469,9 +5688,9 @@ function App() {
 
           // Silent sync on reconnect: refresh message history if conversation is open
           if (selectedUserIdRef.current) {
-            fetchMessages(selectedUserIdRef.current).catch(() => {});
+            fetchMessages(selectedUserIdRef.current).catch(() => { });
           } else if (selectedGroupIdRef.current) {
-            fetchGroupMessages(selectedGroupIdRef.current).catch(() => {});
+            fetchGroupMessages(selectedGroupIdRef.current).catch(() => { });
           }
 
           // Flush offline queued messages automatically
@@ -5479,14 +5698,10 @@ function App() {
         });
         socket.on("disconnect", () => {
           setIsSocketConnected(false);
-          if (callStatusRef.current !== "idle" && !callDisconnectedTimerRef.current) {
-            callDisconnectedTimerRef.current = window.setTimeout(() => {
-              callDisconnectedTimerRef.current = null;
-              if (callStatusRef.current !== "idle") {
-                stopCall(false);
-                toast.error("Internet aloqasi tiklanmadi. Qo'ng'iroq tugatildi.");
-              }
-            }, 25000);
+          if (callStatusRef.current !== "idle") {
+            if (callDisconnectDeadlineRef.current === null) {
+              callDisconnectDeadlineRef.current = Date.now() + 120000;
+            }
           }
         });
         socket.on("connect_error", () => {
@@ -5544,6 +5759,9 @@ function App() {
         window.clearTimeout(callDisconnectedTimerRef.current);
         callDisconnectedTimerRef.current = null;
       }
+      callDisconnectDeadlineRef.current = null;
+      peerReconnectingRef.current = false;
+      setPeerReconnecting(false);
       toast.success("Internet tiklandi. Aloqa ulandi.", {
         id: "net-status",
         duration: 3000,
@@ -5557,20 +5775,14 @@ function App() {
 
     const onOffline = () => {
       setNetworkOnline(false);
-      // Soat 12 da yoki router qayta yuklanganda qo'ng'iroqni zudlik bilan o'ldirmaymiz!
-      // 45 soniya sabr qilamiz, internet kelishi bilan aloqa avtomatik tiklanadi.
-      if (callStatusRef.current !== "idle" && !callDisconnectedTimerRef.current) {
+      if (callStatusRef.current !== "idle") {
+        if (callDisconnectDeadlineRef.current === null) {
+          callDisconnectDeadlineRef.current = Date.now() + 120000;
+        }
         toast("Internet uzildi. Qayta ulanish kutilmoqda...", {
           id: "net-status",
           duration: 5000,
         });
-        callDisconnectedTimerRef.current = window.setTimeout(() => {
-          callDisconnectedTimerRef.current = null;
-          if (callStatusRef.current !== "idle" && !navigator.onLine) {
-            stopCall(false);
-            toast.error("Internet aloqasi tiklanmadi (45s). Qo'ng'iroq tugatildi.");
-          }
-        }, 45000);
       }
     };
 
@@ -5780,7 +5992,7 @@ function App() {
             return;
           }
         }
-      } catch {}
+      } catch { }
       // Fallback to browser geolocation API
       tryBrowserGeo();
     };
@@ -5873,8 +6085,8 @@ function App() {
     const memberList =
       chatMode === "group" && activeGroup?.members
         ? (activeGroup.members
-            .map((m) => m.user)
-            .filter(Boolean) as PublicUser[])
+          .map((m) => m.user)
+          .filter(Boolean) as PublicUser[])
         : users;
     return memberList
       .filter((u) => u.id !== currentUser?.id)
@@ -5914,6 +6126,27 @@ function App() {
       }
     }, 0);
   };
+
+  const handleSelectEmoji = useCallback(
+    (emoji: string) => {
+      const ta = textareaRef.current;
+      const start = ta?.selectionStart ?? messageText.length;
+      const end = ta?.selectionEnd ?? messageText.length;
+      const before = messageText.slice(0, start);
+      const after = messageText.slice(end);
+      const newText = before + emoji + after;
+      handleTextChange(newText);
+
+      setTimeout(() => {
+        if (ta) {
+          ta.focus();
+          const pos = start + emoji.length;
+          ta.setSelectionRange(pos, pos);
+        }
+      }, 0);
+    },
+    [messageText],
+  );
 
   // ── TEXT FORMATTING ACTIONS (Bold, Italic, Link, etc.) ──
   const applyFormatting = useCallback(
@@ -6080,7 +6313,17 @@ function App() {
   const applyRNNoiseFilter = async (
     rawStream: MediaStream,
   ): Promise<MediaStream> => {
-    if (!noiseReduction || !rnnoiseAssetsRef.current) {
+    // If assets are compiling on startup, wait up to 800ms
+    if (noiseReductionRef.current && !rnnoiseAssetsRef.current && rnnoiseInitPromiseRef.current) {
+      try {
+        await Promise.race([
+          rnnoiseInitPromiseRef.current,
+          new Promise((resolve) => setTimeout(resolve, 800)),
+        ]);
+      } catch { }
+    }
+
+    if (!noiseReductionRef.current || !rnnoiseAssetsRef.current) {
       try {
         const audioCtx = new AudioContext();
         if (audioCtx.state === "suspended") {
@@ -6106,7 +6349,7 @@ function App() {
           if (micGainNodeRef.current === outputGain) {
             micGainNodeRef.current = null;
           }
-          audioCtx.close().catch(() => {});
+          audioCtx.close().catch(() => { });
         };
         processedStream.getTracks().forEach((t) => {
           const oldStop = t.stop.bind(t);
@@ -6121,31 +6364,59 @@ function App() {
       }
     }
     try {
-      const audioCtx = new AudioContext();
+      let audioCtx: AudioContext;
+      try {
+        audioCtx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
+      } catch {
+        audioCtx = new AudioContext({ latencyHint: "interactive" });
+      }
       if (audioCtx.state === "suspended") {
         await audioCtx.resume();
       }
       await RNNoiseNode.register(audioCtx, rnnoiseAssetsRef.current);
       const source = audioCtx.createMediaStreamSource(rawStream);
       const rnnoise = new RNNoiseNode(audioCtx);
+
+      // 1. Highpass filter: 110Hz, Q=0.707 (cuts mechanical keyboard desk vibrations and boominess)
       const highpass = audioCtx.createBiquadFilter();
       highpass.type = "highpass";
-      highpass.frequency.value = 90;
+      highpass.frequency.value = 110;
       highpass.Q.value = 0.707;
+
+      // 2. Peaking notch filter: 3500Hz, Q=1.5, -8dB (cuts tactile/clicky switch acoustic resonant ping)
+      const clickNotch = audioCtx.createBiquadFilter();
+      clickNotch.type = "peaking";
+      clickNotch.frequency.value = 3500;
+      clickNotch.Q.value = 1.5;
+      clickNotch.gain.value = -8;
+
+      // 3. High-shelf filter: 7500Hz, -6dB (cuts harsh switch plastic/metal clatter)
+      const highShelf = audioCtx.createBiquadFilter();
+      highShelf.type = "highshelf";
+      highShelf.frequency.value = 7500;
+      highShelf.gain.value = -6;
+
+      // 4. Dynamics compressor: smooths speech levels
       const compressor = audioCtx.createDynamicsCompressor();
-      compressor.threshold.value = -28;
-      compressor.knee.value = 20;
-      compressor.ratio.value = 4;
+      compressor.threshold.value = -24;
+      compressor.knee.value = 15;
+      compressor.ratio.value = 3;
       compressor.attack.value = 0.003;
-      compressor.release.value = 0.2;
+      compressor.release.value = 0.15;
+
       const outputGain = audioCtx.createGain();
       outputGain.gain.value = normalizeVolumeLevel(micVolume);
       micGainNodeRef.current = outputGain;
+
       const destination = audioCtx.createMediaStreamDestination();
+
+      // Connect DSP chain:
+      // source -> highpass -> clickNotch -> highShelf -> rnnoise (denoises + smart sample-accurate gating in worklet) -> compressor -> outputGain -> destination
       source.connect(highpass);
-      highpass.connect(rnnoise);
+      highpass.connect(clickNotch);
+      clickNotch.connect(highShelf);
+      highShelf.connect(rnnoise);
       rnnoise.connect(compressor);
-      // Direct path: no gate. RNNoise already removes noise; gate caused mic muting bugs.
       compressor.connect(outputGain);
       outputGain.connect(destination);
 
@@ -6155,12 +6426,12 @@ function App() {
       outputGain.connect(silentGain);
       silentGain.connect(audioCtx.destination);
 
-      // Keep RNNoise worklet ticking for VAD telemetry (no gating)
+      // Fast 25ms polling for VAD updates
       const tickTimer = window.setInterval(() => {
         try {
           rnnoise.update(true);
-        } catch {}
-      }, 40);
+        } catch { }
+      }, 25);
 
       const processedStream = destination.stream;
       const originalTracks = rawStream.getTracks();
@@ -6174,7 +6445,7 @@ function App() {
         window.clearInterval(tickTimer);
         try {
           audioCtx.close();
-        } catch {}
+        } catch { }
         return rawStream;
       }
 
@@ -6188,7 +6459,7 @@ function App() {
         if (micGainNodeRef.current === outputGain) {
           micGainNodeRef.current = null;
         }
-        audioCtx.close().catch(() => {});
+        audioCtx.close().catch(() => { });
       };
 
       processedStream.getTracks().forEach((t) => {
@@ -6662,6 +6933,50 @@ function App() {
   flushOutboxQueueRef.current = flushOutboxQueue;
 
   const sendMessage = async (options?: { silent?: boolean }) => {
+    if (editingMessage) {
+      const trimmed = messageText.trim();
+      if (!trimmed) {
+        toast.error("Xabar matni bo'sh bo'lishi mumkin emas.");
+        return;
+      }
+      setIsSending(true);
+      try {
+        if (editingMessage.isGroup) {
+          await withSocketAck<GroupMessage>("group:message:edit", {
+            messageId: editingMessage.id,
+            text: trimmed,
+          });
+          setGroupMessages((prev) =>
+            prev.map((m) =>
+              m.id === editingMessage.id
+                ? { ...m, text: trimmed, editedAt: new Date().toISOString() }
+                : m,
+            ),
+          );
+        } else {
+          await withSocketAck<Message>("message:edit", {
+            messageId: editingMessage.id,
+            text: trimmed,
+          });
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === editingMessage.id
+                ? { ...m, text: trimmed, editedAt: new Date().toISOString() }
+                : m,
+            ),
+          );
+        }
+        setEditingMessage(null);
+        setMessageText("");
+        toast.success("Xabar tahrirlandi");
+      } catch (err) {
+        toast.error(readAxiosMessage(err, "Xabarni tahrirlab bo'lmadi."));
+      } finally {
+        setIsSending(false);
+      }
+      return;
+    }
+
     if (chatMode === "user" && !selectedUserId) {
       toast("Select a user first.");
       return;
@@ -6685,9 +7000,14 @@ function App() {
     try {
       if (chatMode === "group") {
         // ── GROUP MESSAGE ──
+        const groupReplyToId =
+          replyingToMessage && replyingToMessage.isGroup
+            ? replyingToMessage.id
+            : undefined;
         let groupPayload: Record<string, unknown> = {
           groupId: selectedGroupId,
           type: messageType,
+          replyToId: groupReplyToId,
         };
 
         if (messageType === "TEXT") {
@@ -6740,6 +7060,7 @@ function App() {
                 fileName: uploaded.fileName,
                 fileMime: uploaded.fileMime,
                 fileSize: uploaded.fileSize,
+                replyToId: groupReplyToId,
               });
             }
             groupPayload = null as any;
@@ -6800,30 +7121,47 @@ function App() {
         }
       } else {
         // ── USER MESSAGE ──
+        const userReplyToId =
+          replyingToMessage && !replyingToMessage.isGroup
+            ? replyingToMessage.id
+            : undefined;
+
         let payload:
-          | { recipientId: string; type: MessageType; text: string }
           | {
-              recipientId: string;
-              type: MessageType;
-              fileUrl: string;
-              fileName: string;
-              fileMime: string;
-              fileSize: number;
-              durationSec?: number;
-            }
+            recipientId: string;
+            type: MessageType;
+            text: string;
+            replyToId?: string;
+          }
           | {
-              recipientId: string;
-              type: MessageType;
-              latitude: number;
-              longitude: number;
-            };
+            recipientId: string;
+            type: MessageType;
+            fileUrl: string;
+            fileName: string;
+            fileMime: string;
+            fileSize: number;
+            durationSec?: number;
+            replyToId?: string;
+          }
+          | {
+            recipientId: string;
+            type: MessageType;
+            latitude: number;
+            longitude: number;
+            replyToId?: string;
+          };
 
         if (messageType === "TEXT") {
           const text = messageText.trim();
           if (!text) {
             return;
           }
-          payload = { recipientId: selectedUserId, type: "TEXT", text };
+          payload = {
+            recipientId: selectedUserId,
+            type: "TEXT",
+            text,
+            replyToId: userReplyToId,
+          };
         } else if (messageType === "LOCATION") {
           if (
             locationAccuracy !== null &&
@@ -6845,6 +7183,7 @@ function App() {
             type: "LOCATION",
             latitude,
             longitude,
+            replyToId: userReplyToId,
           };
         } else {
           if (messageType === "FILE") {
@@ -6868,6 +7207,7 @@ function App() {
                 fileName: uploaded.fileName,
                 fileMime: uploaded.fileMime,
                 fileSize: uploaded.fileSize,
+                replyToId: userReplyToId,
               });
             }
             payload = null as any;
@@ -6894,6 +7234,7 @@ function App() {
                 messageType === "VOICE"
                   ? (voiceDurationSec ?? undefined)
                   : undefined,
+              replyToId: userReplyToId,
             };
           }
         }
@@ -6936,6 +7277,7 @@ function App() {
       setLocationLng("");
       setLocationAccuracy(null);
       setMessageType("TEXT");
+      setReplyingToMessage(null);
       sendTypingSignal(false);
       if (chatMode === "group") {
         updateChatActivity(selectedGroupId, Date.now());
@@ -6964,7 +7306,7 @@ function App() {
     if (now) {
       try {
         await withSocketAck("scheduled:cancel", { id: item.id });
-      } catch {}
+      } catch { }
 
       try {
         if (item.chatMode === "group") {
@@ -7414,21 +7756,50 @@ function App() {
           event.streams.length,
         );
         if (event.track.kind === "video") {
-          const video = remoteVideoRef.current;
-          if (video) {
-            video.srcObject =
-              event.streams[0] || new MediaStream([event.track]);
-            video.play().catch(() => {});
+          const incomingStream =
+            event.streams[0] || new MediaStream([event.track]);
+          const existing = remoteScreenStreamRef.current;
+          const sameLiveTrack = Boolean(
+            existing
+              ?.getVideoTracks()
+              .some((t) => t.id === event.track.id && t.readyState === "live"),
+          );
+          if (!sameLiveTrack) {
+            remoteScreenStreamRef.current = incomingStream;
+            const video = remoteVideoRef.current;
+            if (video && video.srcObject !== incomingStream) {
+              video.srcObject = incomingStream;
+              video.play().catch(() => { });
+            }
           }
           setIsRemoteScreenSharing(true);
           event.track.onended = () => {
-            setIsRemoteScreenSharing(false);
-            setScreenFullscreen(false);
+            const cur = remoteScreenStreamRef.current;
+            const hasOtherLive = Boolean(
+              cur
+                ?.getVideoTracks()
+                .some((t) => t.id !== event.track.id && t.readyState === "live"),
+            );
+            if (!hasOtherLive) {
+              remoteScreenStreamRef.current = null;
+              if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+              setIsRemoteScreenSharing(false);
+              setScreenFullscreen(false);
+            }
           };
           event.track.onmute = () => {
             console.log("[WebRTC] Remote video track muted temporarily");
           };
           event.track.onunmute = () => {
+            const video = remoteVideoRef.current;
+            if (
+              video &&
+              remoteScreenStreamRef.current &&
+              video.srcObject !== remoteScreenStreamRef.current
+            ) {
+              video.srcObject = remoteScreenStreamRef.current;
+              video.play().catch(() => { });
+            }
             setIsRemoteScreenSharing(true);
           };
         }
@@ -7454,6 +7825,7 @@ function App() {
           const stream = new MediaStream([event.track]);
           audio.srcObject = stream;
           audio.volume = toMediaElementVolume(speakerVolumeRef.current);
+          audio.play().catch(() => { });
           if (
             selectedAudioOutputRef.current &&
             typeof (audio as any).setSinkId === "function"
@@ -7545,33 +7917,16 @@ function App() {
                 ? "warn"
                 : "info",
         );
-        if (state === "failed") {
-          toast.error("Aloqa uzildi. Qayta ulanish kutilmoqda...");
-          pushCallEvent("restartIce() — failed state", "warn");
+        if (state === "failed" || state === "disconnected") {
+          pushCallEvent(`restartIce() — ${state} state`, "warn");
           void triggerIceRestart();
-          if (!callDisconnectedTimerRef.current) {
-            callDisconnectedTimerRef.current = window.setTimeout(() => {
-              callDisconnectedTimerRef.current = null;
-              if (callStatusRef.current !== "idle") {
-                stopCall(false);
-                toast.error("Aloqa tiklanmadi (25s kutildi). Qo'ng'iroq tugatildi.");
-              }
-            }, 25000);
-          }
-        } else if (state === "disconnected") {
-          toast("Aloqa vaqtincha uzildi. Qayta ulanmoqda...");
-          pushCallEvent("restartIce() — disconnected", "warn");
-          void triggerIceRestart();
-          if (!callDisconnectedTimerRef.current) {
-            callDisconnectedTimerRef.current = window.setTimeout(() => {
-              callDisconnectedTimerRef.current = null;
-              if (callStatusRef.current !== "idle") {
-                stopCall(false);
-                toast.error("Aloqa tiklanmadi (25s kutildi). Qo'ng'iroq tugatildi.");
-              }
-            }, 25000);
+          if (!callDisconnectDeadlineRef.current) {
+            callDisconnectDeadlineRef.current = Date.now() + 120000;
           }
         } else if (state === "connected" || state === "completed") {
+          callDisconnectDeadlineRef.current = null;
+          peerReconnectingRef.current = false;
+          setPeerReconnecting(false);
           if (callDisconnectedTimerRef.current) {
             window.clearTimeout(callDisconnectedTimerRef.current);
             callDisconnectedTimerRef.current = null;
@@ -7581,15 +7936,7 @@ function App() {
           // When ICE is connected, force play the audio element again
           const audio = remoteAudioRef.current;
           if (audio && audio.srcObject) {
-            audio.play().catch(() => {});
-          }
-        } else {
-          if (
-            callDisconnectedTimerRef.current &&
-            (state === "checking" || state === "new")
-          ) {
-            window.clearTimeout(callDisconnectedTimerRef.current);
-            callDisconnectedTimerRef.current = null;
+            audio.play().catch(() => { });
           }
         }
       };
@@ -7608,22 +7955,17 @@ function App() {
           console.warn(
             `[WebRTC] connectionState=${peer.connectionState} → attempting ICE restart`,
           );
-          toast("Aloqa uzildi. Qayta ulanish kutilmoqda...");
           void triggerIceRestart();
-          if (!callDisconnectedTimerRef.current) {
-            callDisconnectedTimerRef.current = window.setTimeout(() => {
-              callDisconnectedTimerRef.current = null;
-              if (
-                callStatusRef.current !== "idle" &&
-                (peer.connectionState === "failed" ||
-                  peer.connectionState === "disconnected" ||
-                  peer.iceConnectionState === "failed" ||
-                  peer.iceConnectionState === "disconnected")
-              ) {
-                stopCall(false);
-                toast.error("Aloqa tiklanmadi (25s kutildi). Qo'ng'iroq tugatildi.");
-              }
-            }, 25000);
+          if (!callDisconnectDeadlineRef.current) {
+            callDisconnectDeadlineRef.current = Date.now() + 120000;
+          }
+        } else if (peer.connectionState === "connected") {
+          callDisconnectDeadlineRef.current = null;
+          peerReconnectingRef.current = false;
+          setPeerReconnecting(false);
+          if (callDisconnectedTimerRef.current) {
+            window.clearTimeout(callDisconnectedTimerRef.current);
+            callDisconnectedTimerRef.current = null;
           }
         }
       };
@@ -7636,14 +7978,14 @@ function App() {
 
   const getCallMicStream = useCallback(async () => {
     const audioConstraints: any = {
-      noiseSuppression: noiseReduction,
+      noiseSuppression: noiseReductionRef.current,
       echoCancellation: true,
       autoGainControl: true,
       googEchoCancellation: true,
       googAutoGainControl: true,
-      googNoiseSuppression: noiseReduction,
+      googNoiseSuppression: noiseReductionRef.current,
       googHighpassFilter: true,
-      googTypingNoiseDetection: noiseReduction,
+      googTypingNoiseDetection: noiseReductionRef.current,
       ...(selectedAudioInput
         ? { deviceId: { exact: selectedAudioInput } }
         : {}),
@@ -7668,7 +8010,7 @@ function App() {
           console.info(
             `[Mic] device-info: "${dev.label}" groupId=${dev.groupId}`,
           );
-      } catch {}
+      } catch { }
     };
 
     try {
@@ -7697,7 +8039,7 @@ function App() {
       await logTrack(s, "fallback-default");
       return s;
     }
-  }, [noiseReduction, selectedAudioInput]);
+  }, [selectedAudioInput]);
 
   const runLoopbackCallTest = useCallback(async (): Promise<boolean> => {
     console.info(
@@ -7713,20 +8055,20 @@ function App() {
       if (monitorTimer) window.clearInterval(monitorTimer);
       try {
         pc1?.close();
-      } catch {}
+      } catch { }
       try {
         pc2?.close();
-      } catch {}
+      } catch { }
       try {
         processed?.getTracks().forEach((t) => t.stop());
-      } catch {}
+      } catch { }
       try {
         micStream?.getTracks().forEach((t) => t.stop());
-      } catch {}
+      } catch { }
       if (testAudio) {
         try {
           testAudio.pause();
-        } catch {}
+        } catch { }
         testAudio.srcObject = null;
         testAudio.remove();
       }
@@ -7760,10 +8102,10 @@ function App() {
       pc1 = new RTCPeerConnection();
       pc2 = new RTCPeerConnection();
       pc1.onicecandidate = (e) => {
-        if (e.candidate) pc2!.addIceCandidate(e.candidate).catch(() => {});
+        if (e.candidate) pc2!.addIceCandidate(e.candidate).catch(() => { });
       };
       pc2.onicecandidate = (e) => {
-        if (e.candidate) pc1!.addIceCandidate(e.candidate).catch(() => {});
+        if (e.candidate) pc1!.addIceCandidate(e.candidate).catch(() => { });
       };
       pc1.oniceconnectionstatechange = () =>
         console.info(`[Loopback] pc1 ICE: ${pc1!.iceConnectionState}`);
@@ -7853,7 +8195,10 @@ function App() {
     }
   }, [getCallMicStream]);
 
-  const startCall = async (overridePeerId?: string) => {
+  const startCall = async (
+    overridePeerId?: string,
+    isUpdateResume?: boolean,
+  ) => {
     const targetPeerId = overridePeerId || selectedUserId;
     if (!targetPeerId) {
       toast("Select a chat user first.");
@@ -7928,6 +8273,7 @@ function App() {
       socketRef.current.emit("call:offer", {
         recipientId: targetPeerId,
         sdp: offer,
+        isUpdateResume: Boolean(isUpdateResume),
       });
       console.info(`[Call] ✉ call:offer SENT → ${targetPeerId}`);
 
@@ -7964,6 +8310,30 @@ function App() {
   // Expose latest startCall via ref so non-component code (auto-resume effect) can call it
   startCallRef.current = startCall;
 
+  const forceReconnectCall = useCallback(async () => {
+    if (callStatusRef.current === "idle") return;
+    const peerId = callPeerIdRef.current;
+    if (!peerId) return;
+    console.info(`[Call] 🔄 forceReconnectCall requested for peer: ${peerId}`);
+    toast("Qo'ng'iroq qayta ulanmoqda...", { id: "force-reconnect", duration: 3000 });
+    try {
+      if (peerConnectionRef.current) {
+        try {
+          peerConnectionRef.current.close();
+        } catch { }
+        peerConnectionRef.current = null;
+      }
+      callDisconnectDeadlineRef.current = null;
+      peerReconnectingRef.current = false;
+      setPeerReconnecting(false);
+      await startCall(peerId, true);
+    } catch (err) {
+      console.error("[Call] forceReconnectCall failed:", err);
+      toast.error("Qayta ulanishda xatolik yuz berdi");
+    }
+  }, [startCall]);
+  forceReconnectCallRef.current = forceReconnectCall;
+
   // ── Auto-resume call after restart/update ──
   // If we were in a call within the last ACTIVE_CALL_RESUME_WINDOW_MS,
   // ── Auto-resume active call on restart/update ──
@@ -7988,12 +8358,46 @@ function App() {
       if (callStatusRef.current !== "idle") return;
       toast.success("Ilova yangilandi! Qo'ng'iroq qayta ulanmoqda...");
       if (saved.type === "direct" && saved.peerId) {
-        startCallRef.current?.(saved.peerId).catch((err) => {
+        startCallRef.current?.(saved.peerId, true).catch((err) => {
           console.warn("[Call] auto-resume failed:", err);
         });
       }
     }, 1500);
   }, [isSocketConnected]);
+
+  const stopScreenShare = async () => {
+    const peer = peerConnectionRef.current;
+    localScreenStreamRef.current?.getTracks().forEach((t) => {
+      t.onended = null;
+      t.stop();
+    });
+    localScreenStreamRef.current = null;
+    if (localVideoRef.current) localVideoRef.current.srcObject = null;
+
+    setIsScreenSharing(false);
+    setLocalScreenFullscreen(false);
+
+    if (!peer || !socketRef.current || !callPeerIdRef.current) return;
+
+    const micTrack = localCallStreamRef.current?.getAudioTracks()[0] ?? null;
+    for (const sender of peer.getSenders()) {
+      if (
+        sender.track &&
+        sender.track !== micTrack &&
+        (sender.track.kind === "video" || sender.track.kind === "audio")
+      ) {
+        peer.removeTrack(sender);
+      }
+    }
+
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    socketRef.current.emit("call:renegotiate", {
+      recipientId: callPeerIdRef.current,
+      type: "offer",
+      sdp: offer,
+    });
+  };
 
   const toggleScreenShare = async () => {
     if (callGroupIdRef.current) {
@@ -8003,30 +8407,53 @@ function App() {
     if (
       !peerConnectionRef.current ||
       !socketRef.current ||
-      !callPeerIdRef.current
-    )
+      !callPeerIdRef.current ||
+      isScreenSharingInFlightRef.current
+    ) {
       return;
+    }
 
-    if (isScreenSharing) {
-      localScreenStreamRef.current?.getTracks().forEach((t) => t.stop());
-      localScreenStreamRef.current = null;
-      if (localVideoRef.current) localVideoRef.current.srcObject = null;
-
-      // Remove all screenshare senders (video and any leftover audio)
-      const senders = peerConnectionRef.current.getSenders();
-      const micTrack = localCallStreamRef.current?.getAudioTracks()[0] ?? null;
-      for (const sender of senders) {
-        if (
-          sender.track &&
-          sender.track !== micTrack &&
-          (sender.track.kind === "video" || sender.track.kind === "audio")
-        ) {
-          peerConnectionRef.current.removeTrack(sender);
-        }
+    isScreenSharingInFlightRef.current = true;
+    try {
+      if (localScreenStreamRef.current || isScreenSharing) {
+        await stopScreenShare();
+        return;
       }
 
-      setIsScreenSharing(false);
-      setLocalScreenFullscreen(false);
+      const stream = await navigator.mediaDevices
+        .getDisplayMedia({
+          video: { frameRate: { ideal: 30, max: 60 } },
+          audio: false,
+        })
+        .catch(() => null);
+      if (!stream) return;
+
+      localScreenStreamRef.current = stream;
+      setIsScreenSharing(true);
+
+      stream.getTracks().forEach((t) => {
+        if (t.kind === "video") {
+          if ("contentHint" in t) {
+            t.contentHint = "detail";
+          }
+          peerConnectionRef.current!.addTrack(t, stream);
+          t.onended = () => {
+            if (localScreenStreamRef.current === stream) {
+              void stopScreenShare().catch(console.error);
+            }
+          };
+        } else {
+          t.stop();
+        }
+      });
+
+      requestAnimationFrame(() => {
+        const el = localVideoRef.current;
+        if (el && el.srcObject !== stream) {
+          el.srcObject = stream;
+          el.play().catch(() => { });
+        }
+      });
 
       const offer = await peerConnectionRef.current.createOffer();
       await peerConnectionRef.current.setLocalDescription(offer);
@@ -8035,42 +8462,10 @@ function App() {
         type: "offer",
         sdp: offer,
       });
-    } else {
-      try {
-        const stream = await navigator.mediaDevices
-          .getDisplayMedia({ video: true, audio: true })
-          .catch(() => null);
-        if (!stream) return;
-
-        localScreenStreamRef.current = stream;
-        setIsScreenSharing(true);
-
-        // Only add video track — keep call audio separate from screenshare
-        stream.getTracks().forEach((t) => {
-          if (t.kind === "video") {
-            peerConnectionRef.current!.addTrack(t, stream);
-            t.onended = () => {
-              if (localScreenStreamRef.current) toggleScreenShare();
-            };
-          } else {
-            t.stop(); // Stop screen audio track — not needed
-          }
-        });
-
-        requestAnimationFrame(() => {
-          if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-        });
-
-        const offer = await peerConnectionRef.current.createOffer();
-        await peerConnectionRef.current.setLocalDescription(offer);
-        socketRef.current.emit("call:renegotiate", {
-          recipientId: callPeerIdRef.current,
-          type: "offer",
-          sdp: offer,
-        });
-      } catch (err) {
-        console.error(err);
-      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      isScreenSharingInFlightRef.current = false;
     }
   };
 
@@ -8087,10 +8482,16 @@ function App() {
           await audioCtx.resume();
         }
 
+        const currentToken = token || readPersistedToken();
         const res = await fetch(
           `${API_URL}/tts/synthesize?voice=${encodeURIComponent(
             voice,
-          )}&text=${encodeURIComponent(text)}`,
+          )}&text=${encodeURIComponent(text)}&token=${encodeURIComponent(currentToken || "")}`,
+          {
+            headers: currentToken
+              ? { Authorization: `Bearer ${currentToken}` }
+              : {},
+          },
         );
         if (!res.ok) {
           console.error("[AutoAnswer] TTS synthesize HTTP error:", res.status);
@@ -8112,7 +8513,7 @@ function App() {
           localGain.gain.value = 0.35;
           source.connect(localGain);
           localGain.connect(audioCtx.destination);
-        } catch {}
+        } catch { }
 
         const ttsTrack = dest.stream.getAudioTracks()[0];
         if (peerConnectionRef.current && ttsTrack) {
@@ -8159,12 +8560,13 @@ function App() {
     [stopCall],
   );
 
-  const acceptCall = async () => {
+  const acceptCall = async (directCallPayload?: IncomingCallPayload | any) => {
     if (autoAnswerTimerRef.current) {
       window.clearTimeout(autoAnswerTimerRef.current);
       autoAnswerTimerRef.current = null;
     }
-    if (!incomingCall || !socketRef.current) {
+    const currentCall = (directCallPayload && "fromUserId" in directCallPayload) ? (directCallPayload as IncomingCallPayload) : incomingCall;
+    if (!currentCall || !socketRef.current) {
       return;
     }
     try {
@@ -8178,7 +8580,7 @@ function App() {
           audioEl.muted = true;
           try {
             audioEl.pause();
-          } catch {}
+          } catch { }
         } else {
           audioEl.muted = true;
           audioEl.srcObject = new MediaStream();
@@ -8198,7 +8600,7 @@ function App() {
       }
 
       console.info(
-        `[Call] ▶ acceptCall (INCOMING) ← from=${incomingCall.fromUserId} micVolume=${micVolume} noiseReduction=${noiseReduction} group=${callGroupIdRef.current ?? "-"}`,
+        `[Call] ▶ acceptCall (INCOMING) ← from=${currentCall.fromUserId} micVolume=${micVolume} noiseReduction=${noiseReduction} group=${callGroupIdRef.current ?? "-"}`,
       );
       setCallMicMuted(false);
       let rawStream = await getCallMicStream();
@@ -8215,21 +8617,21 @@ function App() {
 
       if (callGroupIdRef.current) {
         const groupId = callGroupIdRef.current;
-        const peer = setupGroupPeerConnection(incomingCall.fromUserId);
+        const peer = setupGroupPeerConnection(currentCall.fromUserId);
         await peer.setRemoteDescription(
-          new RTCSessionDescription(incomingCall.sdp),
+          new RTCSessionDescription(currentCall.sdp),
         );
-        groupRemoteDescriptionSetRef.current.set(incomingCall.fromUserId, true);
+        groupRemoteDescriptionSetRef.current.set(currentCall.fromUserId, true);
         const buffered =
           groupRemoteIceCandidatesBufferRef.current.get(
-            incomingCall.fromUserId,
+            currentCall.fromUserId,
           ) ?? [];
         groupRemoteIceCandidatesBufferRef.current.set(
-          incomingCall.fromUserId,
+          currentCall.fromUserId,
           [],
         );
         console.info(
-          `[GroupCall] Flushing ${buffered.length} buffered remote ICE candidates from ${incomingCall.fromUserId}`,
+          `[GroupCall] Flushing ${buffered.length} buffered remote ICE candidates from ${currentCall.fromUserId}`,
         );
         pushCallEvent(
           `grp flushed ${buffered.length} cand`,
@@ -8250,7 +8652,7 @@ function App() {
         await peer.setLocalDescription(answer);
         socketRef.current.emit("group:call:answer", {
           groupId,
-          toUserId: incomingCall.fromUserId,
+          toUserId: currentCall.fromUserId,
           sdp: answer,
         });
 
@@ -8264,7 +8666,7 @@ function App() {
             }
           };
           ensure(currentUserIdRef.current);
-          ensure(incomingCall.fromUserId);
+          ensure(currentCall.fromUserId);
           return next;
         });
         startVAD(rawStream, groupId);
@@ -8288,13 +8690,13 @@ function App() {
       // Caller's ICE candidates arrive during the ringing phase (before user accepts)
       // and are buffered. If we wipe them, callee will have ZERO remote candidates
       // → ICE state stuck at "new" forever (caller doesn't re-send).
-      setCallPeerId(incomingCall.fromUserId);
-      callPeerIdRef.current = incomingCall.fromUserId;
-      const peer = await setupPeerConnection(incomingCall.fromUserId);
+      setCallPeerId(currentCall.fromUserId);
+      callPeerIdRef.current = currentCall.fromUserId;
+      const peer = await setupPeerConnection(currentCall.fromUserId);
       rawStream.getTracks().forEach((track) => peer.addTrack(track, rawStream));
 
       await peer.setRemoteDescription(
-        new RTCSessionDescription(incomingCall.sdp),
+        new RTCSessionDescription(currentCall.sdp),
       );
       remoteDescriptionSetRef.current = true;
       // Flush ALL buffered remote ICE candidates (those received during ringing + during setRemoteDescription)
@@ -8316,7 +8718,7 @@ function App() {
       await peer.setLocalDescription(answer);
 
       socketRef.current.emit("call:answer", {
-        recipientId: incomingCall.fromUserId,
+        recipientId: currentCall.fromUserId,
         sdp: answer,
       });
 
@@ -8333,13 +8735,13 @@ function App() {
         startVAD(rawStream, callGroupIdRef.current);
       }
 
-      setCallPeerId(incomingCall.fromUserId);
+      setCallPeerId(currentCall.fromUserId);
       setCallStatus("in-call");
       setCallMinimized(true);
       setIncomingCall(null);
       // Persist for auto-resume after restart/update
       saveActiveCallState({
-        peerId: incomingCall.fromUserId,
+        peerId: currentCall.fromUserId,
         type: "direct",
         startedAt: Date.now(),
         lastTickAt: Date.now(),
@@ -8375,7 +8777,7 @@ function App() {
             });
           }
         }
-      } catch {}
+      } catch { }
       stopCall(true);
     }
   };
@@ -8449,7 +8851,7 @@ function App() {
           syncActiveChatSnapshot();
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     CapacitorApp.addListener("appStateChange", ({ isActive }) => {
       isAppActiveRef.current = isActive;
@@ -8461,7 +8863,7 @@ function App() {
       .then((handle) => {
         appStateHandle = handle;
       })
-      .catch(() => {});
+      .catch(() => { });
 
     LocalNotifications.addListener(
       "localNotificationActionPerformed",
@@ -8490,7 +8892,7 @@ function App() {
       .then((handle) => {
         notificationActionHandle = handle;
       })
-      .catch(() => {});
+      .catch(() => { });
 
     return () => {
       void appStateHandle?.remove();
@@ -8550,7 +8952,7 @@ function App() {
               .then(() => {
                 console.log("[Call] Remote audio playing via retry");
               })
-              .catch(() => {});
+              .catch(() => { });
           }
         }
       }, 500);
@@ -8558,7 +8960,7 @@ function App() {
       if (audio && audio.srcObject) {
         audio.muted = false;
         audio.volume = toMediaElementVolume(speakerVolume);
-        audio.play().catch(() => {});
+        audio.play().catch(() => { });
       }
       return () => clearInterval(interval);
     }
@@ -8680,6 +9082,11 @@ function App() {
           statusEmoji: act.emoji || "🎮",
           statusText: act.text,
         });
+      } else {
+        socketRef.current.emit("status:update", {
+          statusEmoji: null,
+          statusText: null,
+        });
       }
     };
 
@@ -8691,7 +9098,7 @@ function App() {
     if (typeof win.go?.main?.App?.GetDetectedActivity === "function") {
       win.go.main.App.GetDetectedActivity()
         .then((act: any) => applyDetectedActivity(act))
-        .catch(() => {});
+        .catch(() => { });
     }
 
     return () => {
@@ -8700,60 +9107,7 @@ function App() {
   }, [isWails, token]);
 
   // ── AUTO-LOCK: lock app after idle/minimized timeout ──
-  useEffect(() => {
-    if (!appLockEnabled || !autoLockEnabled || appLocked) return;
-
-    const startAutoLockTimer = () => {
-      if (autoLockTimerRef.current)
-        window.clearTimeout(autoLockTimerRef.current);
-      autoLockTimerRef.current = window.setTimeout(
-        () => {
-          if (appLockEnabled && autoLockEnabled) {
-            setAppLocked(true);
-          }
-        },
-        autoLockMinutes * 60 * 1000,
-      );
-    };
-
-    const stopAutoLockTimer = () => {
-      if (autoLockTimerRef.current) {
-        window.clearTimeout(autoLockTimerRef.current);
-        autoLockTimerRef.current = null;
-      }
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        startAutoLockTimer();
-      } else {
-        stopAutoLockTimer();
-      }
-    };
-
-    // Also reset timer on user activity
-    const resetIdleTimer = () => {
-      stopAutoLockTimer();
-      startAutoLockTimer();
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("mousemove", resetIdleTimer);
-    window.addEventListener("keydown", resetIdleTimer);
-    window.addEventListener("click", resetIdleTimer);
-
-    // Start the timer initially
-    startAutoLockTimer();
-
-    return () => {
-      stopAutoLockTimer();
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("mousemove", resetIdleTimer);
-      window.removeEventListener("keydown", resetIdleTimer);
-      window.removeEventListener("click", resetIdleTimer);
-    };
-  }, [appLockEnabled, autoLockEnabled, autoLockMinutes, appLocked]);
-
+  // (useAppLock hook ichiga ko'chirildi)
   // ── CHAT PIN / ARCHIVE / ORDER HELPERS ──
   const togglePin = (chatId: string) => {
     setPinnedChats((prev) => {
@@ -8847,19 +9201,40 @@ function App() {
   const handleDragOver = (e: React.DragEvent, chatId: string) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
-    if (draggedChatId && chatId !== draggedChatId) setDragOverId(chatId);
+    if (draggedChatId && chatId !== draggedChatId && dragOverId !== chatId) {
+      setDragOverId(chatId);
+    }
   };
-  const handleDragLeave = () => setDragOverId(null);
+  const handleDragLeave = (e: React.DragEvent) => {
+    if (
+      e.currentTarget &&
+      e.relatedTarget &&
+      e.currentTarget.contains(e.relatedTarget as Node)
+    ) {
+      return;
+    }
+    setDragOverId(null);
+  };
   const handleDrop = (targetChatId: string, items: { id: string }[]) => {
-    if (!draggedChatId || draggedChatId === targetChatId) return;
+    if (!draggedChatId || draggedChatId === targetChatId) {
+      setDraggedChatId(null);
+      setDragOverId(null);
+      return;
+    }
     const ids = items.map((i) => i.id);
     const fromIdx = ids.indexOf(draggedChatId);
     const toIdx = ids.indexOf(targetChatId);
-    if (fromIdx < 0 || toIdx < 0) return;
+    if (fromIdx < 0 || toIdx < 0) {
+      setDraggedChatId(null);
+      setDragOverId(null);
+      return;
+    }
     const newOrder = [...ids];
     newOrder.splice(fromIdx, 1);
     newOrder.splice(toIdx, 0, draggedChatId);
-    saveChatOrder(newOrder);
+    const otherIds = chatOrder.filter((id) => !newOrder.includes(id));
+    const merged = [...newOrder, ...otherIds];
+    saveChatOrder(merged);
     setDraggedChatId(null);
     setDragOverId(null);
   };
@@ -8917,13 +9292,12 @@ function App() {
       if (aPinned && !bPinned) return -1;
       if (!aPinned && bPinned) return 1;
 
-      if (aPinned && bPinned) {
-        const ai = chatOrder.indexOf(a.id);
-        const bi = chatOrder.indexOf(b.id);
-        if (ai !== -1 && bi !== -1 && ai !== bi) return ai - bi;
-        if (ai !== -1 && bi === -1) return -1;
-        if (ai === -1 && bi !== -1) return 1;
-      }
+      // Both pinned or both unpinned: custom order takes precedence
+      const ai = chatOrder.indexOf(a.id);
+      const bi = chatOrder.indexOf(b.id);
+      if (ai !== -1 && bi !== -1 && ai !== bi) return ai - bi;
+      if (ai !== -1 && bi === -1) return -1;
+      if (ai === -1 && bi !== -1) return 1;
 
       const aTime = getUserTimestamp(a);
       const bTime = getUserTimestamp(b);
@@ -8944,13 +9318,12 @@ function App() {
       if (aPinned && !bPinned) return -1;
       if (!aPinned && bPinned) return 1;
 
-      if (aPinned && bPinned) {
-        const ai = chatOrder.indexOf(a.id);
-        const bi = chatOrder.indexOf(b.id);
-        if (ai !== -1 && bi !== -1 && ai !== bi) return ai - bi;
-        if (ai !== -1 && bi === -1) return -1;
-        if (ai === -1 && bi !== -1) return 1;
-      }
+      // Both pinned or both unpinned: custom order takes precedence
+      const ai = chatOrder.indexOf(a.id);
+      const bi = chatOrder.indexOf(b.id);
+      if (ai !== -1 && bi !== -1 && ai !== bi) return ai - bi;
+      if (ai !== -1 && bi === -1) return -1;
+      if (ai === -1 && bi !== -1) return 1;
 
       const aTime = getGroupTimestamp(a);
       const bTime = getGroupTimestamp(b);
@@ -8975,13 +9348,12 @@ function App() {
       if (aPinned && !bPinned) return -1;
       if (!aPinned && bPinned) return 1;
 
-      if (aPinned && bPinned) {
-        const ai = chatOrder.indexOf(a.id);
-        const bi = chatOrder.indexOf(b.id);
-        if (ai !== -1 && bi !== -1 && ai !== bi) return ai - bi;
-        if (ai !== -1 && bi === -1) return -1;
-        if (ai === -1 && bi !== -1) return 1;
-      }
+      // Both pinned or both unpinned: custom order takes precedence
+      const ai = chatOrder.indexOf(a.id);
+      const bi = chatOrder.indexOf(b.id);
+      if (ai !== -1 && bi !== -1 && ai !== bi) return ai - bi;
+      if (ai !== -1 && bi === -1) return -1;
+      if (ai === -1 && bi !== -1) return 1;
 
       const aTime = a.kind === "user" ? getUserTimestamp(a.user) : getGroupTimestamp(a.group);
       const bTime = b.kind === "user" ? getUserTimestamp(b.user) : getGroupTimestamp(b.group);
@@ -9005,6 +9377,10 @@ function App() {
     }
     if (mobileBottomTab === "groups") {
       setSidebarTab("groups");
+      setIsMobileChatOpen(false);
+      return;
+    }
+    if (mobileBottomTab === "settings" || mobileBottomTab === "profile") {
       setIsMobileChatOpen(false);
     }
   }, [mobileBottomTab]);
@@ -9030,7 +9406,7 @@ function App() {
         for (const id of messageIds) {
           await api
             .delete(`/groups/${selectedGroupId}/messages/${id}`)
-            .catch(() => {});
+            .catch(() => { });
         }
         setGroupMessages((prev) =>
           prev.filter((m) => !messageIds.includes(m.id)),
@@ -9071,14 +9447,14 @@ function App() {
         updateModalProps={
           updateAvailable
             ? {
-                updateAvailable,
-                onClose: () => setUpdateAvailable(null),
-                onInstall: handleUpdateInstall,
-                isUpdating,
-                updateActionLabel,
-                updateProgress,
-                updateSpeedLabel,
-              }
+              updateAvailable,
+              onClose: () => setUpdateAvailable(null),
+              onInstall: handleUpdateInstall,
+              isUpdating,
+              updateActionLabel,
+              updateProgress,
+              updateSpeedLabel,
+            }
             : undefined
         }
       />
@@ -9118,7 +9494,7 @@ function App() {
 
   return (
     <div
-      className={`layout dark${isMobileChatOpen ? " mobile-chat-open" : ""}`}
+      className={`layout dark${isMobileChatOpen ? " mobile-chat-open" : ""}${isMobileViewport ? ` mobile-tab-${mobileBottomTab}` : ""}`}
       style={{ gridTemplateColumns: `${sidebarWidth}px 4px 1fr` }}
     >
       {/* ── GLOBAL MUSIC CONTROLLER BAR ── */}
@@ -9131,7 +9507,9 @@ function App() {
         incomingCall && (
           <div className="floating-call-overlay">
             <div className="floating-call-card">
-              <div className="floating-call-pulse">📞</div>
+              <div className="floating-call-pulse">
+                <Call size={22} color="#ffffff" variant="Linear" />
+              </div>
               <div className="floating-call-info">
                 <div className="floating-call-title">Incoming call</div>
                 <div className="floating-call-name">
@@ -9140,11 +9518,11 @@ function App() {
                 </div>
               </div>
               <div className="floating-call-btns">
-                <button className="floating-accept-btn" onClick={acceptCall}>
-                  ✓
+                <button className="floating-accept-btn" onClick={() => void acceptCall()} title="Accept call">
+                  <TickCircle size={18} color="#ffffff" variant="Linear" />
                 </button>
-                <button className="floating-decline-btn" onClick={declineCall}>
-                  ✕
+                <button className="floating-decline-btn" onClick={declineCall} title="Decline call">
+                  <CallSlash size={18} color="#ffffff" variant="Linear" />
                 </button>
               </div>
             </div>
@@ -9158,7 +9536,16 @@ function App() {
         currentUser={currentUser}
         brokenAvatarIds={brokenAvatarIds}
         setBrokenAvatarIds={setBrokenAvatarIds}
-        onOpenMyProfile={() => setShowMyProfile(true)}
+        onOpenMyProfile={() => {
+          if (isMobileViewport) {
+            setMobileBottomTab("profile");
+            setIsMobileChatOpen(false);
+          } else {
+            setShowMyProfile(true);
+          }
+        }}
+        onOpenAddFriend={() => setIsAddFriendOpen(true)}
+        incomingFriendRequestsCount={incomingFriendRequests.length}
         onOpenCreateGroup={() => setShowCreateGroup(true)}
         onOpenSavedMessages={() => {
           setChatMode("user");
@@ -9169,14 +9556,28 @@ function App() {
           if (isMobileViewport) setIsMobileChatOpen(true);
         }}
         onOpenSettings={() => {
-          setSettingsCategory("general");
-          setSettingsShowPasscode(false);
-          setShowSettings(true);
+          if (isMobileViewport) {
+            setMobileBottomTab("settings");
+            setSettingsCategory("general");
+            setSettingsShowPasscode(false);
+            setIsMobileChatOpen(false);
+          } else {
+            setSettingsCategory("general");
+            setSettingsShowPasscode(false);
+            setShowSettings(true);
+          }
         }}
         onOpenSecurityPasscode={() => {
-          setSettingsCategory("security");
-          setSettingsShowPasscode(true);
-          setShowSettings(true);
+          if (isMobileViewport) {
+            setMobileBottomTab("settings");
+            setSettingsCategory("security");
+            setSettingsShowPasscode(true);
+            setIsMobileChatOpen(false);
+          } else {
+            setSettingsCategory("security");
+            setSettingsShowPasscode(true);
+            setShowSettings(true);
+          }
         }}
         appLockEnabled={appLockEnabled}
         onLockApp={() => setAppLocked(true)}
@@ -9186,10 +9587,15 @@ function App() {
 
       {/* ── SETTINGS MODAL ── */}
       <SettingsModal
-        isOpen={showSettings}
+        isInline={isMobileViewport && !isMobileChatOpen && mobileBottomTab === "settings"}
+        isOpen={isMobileViewport ? (!isMobileChatOpen && mobileBottomTab === "settings") : showSettings}
         onClose={() => {
-          setShowSettings(false);
-          setSettingsShowPasscode(false);
+          if (isMobileViewport) {
+            setMobileBottomTab("chats");
+          } else {
+            setShowSettings(false);
+            setSettingsShowPasscode(false);
+          }
         }}
         onOpenAutoAnswer={() => setIsAutoAnswerModalOpen(true)}
         autoAnswerConfig={autoAnswerConfig}
@@ -9260,6 +9666,8 @@ function App() {
         loadUpdateHistory={loadUpdateHistory}
         autoUpdateEnabled={autoUpdateEnabled}
         setAutoUpdateEnabled={setAutoUpdateEnabled}
+        silentAutoUpdateEnabled={silentAutoUpdateEnabled}
+        setSilentAutoUpdateEnabled={setSilentAutoUpdateEnabled}
         selectedUpdateVersion={selectedUpdateVersion}
         setSelectedUpdateVersion={setSelectedUpdateVersion}
         isLoadingUpdateHistory={isLoadingUpdateHistory}
@@ -9275,14 +9683,22 @@ function App() {
 
       {/* ── MY PROFILE MODAL ── */}
       <MyProfileModal
-        isOpen={showMyProfile}
-        onClose={() => setShowMyProfile(false)}
+        isInline={isMobileViewport && !isMobileChatOpen && mobileBottomTab === "profile"}
+        isOpen={isMobileViewport ? (!isMobileChatOpen && mobileBottomTab === "profile") : showMyProfile}
+        onClose={() => {
+          if (isMobileViewport) {
+            setMobileBottomTab("chats");
+          } else {
+            setShowMyProfile(false);
+          }
+        }}
         currentUser={currentUser}
         setCurrentUser={setCurrentUser}
         socketRef={socketRef}
         setLightboxUrl={setLightboxUrl}
         brokenAvatarIds={brokenAvatarIds}
         setBrokenAvatarIds={setBrokenAvatarIds}
+        onLogout={clearSession}
       />
 
       {/* ── USER PROFILE VIEW POPUP ── */}
@@ -9326,11 +9742,49 @@ function App() {
         users={users.filter((u) => u.id !== currentUser?.id)}
       />
 
+      {/* ── ADD FRIEND & REQUESTS MODAL ── */}
+      <AddFriendModal
+        isOpen={isAddFriendOpen}
+        onClose={() => setIsAddFriendOpen(false)}
+        onOpenChatWithUser={(u) => {
+          setChatMode("user");
+          setSelectedUserId(u.id);
+          setSelectedGroupId("");
+          if (isMobileViewport) setIsMobileChatOpen(true);
+          setSidebarTab("contacts");
+          void fetchUsers();
+        }}
+        incomingRequests={incomingFriendRequests}
+        outgoingRequests={outgoingFriendRequests}
+        onRefreshFriends={fetchFriends}
+        brokenAvatarIds={brokenAvatarIds}
+        setBrokenAvatarIds={setBrokenAvatarIds}
+      />
+
       {/* ── LEFT CHAT LIST (always visible like Telegram) ── */}
       <aside className="chat-list-panel">
         <div className="chat-list-header">
-          <button className="burger-btn" onClick={() => setLeftOpen(!leftOpen)}>
-            ☰
+          <button
+            className="burger-btn"
+            onClick={() => setLeftOpen(!leftOpen)}
+            aria-label="Menu"
+            style={{ position: "relative" }}
+          >
+            <HambergerMenu size="20" color="currentColor" />
+            {incomingFriendRequests.length > 0 && (
+              <span
+                style={{
+                  position: "absolute",
+                  top: "2px",
+                  right: "2px",
+                  width: "8px",
+                  height: "8px",
+                  borderRadius: "50%",
+                  background: "#f43f5e",
+                  border: "2px solid var(--theme-layout, #18222d)",
+                }}
+              />
+            )}
           </button>
           <div className="chat-search-wrapper">
             <input
@@ -9434,7 +9888,9 @@ function App() {
                   if (isMobileViewport) setIsMobileChatOpen(true);
                 }}
               >
-                <div className="user-avatar saved-avatar">🔖</div>
+                <div className="user-avatar saved-avatar" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Bookmark2 size={18} variant="Linear" color="#ffffff" />
+                </div>
                 <div className="user-meta">
                   <span>Saved Messages</span>
                   <small>your cloud storage</small>
@@ -9480,14 +9936,17 @@ function App() {
                   onDragStart={() => handleDragStart(item.user.id)}
                   onDragOver={(e) => handleDragOver(e, item.user.id)}
                   onDragLeave={handleDragLeave}
-                  onDrop={() => handleDrop(item.user.id, allUnifiedChats)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handleDrop(item.user.id, allUnifiedChats);
+                  }}
                   onDragEnd={handleDragEnd}
                 >
                   {pinnedChats.has(item.user.id) && (
-                    <span className="pin-badge">📌</span>
+                    <span className="pin-badge"><DirectNormal size={11} variant="Linear" /></span>
                   )}
                   {hasUsableAvatar(item.user.avatarUrl) &&
-                  !brokenAvatarIds[item.user.id] ? (
+                    !brokenAvatarIds[item.user.id] ? (
                     <div className="user-avatar">
                       <img
                         src={`${API_URL}${item.user.avatarUrl}`}
@@ -9509,15 +9968,15 @@ function App() {
                     </div>
                   )}
                   <div className="user-meta">
-                    <span style={{ display: "flex", alignItems: "center", gap: 5, justifyContent: "space-between" }}>
+                    <div className="user-name-row">
                       <span className="user-display-name">{item.user.displayName}</span>
-                      {item.user.statusText && (
+                      {item.user.isOnline && item.user.statusText && (
                         <span className="discord-activity-badge mini" title={item.user.statusText}>
                           <span className="discord-activity-emoji">{item.user.statusEmoji || "🎮"}</span>
                           <span className="discord-activity-text">{item.user.statusText}</span>
                         </span>
                       )}
-                    </span>
+                    </div>
                     <small>
                       {item.user.isOnline
                         ? (item.user.statusText ? `online • ${item.user.statusText}` : "online")
@@ -9568,11 +10027,14 @@ function App() {
                   onDragStart={() => handleDragStart(item.group.id)}
                   onDragOver={(e) => handleDragOver(e, item.group.id)}
                   onDragLeave={handleDragLeave}
-                  onDrop={() => handleDrop(item.group.id, allUnifiedChats)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handleDrop(item.group.id, allUnifiedChats);
+                  }}
                   onDragEnd={handleDragEnd}
                 >
                   {pinnedChats.has(item.group.id) && (
-                    <span className="pin-badge">📌</span>
+                    <span className="pin-badge"><DirectNormal size={11} variant="Linear" /></span>
                   )}
                   {item.group.avatarUrl ? (
                     <div className="user-avatar group-avatar">
@@ -9645,14 +10107,17 @@ function App() {
                 onDragStart={() => handleDragStart(user.id)}
                 onDragOver={(e) => handleDragOver(e, user.id)}
                 onDragLeave={handleDragLeave}
-                onDrop={() => handleDrop(user.id, filteredUsers)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleDrop(user.id, filteredUsers);
+                }}
                 onDragEnd={handleDragEnd}
               >
                 {pinnedChats.has(user.id) && (
-                  <span className="pin-badge">📌</span>
+                  <span className="pin-badge"><DirectNormal size={11} variant="Linear" /></span>
                 )}
                 {hasUsableAvatar(user.avatarUrl) &&
-                !brokenAvatarIds[user.id] ? (
+                  !brokenAvatarIds[user.id] ? (
                   <div className="user-avatar">
                     <img
                       src={`${API_URL}${user.avatarUrl}`}
@@ -9674,15 +10139,15 @@ function App() {
                   </div>
                 )}
                 <div className="user-meta">
-                  <span style={{ display: "flex", alignItems: "center", gap: 5, justifyContent: "space-between" }}>
+                  <div className="user-name-row">
                     <span className="user-display-name">{user.displayName}</span>
-                    {user.statusText && (
+                    {user.isOnline && user.statusText && (
                       <span className="discord-activity-badge mini" title={user.statusText}>
                         <span className="discord-activity-emoji">{user.statusEmoji || "🎮"}</span>
                         <span className="discord-activity-text">{user.statusText}</span>
                       </span>
                     )}
-                  </span>
+                  </div>
                   <small>
                     {user.isOnline
                       ? (user.statusText ? `online • ${user.statusText}` : "online")
@@ -9735,11 +10200,14 @@ function App() {
                 onDragStart={() => handleDragStart(group.id)}
                 onDragOver={(e) => handleDragOver(e, group.id)}
                 onDragLeave={handleDragLeave}
-                onDrop={() => handleDrop(group.id, filteredGroups)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleDrop(group.id, filteredGroups);
+                }}
                 onDragEnd={handleDragEnd}
               >
                 {pinnedChats.has(group.id) && (
-                  <span className="pin-badge">📌</span>
+                  <span className="pin-badge"><DirectNormal size={11} variant="Linear" /></span>
                 )}
                 {group.avatarUrl ? (
                   <div className="user-avatar group-avatar">
@@ -9808,14 +10276,17 @@ function App() {
                   onDragStart={() => handleDragStart(item.user.id)}
                   onDragOver={(e) => handleDragOver(e, item.user.id)}
                   onDragLeave={handleDragLeave}
-                  onDrop={() => handleDrop(item.user.id, unreadUnifiedChats)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handleDrop(item.user.id, unreadUnifiedChats);
+                  }}
                   onDragEnd={handleDragEnd}
                 >
                   {pinnedChats.has(item.user.id) && (
-                    <span className="pin-badge">📌</span>
+                    <span className="pin-badge"><DirectNormal size={11} variant="Linear" /></span>
                   )}
                   {hasUsableAvatar(item.user.avatarUrl) &&
-                  !brokenAvatarIds[item.user.id] ? (
+                    !brokenAvatarIds[item.user.id] ? (
                     <div className="user-avatar">
                       <img
                         src={`${API_URL}${item.user.avatarUrl}`}
@@ -9890,11 +10361,14 @@ function App() {
                   onDragStart={() => handleDragStart(item.group.id)}
                   onDragOver={(e) => handleDragOver(e, item.group.id)}
                   onDragLeave={handleDragLeave}
-                  onDrop={() => handleDrop(item.group.id, unreadUnifiedChats)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handleDrop(item.group.id, unreadUnifiedChats);
+                  }}
                   onDragEnd={handleDragEnd}
                 >
                   {pinnedChats.has(item.group.id) && (
-                    <span className="pin-badge">📌</span>
+                    <span className="pin-badge"><DirectNormal size={11} variant="Linear" /></span>
                   )}
                   {item.group.avatarUrl ? (
                     <div className="user-avatar group-avatar">
@@ -9945,16 +10419,44 @@ function App() {
           )}
 
           {sidebarTab === "contacts" && filteredUsers.length === 0 && (
-            <p
+            <div
               style={{
-                padding: "16px",
-                color: "var(--muted)",
-                fontSize: 13,
+                padding: "24px 16px",
                 textAlign: "center",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "10px",
               }}
             >
-              {chatSearch ? "No results found" : "No contacts yet"}
-            </p>
+              <p
+                style={{
+                  margin: 0,
+                  color: "var(--muted)",
+                  fontSize: 13,
+                }}
+              >
+                {chatSearch ? "Foydalanuvchi topilmadi" : "Suhbatlar ro'yxati bo'sh"}
+              </p>
+              {!chatSearch && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddFriendOpen(true)}
+                  style={{
+                    background: "rgba(56, 189, 248, 0.15)",
+                    color: "var(--theme-accent, #38bdf8)",
+                    border: "1px solid rgba(56, 189, 248, 0.3)",
+                    borderRadius: "8px",
+                    padding: "6px 12px",
+                    fontSize: "12.5px",
+                    fontWeight: 500,
+                    cursor: "pointer",
+                  }}
+                >
+                  + Do'st qo'shish
+                </button>
+              )}
+            </div>
           )}
 
           {sidebarTab === "groups" && filteredGroups.length === 0 && (
@@ -9999,22 +10501,22 @@ function App() {
               onClick={() => setIsMobileChatOpen(false)}
               aria-label="Back to chats"
             >
-              ←
+              <ArrowLeft size="18" color="currentColor" />
             </button>
           )}
           {/* User/Group avatar in header */}
           {chatMode === "user" && selectedUserId === currentUser.id ? (
             <div
               className="chat-header-avatar saved-avatar"
-              style={{ fontSize: 22 }}
+              style={{ display: "flex", alignItems: "center", justifyContent: "center" }}
             >
-              🔖
+              <Bookmark2 size={20} color="#ffffff" variant="Linear" />
             </div>
           ) : (
             chatMode === "user" &&
             activeUser &&
             (hasUsableAvatar(activeUser.avatarUrl) &&
-            !brokenAvatarIds[activeUser.id] ? (
+              !brokenAvatarIds[activeUser.id] ? (
               <div
                 className="chat-header-avatar"
                 onClick={() => setRightOpen(!rightOpen)}
@@ -10084,7 +10586,7 @@ function App() {
                 <>
                   <strong style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                     <span>{activeUser?.displayName ?? "Select a contact"}</span>
-                    {activeUser?.statusText && (
+                    {activeUser?.isOnline && activeUser?.statusText && (
                       <span className="discord-activity-badge" title={activeUser.statusText}>
                         <span className="discord-activity-emoji">{activeUser.statusEmoji || "🎮"}</span>
                         <span className="discord-activity-text">{activeUser.statusText}</span>
@@ -10095,7 +10597,7 @@ function App() {
                         title="Bu do'stingiz avto-javobgichda kutilmoqda"
                         style={{
                           fontSize: 10,
-                          fontWeight: 700,
+                          fontWeight: 600,
                           padding: "1px 6px",
                           borderRadius: 8,
                           background: autoAnswerConfig.enabled
@@ -10104,23 +10606,30 @@ function App() {
                           color: autoAnswerConfig.enabled
                             ? "#22c55e"
                             : "var(--text-muted)",
-                          border: `1px solid ${
-                            autoAnswerConfig.enabled
-                              ? "#22c55e"
-                              : "rgba(255, 255, 255, 0.2)"
-                          }`,
+                          border: `1px solid ${autoAnswerConfig.enabled
+                            ? "#22c55e"
+                            : "rgba(255, 255, 255, 0.2)"
+                            }`,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 3,
                         }}
                       >
-                        ⚡ Kutilmoqda
+                        <Flash size={10} variant="Linear" /> Kutilmoqda
                       </span>
                     )}
                   </strong>
                   <p>
-                    {activeUser?.isOnline
-                      ? (activeUser.statusText ? `🟢 online • ${activeUser.statusText}` : "🟢 online")
-                      : activeUser
-                        ? formatLastSeen(activeUser.lastSeenAt)
-                        : ""}
+                    {activeUser?.isOnline ? (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#22c55e" }}>
+                        <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#22c55e", display: "inline-block" }} />
+                        online{activeUser.statusText ? ` • ${activeUser.statusText}` : ""}
+                      </span>
+                    ) : activeUser ? (
+                      formatLastSeen(activeUser.lastSeenAt)
+                    ) : (
+                      ""
+                    )}
                   </p>
                 </>
               )
@@ -10170,7 +10679,8 @@ function App() {
                   }}
                   onClick={() => void acceptCall()}
                 >
-                  📞 Accept
+                  <Call size={16} color="#ffffff" variant="Bold" />
+                  <span>Accept</span>
                 </button>
                 <button
                   className="btn-call-header-decline"
@@ -10188,20 +10698,27 @@ function App() {
                   }}
                   onClick={() => declineCall()}
                 >
-                  ✕ Deny
+                  <CallSlash size={16} color="#ffffff" variant="Bold" />
+                  <span>Deny</span>
                 </button>
               </div>
             ) : (
               callStatus === "idle" &&
               chatMode === "user" &&
               selectedUserId !== currentUser.id && (
-                <button disabled={!activeUser} onClick={() => startCall()}>
-                  📞 Call
+                <button
+                  className="header-call-btn"
+                  disabled={!activeUser}
+                  onClick={() => startCall()}
+                >
+                  <Call size={16} color="#ffffff" variant="Bold" />
+                  <span>Call</span>
                 </button>
               )
             )}
             {callStatus === "idle" && chatMode === "group" && activeGroup && (
               <button
+                className="header-call-btn"
                 onClick={async () => {
                   if (!socketRef.current || !selectedGroupId) return;
                   try {
@@ -10213,7 +10730,7 @@ function App() {
                       audioEl.muted = true;
                       try {
                         audioEl.pause();
-                      } catch {}
+                      } catch { }
                     }
 
                     callGroupIdRef.current = selectedGroupId;
@@ -10268,8 +10785,8 @@ function App() {
                   }
                 }}
               >
-                📞{" "}
-                {joinableActiveGroupUserIds.length > 0 ? "Join" : "Group Call"}
+                <Call size={16} color="#ffffff" variant="Bold" />
+                <span>{joinableActiveGroupUserIds.length > 0 ? "Join" : "Group Call"}</span>
               </button>
             )}
             {callStatus !== "idle" && (
@@ -10283,6 +10800,7 @@ function App() {
               </button>
             )}
             <button
+              ref={deviceSettingsBtnRef}
               className="device-settings-btn"
               onClick={() => {
                 if (!showDeviceSettings) {
@@ -10290,20 +10808,20 @@ function App() {
                 }
                 setShowDeviceSettings((prev) => !prev);
               }}
-              title="Audio device settings"
+              title="Ovoz sozlamalari (Audio Settings)"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              🎧
+              <VolumeHigh size="19" variant="Linear" color="currentColor" />
             </button>
             <button
               className="device-settings-btn"
               onClick={() => setIsAutoAnswerModalOpen(true)}
               title={
                 autoAnswerConfig.enabled
-                  ? `Avto-javobgich FAOL (${
-                      autoAnswerConfig.voice === "uz-UZ-SardorNeural"
-                        ? "Sardor"
-                        : "Madina"
-                    } ovozi)`
+                  ? `Avto-javobgich FAOL (${autoAnswerConfig.voice === "uz-UZ-SardorNeural"
+                    ? "Sardor"
+                    : "Madina"
+                  } ovozi)`
                   : "Avto-javobgich (Kutish rejimi)"
               }
               style={{
@@ -10332,18 +10850,25 @@ function App() {
             </button>
           </div>
           {showDeviceSettings && (
-            <div className="device-settings-dropdown">
+            <div className="device-settings-dropdown" ref={deviceSettingsRef}>
               <div className="device-settings-header">
-                <strong>🎙️ Audio Settings</strong>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                  <VolumeHigh size="18" variant="Linear" color="var(--theme-accent, #38bdf8)" />
+                  <strong style={{ fontSize: "15px", fontWeight: 600 }}>Audio Settings</strong>
+                </div>
                 <button
                   className="device-settings-close"
                   onClick={() => setShowDeviceSettings(false)}
+                  style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "4px" }}
+                  title="Yopish"
                 >
-                  ✕
+                  <CloseCircle size="18" variant="Linear" color="currentColor" />
                 </button>
               </div>
               <div className="device-select-group">
-                <label>Microphone (input):</label>
+                <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--muted)", marginBottom: "4px", display: "block" }}>
+                  Microphone (input):
+                </label>
                 <select
                   value={selectedAudioInput}
                   onChange={(e) => {
@@ -10359,7 +10884,9 @@ function App() {
                 </select>
               </div>
               <div className="device-select-group">
-                <label>Speaker (output):</label>
+                <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--muted)", marginBottom: "4px", display: "block" }}>
+                  Speaker (output):
+                </label>
                 <select
                   value={selectedAudioOutput}
                   onChange={(e) => {
@@ -10375,58 +10902,89 @@ function App() {
                 </select>
               </div>
               <div className="device-select-group">
-                <label>
-                  🎤 Mikrofon balandligi: {Math.round(micVolume * 100)}%
-                </label>
-                <input
-                  type="range"
-                  min="0"
-                  max="2"
-                  step="0.05"
-                  value={micVolume}
-                  onChange={(e) => {
-                    const v = parseFloat(e.target.value);
-                    setMicVolume(v);
-                    if (micGainNodeRef.current)
-                      micGainNodeRef.current.gain.value = v;
-                    localStorage.setItem("mic_volume", String(v));
-                  }}
-                  className="volume-slider"
-                />
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <label style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "var(--text)" }}>
+                    <Microphone2 size={16} color="currentColor" variant="Linear" />
+                    <span>Mikrofon balandligi</span>
+                  </label>
+                  <span className="volume-percent-badge">{Math.round(micVolume * 100)}%</span>
+                </div>
+                <div className="slider-container">
+                  <input
+                    type="range"
+                    min="0"
+                    max="2"
+                    step="0.05"
+                    value={micVolume}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
+                      setMicVolume(v);
+                      if (micGainNodeRef.current)
+                        micGainNodeRef.current.gain.value = v;
+                      localStorage.setItem("mic_volume", String(v));
+                    }}
+                    className="volume-slider"
+                  />
+                  <AudioSliderRuler
+                    onSelect={(v) => {
+                      setMicVolume(v);
+                      if (micGainNodeRef.current) micGainNodeRef.current.gain.value = v;
+                      localStorage.setItem("mic_volume", String(v));
+                    }}
+                  />
+                </div>
               </div>
               <div className="device-select-group">
-                <label>
-                  🔊 Speaker volume: {Math.round(speakerVolume * 100)}%
-                </label>
-                <input
-                  type="range"
-                  min="0"
-                  max="2"
-                  step="0.05"
-                  value={speakerVolume}
-                  onChange={(e) => {
-                    const v = parseFloat(e.target.value);
-                    setSpeakerVolume(v);
-                    if (remoteAudioRef.current)
-                      remoteAudioRef.current.volume = toMediaElementVolume(v);
-                    localStorage.setItem("speaker_volume", String(v));
-                  }}
-                  className="volume-slider"
-                />
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <label style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "var(--text)" }}>
+                    <VolumeHigh size={16} color="currentColor" variant="Linear" />
+                    <span>Karnay (Speaker) balandligi</span>
+                  </label>
+                  <span className="volume-percent-badge">{Math.round(speakerVolume * 100)}%</span>
+                </div>
+                <div className="slider-container">
+                  <input
+                    type="range"
+                    min="0"
+                    max="2"
+                    step="0.05"
+                    value={speakerVolume}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
+                      setSpeakerVolume(v);
+                      if (remoteAudioRef.current)
+                        remoteAudioRef.current.volume = toMediaElementVolume(v);
+                      localStorage.setItem("speaker_volume", String(v));
+                    }}
+                    className="volume-slider"
+                  />
+                  <AudioSliderRuler
+                    onSelect={(v) => {
+                      setSpeakerVolume(v);
+                      if (remoteAudioRef.current) remoteAudioRef.current.volume = toMediaElementVolume(v);
+                      localStorage.setItem("speaker_volume", String(v));
+                    }}
+                  />
+                </div>
               </div>
               <label
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "10px",
-                  marginTop: "1rem",
+                  gap: "12px",
+                  marginTop: "1.1rem",
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  background: "rgba(255, 255, 255, 0.03)",
+                  border: "1px solid rgba(255, 255, 255, 0.06)",
                   cursor: "pointer",
-                  fontSize: "14px",
+                  fontSize: "13px",
                   color: "var(--text)",
                 }}
               >
                 <input
                   type="checkbox"
+                  style={{ accentColor: "var(--accent, #3b82f6)", width: 16, height: 16, cursor: "pointer" }}
                   checked={noiseReduction}
                   onChange={(e) => {
                     const checked = e.target.checked;
@@ -10434,7 +10992,12 @@ function App() {
                     localStorage.setItem("noise_reduction", checked.toString());
                   }}
                 />
-                Noise reduction (Shovqin filtri)
+                <div style={{ flex: 1 }}>
+                  <span style={{ fontWeight: 600 }}>Noise reduction (Shovqin filtri)</span>
+                  <small style={{ display: "block", color: "var(--muted)", fontSize: 11, marginTop: 2 }}>
+                    Mikrofon va suhbatdosh ovozini AI (RNNoise) orqali tozalash
+                  </small>
+                </div>
               </label>
 
               <button
@@ -10443,11 +11006,16 @@ function App() {
                 onClick={async () => {
                   if (isMicTesting) {
                     // Stop test
+                    const testAudio = document.getElementById("mic-test-audio") as HTMLAudioElement | null;
+                    if (testAudio) {
+                      testAudio.pause();
+                      testAudio.srcObject = null;
+                    }
                     micTestStreamRef.current
                       ?.getTracks()
                       .forEach((t) => t.stop());
                     micTestStreamRef.current = null;
-                    micTestAudioCtxRef.current?.close().catch(() => {});
+                    micTestAudioCtxRef.current?.close().catch(() => { });
                     micTestAudioCtxRef.current = null;
                     setIsMicTesting(false);
                     return;
@@ -10471,20 +11039,39 @@ function App() {
                     });
                     stream = await applyRNNoiseFilter(stream);
                     micTestStreamRef.current = stream;
-                    const ctx = new AudioContext();
-                    const src = ctx.createMediaStreamSource(stream);
-                    const gain = ctx.createGain();
-                    gain.gain.value = micVolume;
-                    src.connect(gain).connect(ctx.destination);
-                    micTestAudioCtxRef.current = ctx;
+
+                    let testAudio = document.getElementById("mic-test-audio") as HTMLAudioElement | null;
+                    if (!testAudio) {
+                      testAudio = document.createElement("audio");
+                      testAudio.id = "mic-test-audio";
+                      testAudio.autoplay = true;
+                      testAudio.style.display = "none";
+                      document.body.appendChild(testAudio);
+                    }
+                    testAudio.srcObject = stream;
+                    testAudio.volume = toMediaElementVolume(speakerVolume);
+                    if (selectedAudioOutput && typeof (testAudio as any).setSinkId === "function") {
+                      (testAudio as any).setSinkId(selectedAudioOutput).catch(() => { });
+                    }
+                    await testAudio.play().catch(() => { });
                     setIsMicTesting(true);
-                    toast.success("🎤 Mikrofon test \u2014 gapiring!");
+                    toast.success("🎤 Mikrofon test — gapiring yoki klaviaturani bosing!");
                   } catch {
                     toast.error("Mikrofon ruxsati yo'q!");
                   }
                 }}
               >
-                {isMicTesting ? "🛑 Testni to'xtatish" : "🎤 Test microphone"}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  {isMicTesting ? (
+                    <>
+                      <StopCircle size={15} variant="Linear" /> Testni to'xtatish
+                    </>
+                  ) : (
+                    <>
+                      <Microphone size={15} variant="Linear" /> Test microphone
+                    </>
+                  )}
+                </span>
               </button>
             </div>
           )}
@@ -10516,6 +11103,7 @@ function App() {
                     const isMine = message.senderId === currentUser.id;
                     return (
                       <div
+                        id={`msg-${message.id}`}
                         key={message.id}
                         className={`message-row${isSelectionMode ? " selectable" : ""}${selectedMessageIds.has(message.id) ? " selected" : ""}`}
                         onClick={(e) => {
@@ -10618,6 +11206,36 @@ function App() {
                         <article
                           className={isMine ? "message mine" : "message"}
                         >
+                          {message.replyTo && (
+                            <div
+                              className="msg-reply-quote"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                scrollToMessage(message.replyToId);
+                              }}
+                            >
+                              <div className="msg-reply-quote-body">
+                                <span className="msg-reply-quote-sender">
+                                  {message.replyTo.senderId === currentUser.id
+                                    ? "Siz"
+                                    : users.find(
+                                      (u) => u.id === message.replyTo?.senderId,
+                                    )?.displayName || "Suhbatdosh"}
+                                </span>
+                                <span className="msg-reply-quote-text">
+                                  {message.replyTo.type === "FILE"
+                                    ? message.replyTo.fileName
+                                      ? `Fayl: ${message.replyTo.fileName}`
+                                      : "Fayl"
+                                    : message.replyTo.type === "VOICE"
+                                      ? "Ovozli xabar"
+                                      : message.replyTo.type === "LOCATION"
+                                        ? "Geolokatsiya"
+                                        : message.replyTo.text || "Xabar"}
+                                </span>
+                              </div>
+                            </div>
+                          )}
                           <div className="bubble">
                             {renderMessage(
                               message,
@@ -10686,14 +11304,42 @@ function App() {
                                 )}
                               </div>
                             )}
-                          <time>
+                          <time
+                            title={
+                              message.isPending
+                                ? "Yuborilmoqda..."
+                                : isMine
+                                  ? message.readAt
+                                    ? `Yetkazildi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\nO'qildi: ${formatReadReceiptTime(message.readAt)}`
+                                    : `Yetkazildi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\nHali o'qilmagan`
+                                  : `Qabul qilindi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                            }
+                          >
+                            {message.editedAt && (
+                              <span
+                                className="msg-edited-tag"
+                                title={new Date(message.editedAt).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              >
+                                tahrirlangan
+                              </span>
+                            )}
                             {new Date(message.createdAt).toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",
                             })}
                             <span
                               className={`msg-check${message.readAt ? " read" : ""}${!isMine && message.seenAt ? " seen" : ""}`}
-                              style={{ display: "inline-flex", alignItems: "center", gap: 2 }}
+                              title={
+                                isMine
+                                  ? message.readAt
+                                    ? `O'qilgan vaqti: ${formatReadReceiptTime(message.readAt)}`
+                                    : "Hali o'qilmagan"
+                                  : undefined
+                              }
+                              style={{ display: "inline-flex", alignItems: "center", gap: 2, cursor: isMine ? "help" : "default" }}
                             >
                               {message.isPending ? (
                                 <Clock size="12" variant="Linear" />
@@ -10753,6 +11399,7 @@ function App() {
                     const isMine = message.senderId === currentUser.id;
                     return (
                       <div
+                        id={`msg-${message.id}`}
                         key={message.id}
                         className={`message-row${isSelectionMode ? " selectable" : ""}${selectedMessageIds.has(message.id) ? " selected" : ""}`}
                         onClick={(e) => {
@@ -10855,26 +11502,57 @@ function App() {
                           className={isMine ? "message mine" : "message"}
                           title={(() => {
                             if (!isMine) return undefined;
-                            const seenNames = (message.seenBy ?? [])
-                              .filter(
-                                (seen) => seen.userId !== message.senderId,
-                              )
-                              .map(
-                                (seen) =>
-                                  seen.user?.displayName ||
-                                  users.find((u) => u.id === seen.userId)
-                                    ?.displayName ||
-                                  "",
-                              )
-                              .filter((name): name is string => Boolean(name));
-                            if (seenNames.length === 0) return undefined;
-                            return `Seen by: ${Array.from(new Set(seenNames)).join(", ")}`;
+                            const seenEntries = (message.seenBy ?? [])
+                              .filter((seen) => seen.userId !== message.senderId);
+                            if (seenEntries.length === 0) return "Hali hech kim ko'rmagan";
+                            const formatted = seenEntries.map((seen) => {
+                              const name =
+                                seen.user?.displayName ||
+                                users.find((u) => u.id === seen.userId)?.displayName ||
+                                "Guruh a'zosi";
+                              const timeStr = seen.seenAt ? ` (${formatReadReceiptTime(seen.seenAt)})` : "";
+                              return `• ${name}${timeStr}`;
+                            });
+                            return `Ko'rganlar:\n${formatted.join("\n")}`;
                           })()}
                         >
                           {!isMine && (
                             <small className="group-sender">
                               {message.sender?.displayName ?? "?"}
                             </small>
+                          )}
+                          {message.replyTo && (
+                            <div
+                              className="msg-reply-quote"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                scrollToMessage(message.replyToId);
+                              }}
+                            >
+                              <div className="msg-reply-quote-body">
+                                <span className="msg-reply-quote-sender">
+                                  {message.replyTo.senderId === currentUser.id
+                                    ? "Siz"
+                                    : (message.replyTo as GroupMessage).sender
+                                      ?.displayName ||
+                                    users.find(
+                                      (u) => u.id === message.replyTo?.senderId,
+                                    )?.displayName ||
+                                    "Guruh a'zosi"}
+                                </span>
+                                <span className="msg-reply-quote-text">
+                                  {message.replyTo.type === "FILE"
+                                    ? message.replyTo.fileName
+                                      ? `Fayl: ${message.replyTo.fileName}`
+                                      : "Fayl"
+                                    : message.replyTo.type === "VOICE"
+                                      ? "Ovozli xabar"
+                                      : message.replyTo.type === "LOCATION"
+                                        ? "Geolokatsiya"
+                                        : message.replyTo.text || "Xabar"}
+                                </span>
+                              </div>
+                            </div>
                           )}
                           <div className="bubble">
                             {renderMessage(
@@ -10944,12 +11622,43 @@ function App() {
                                 )}
                               </div>
                             )}
-                          <time>
+                          <time
+                            title={(() => {
+                              if (!isMine) {
+                                return `Qabul qilindi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+                              }
+                              const seenEntries = (message.seenBy ?? [])
+                                .filter((seen) => seen.userId !== message.senderId);
+                              if (seenEntries.length === 0) {
+                                return `Yetkazildi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\nHali hech kim ko'rmagan`;
+                              }
+                              const formatted = seenEntries.map((seen) => {
+                                const name =
+                                  seen.user?.displayName ||
+                                  users.find((u) => u.id === seen.userId)?.displayName ||
+                                  "Guruh a'zosi";
+                                const timeStr = seen.seenAt ? ` (${formatReadReceiptTime(seen.seenAt)})` : "";
+                                return `• ${name}${timeStr}`;
+                              });
+                              return `Ko'rganlar:\n${formatted.join("\n")}`;
+                            })()}
+                          >
+                            {message.editedAt && (
+                              <span
+                                className="msg-edited-tag"
+                                title={new Date(message.editedAt).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              >
+                                tahrirlangan
+                              </span>
+                            )}
                             {new Date(message.createdAt).toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",
                             })}
-                            {message.isPending && (
+                            {message.isPending ? (
                               <span
                                 style={{
                                   display: "inline-flex",
@@ -10959,7 +11668,14 @@ function App() {
                               >
                                 <Clock size="12" variant="Linear" />
                               </span>
-                            )}
+                            ) : isMine ? (
+                              <span
+                                className={`msg-check${(message.seenBy?.length ?? 0) > 0 ? " read" : ""}`}
+                                style={{ display: "inline-flex", alignItems: "center", gap: 2, marginLeft: 2 }}
+                              >
+                                {(message.seenBy?.length ?? 0) > 0 ? "✓✓" : "✓"}
+                              </span>
+                            ) : null}
                           </time>
                         </article>
                       </div>
@@ -11051,10 +11767,10 @@ function App() {
                 const hasMyMessage = isGroup
                   ? false
                   : messages.some(
-                      (m) =>
-                        selectedMessageIds.has(m.id) &&
-                        m.senderId === currentUser?.id,
-                    );
+                    (m) =>
+                      selectedMessageIds.has(m.id) &&
+                      m.senderId === currentUser?.id,
+                  );
                 const activePartnerName =
                   users.find((u) => u.id === selectedUserId)?.displayName ||
                   "suhbatdosh";
@@ -11394,6 +12110,53 @@ function App() {
                 </div>
               ))}
 
+          {/* ── REPLY / EDIT ACTION BAR ── */}
+          {replyingToMessage && (
+            <div className="composer-action-bar reply-bar">
+              <div className="composer-action-icon">
+                <Back size={18} variant="Linear" />
+              </div>
+              <div className="composer-action-details">
+                <span className="composer-action-title">
+                  {replyingToMessage.senderName}ga javob
+                </span>
+                <span className="composer-action-preview">
+                  {replyingToMessage.text}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="composer-action-close"
+                onClick={() => setReplyingToMessage(null)}
+                title="Bekor qilish (Esc)"
+              >
+                <CloseCircle size={18} variant="Linear" />
+              </button>
+            </div>
+          )}
+
+          {editingMessage && (
+            <div className="composer-action-bar edit-bar">
+              <div className="composer-action-icon">
+                <Edit2 size={18} variant="Linear" />
+              </div>
+              <div className="composer-action-details">
+                <span className="composer-action-title">Xabarni tahrirlash</span>
+                <span className="composer-action-preview">
+                  {editingMessage.text}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="composer-action-close"
+                onClick={handleCancelEdit}
+                title="Bekor qilish (Esc)"
+              >
+                <CloseCircle size={18} variant="Linear" />
+              </button>
+            </div>
+          )}
+
           {/* Main input row */}
           <div
             className={`composer-row${composerDragActive ? " file-drag-active" : ""}`}
@@ -11450,502 +12213,536 @@ function App() {
             ) : (
               <>
                 <div className="attach-wrapper">
-              <button
-                className="attach-btn"
-                onClick={() => setShowAttachMenu(!showAttachMenu)}
-                title="Fayl biriktirish"
-              >
-                <Paperclip2 size="20" variant="Linear" />
-              </button>
-              <input
-                ref={composerFileInputRef}
-                type="file"
-                multiple
-                style={{ display: "none" }}
-                onChange={(event) => {
-                  const files = Array.from(event.target.files ?? []);
-                  if (files.length > 0) {
-                    queueComposerFiles(files);
-                  }
-                  event.currentTarget.value = "";
-                }}
-              />
-              {showAttachMenu && (
-                <>
-                  <div
-                    className="attach-menu-backdrop"
-                    onClick={() => setShowAttachMenu(false)}
+                  <button
+                    className="attach-btn"
+                    onClick={() => setShowAttachMenu(!showAttachMenu)}
+                    title="Fayl biriktirish"
+                  >
+                    <Paperclip2 size="20" variant="Linear" />
+                  </button>
+                  <input
+                    ref={composerFileInputRef}
+                    type="file"
+                    multiple
+                    style={{ display: "none" }}
+                    onChange={(event) => {
+                      const files = Array.from(event.target.files ?? []);
+                      if (files.length > 0) {
+                        queueComposerFiles(files);
+                      }
+                      event.currentTarget.value = "";
+                    }}
                   />
-                  <div className="attach-menu">
-                    <button
-                      onClick={() => {
-                        composerFileInputRef.current?.click();
-                        setShowAttachMenu(false);
-                      }}
-                      style={{ display: "flex", alignItems: "center", gap: 8 }}
-                    >
-                      <DocumentUpload size="18" variant="Linear" />
-                      <span>Fayl yuborish (Cloud)</span>
-                    </button>
-                    {chatMode === "user" && isWails && (
-                      <button
-                        onClick={() => {
-                          void handleStartP2PTransfer();
-                          setShowAttachMenu(false);
-                        }}
-                        style={{ display: "flex", alignItems: "center", gap: 8 }}
-                      >
-                        <DirectInbox size="18" variant="Linear" />
-                        <span>To'g'ridan-to'g'ri (ZeroTier P2P)</span>
-                      </button>
-                    )}
-                    <button
-                      onClick={() => {
-                        handleGetLocation();
-                        setShowAttachMenu(false);
-                      }}
-                      style={{ display: "flex", alignItems: "center", gap: 8 }}
-                    >
-                      <Location size="18" variant="Linear" />
-                      <span>Joylashuv</span>
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="textarea-mention-wrapper">
-              {/* Mention dropdown */}
-              {showMentionDropdown && mentionCandidates.length > 0 && (
-                <div className="mention-dropdown">
-                  {mentionCandidates.map((u, idx) => (
-                    <div
-                      key={u.id}
-                      className={`mention-dropdown-item${idx === mentionSelectedIdx ? " selected" : ""}`}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        insertMention(u);
-                      }}
-                      onMouseEnter={() => setMentionSelectedIdx(idx)}
-                    >
-                      {u.avatarUrl ? (
-                        <img
-                          src={`${API_URL}${u.avatarUrl}`}
-                          alt=""
-                          className="mention-dropdown-avatar-img"
-                        />
-                      ) : (
-                        <div className="mention-dropdown-avatar">
-                          {u.displayName.charAt(0).toUpperCase()}
-                        </div>
-                      )}
-                      <div className="mention-dropdown-info">
-                        <span className="mention-dropdown-name">
-                          {u.displayName}
-                        </span>
-                        {u.username && (
-                          <small className="mention-dropdown-username">
-                            @{u.username}
-                          </small>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* ── TEXT FORMATTING FLOATING TOOLBAR ── */}
-              {showFormatBar && (
-                <div
-                  className="formatting-bubble-toolbar"
-                  onMouseDown={(e) => e.preventDefault()}
-                >
-                  {showLinkPrompt ? (
-                    <div className="format-link-box">
-                      <input
-                        type="text"
-                        className="format-link-input"
-                        placeholder="https://..."
-                        value={linkInputUrl}
-                        autoFocus
-                        onChange={(e) => setLinkInputUrl(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            applyLinkFormatting(linkInputUrl);
-                          } else if (e.key === "Escape") {
-                            setShowLinkPrompt(false);
-                          }
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="format-link-btn"
-                        onClick={() => applyLinkFormatting(linkInputUrl)}
-                      >
-                        OK
-                      </button>
-                      <button
-                        type="button"
-                        className="format-btn"
-                        style={{ fontSize: 11 }}
-                        onClick={() => setShowLinkPrompt(false)}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ) : (
+                  {showAttachMenu && (
                     <>
-                      <button
-                        type="button"
-                        className="format-btn"
-                        title="Havola qo'shish (Ctrl+K)"
-                        onClick={() => {
-                          setShowLinkPrompt(true);
-                          setShowFormatDropdown(false);
-                        }}
-                      >
-                        <span style={{ fontSize: 13 }}>🔗</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="format-btn bold"
-                        title="Qalin / Bold (Ctrl+B)"
-                        onClick={() => applyFormatting("bold")}
-                      >
-                        B
-                      </button>
-                      <button
-                        type="button"
-                        className="format-btn italic"
-                        title="Qiya / Italic (Ctrl+I)"
-                        onClick={() => applyFormatting("italic")}
-                      >
-                        I
-                      </button>
-                      <div className="format-divider" />
-                      <div style={{ position: "relative" }}>
+                      <div
+                        className="attach-menu-backdrop"
+                        onClick={() => setShowAttachMenu(false)}
+                      />
+                      <div className="attach-menu">
                         <button
-                          type="button"
-                          className="format-btn"
-                          style={{ gap: 2, fontSize: 12, fontWeight: 500 }}
-                          title="Boshqa formatlar"
-                          onClick={() => setShowFormatDropdown((prev) => !prev)}
+                          onClick={() => {
+                            composerFileInputRef.current?.click();
+                            setShowAttachMenu(false);
+                          }}
+                          style={{ display: "flex", alignItems: "center", gap: 8 }}
                         >
-                          Text <span style={{ fontSize: 9 }}>▼</span>
+                          <DocumentUpload size="18" variant="Linear" />
+                          <span>Fayl yuborish (Cloud)</span>
                         </button>
-                        {showFormatDropdown && (
-                          <div className="format-dropdown-menu">
-                            <button
-                              type="button"
-                              className="format-dropdown-item"
-                              onClick={() => applyFormatting("strike")}
-                            >
-                              <span style={{ textDecoration: "line-through" }}>
-                                Chizilgan (Strike)
-                              </span>
-                              <small
-                                style={{ marginLeft: "auto", opacity: 0.6 }}
-                              >
-                                Ctrl+Shift+X
-                              </small>
-                            </button>
-                            <button
-                              type="button"
-                              className="format-dropdown-item"
-                              onClick={() => applyFormatting("mono")}
-                            >
-                              <code style={{ fontFamily: "monospace" }}>
-                                Monospace
-                              </code>
-                              <small
-                                style={{ marginLeft: "auto", opacity: 0.6 }}
-                              >
-                                Ctrl+Shift+M
-                              </small>
-                            </button>
-                            <button
-                              type="button"
-                              className="format-dropdown-item"
-                              onClick={() => applyFormatting("spoiler")}
-                            >
-                              <span>👁‍🗨 Spoiler</span>
-                              <small
-                                style={{ marginLeft: "auto", opacity: 0.6 }}
-                              >
-                                Ctrl+Shift+P
-                              </small>
-                            </button>
-                            <button
-                              type="button"
-                              className="format-dropdown-item"
-                              onClick={() => applyFormatting("underline")}
-                            >
-                              <span style={{ textDecoration: "underline" }}>
-                                Tagiga chizilgan
-                              </span>
-                              <small
-                                style={{ marginLeft: "auto", opacity: 0.6 }}
-                              >
-                                Ctrl+U
-                              </small>
-                            </button>
-                            <button
-                              type="button"
-                              className="format-dropdown-item"
-                              onClick={() => applyFormatting("quote")}
-                            >
-                              <span>❝ Iqtibos (Quote)</span>
-                            </button>
-                            <div
-                              style={{
-                                height: 1,
-                                background: "rgba(255,255,255,0.1)",
-                                margin: "2px 0",
-                              }}
-                            />
-                            <button
-                              type="button"
-                              className="format-dropdown-item"
-                              style={{ color: "var(--danger, #f44336)" }}
-                              onClick={() => applyFormatting("clear")}
-                            >
-                              <span>✕ Tozalash</span>
-                            </button>
-                          </div>
+                        {chatMode === "user" && isWails && (
+                          <button
+                            onClick={() => {
+                              void handleStartP2PTransfer();
+                              setShowAttachMenu(false);
+                            }}
+                            style={{ display: "flex", alignItems: "center", gap: 8 }}
+                          >
+                            <DirectInbox size="18" variant="Linear" />
+                            <span>To'g'ridan-to'g'ri (ZeroTier P2P)</span>
+                          </button>
                         )}
+                        <button
+                          onClick={() => {
+                            handleGetLocation();
+                            setShowAttachMenu(false);
+                          }}
+                          style={{ display: "flex", alignItems: "center", gap: 8 }}
+                        >
+                          <Location size="18" variant="Linear" />
+                          <span>Joylashuv</span>
+                        </button>
                       </div>
                     </>
                   )}
                 </div>
-              )}
 
-              <textarea
-                ref={textareaRef}
-                rows={1}
-                className={`${smoothCaret ? "smooth-caret" : ""}${cursorBlink ? " cursor-blink-phase" : " cursor-no-blink"}`}
-                placeholder="Write a message..."
-                spellCheck={false}
-                autoCorrect="off"
-                autoCapitalize="none"
-                autoComplete="off"
-                value={messageText}
-                onSelect={() => {
-                  const ta = textareaRef.current;
-                  if (
-                    ta &&
-                    ta.selectionStart != null &&
-                    ta.selectionEnd != null &&
-                    ta.selectionStart !== ta.selectionEnd
-                  ) {
-                    setShowFormatBar(true);
-                  } else if (!showLinkPrompt) {
-                    setShowFormatBar(false);
-                    setShowFormatDropdown(false);
-                  }
-                }}
-                onMouseUp={() => {
-                  const ta = textareaRef.current;
-                  if (
-                    ta &&
-                    ta.selectionStart != null &&
-                    ta.selectionEnd != null &&
-                    ta.selectionStart !== ta.selectionEnd
-                  ) {
-                    setShowFormatBar(true);
-                  } else if (!showLinkPrompt) {
-                    setShowFormatBar(false);
-                    setShowFormatDropdown(false);
-                  }
-                }}
-                onChange={(event) => {
-                  handleTextChange(event.target.value);
-                  const ta = textareaRef.current;
-                  if (!ta || ta.selectionStart === ta.selectionEnd) {
-                    if (!showLinkPrompt) {
-                      setShowFormatBar(false);
-                      setShowFormatDropdown(false);
-                    }
-                  }
-                }}
-                onKeyDown={(event) => {
-                  // Keyboard shortcuts for formatting
-                  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
-                    const key = event.key.toLowerCase();
-                    const ta = textareaRef.current;
-                    const hasSelection =
-                      ta && ta.selectionStart !== ta.selectionEnd;
-                    if (hasSelection) {
-                      if (key === "b") {
-                        event.preventDefault();
-                        applyFormatting("bold");
-                        return;
-                      }
-                      if (key === "i") {
-                        event.preventDefault();
-                        applyFormatting("italic");
-                        return;
-                      }
-                      if (key === "u") {
-                        event.preventDefault();
-                        applyFormatting("underline");
-                        return;
-                      }
-                      if (key === "k") {
-                        event.preventDefault();
+                <div className="textarea-mention-wrapper">
+                  {/* Mention dropdown */}
+                  {showMentionDropdown && mentionCandidates.length > 0 && (
+                    <div className="mention-dropdown">
+                      {mentionCandidates.map((u, idx) => (
+                        <div
+                          key={u.id}
+                          className={`mention-dropdown-item${idx === mentionSelectedIdx ? " selected" : ""}`}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            insertMention(u);
+                          }}
+                          onMouseEnter={() => setMentionSelectedIdx(idx)}
+                        >
+                          {u.avatarUrl ? (
+                            <img
+                              src={`${API_URL}${u.avatarUrl}`}
+                              alt=""
+                              className="mention-dropdown-avatar-img"
+                            />
+                          ) : (
+                            <div className="mention-dropdown-avatar">
+                              {u.displayName.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="mention-dropdown-info">
+                            <span className="mention-dropdown-name">
+                              {u.displayName}
+                            </span>
+                            {u.username && (
+                              <small className="mention-dropdown-username">
+                                @{u.username}
+                              </small>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* ── TEXT FORMATTING FLOATING TOOLBAR ── */}
+                  {showFormatBar && (
+                    <div
+                      className="formatting-bubble-toolbar"
+                      onMouseDown={(e) => e.preventDefault()}
+                    >
+                      {showLinkPrompt ? (
+                        <div className="format-link-box">
+                          <input
+                            type="text"
+                            className="format-link-input"
+                            placeholder="https://..."
+                            value={linkInputUrl}
+                            autoFocus
+                            onChange={(e) => setLinkInputUrl(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                applyLinkFormatting(linkInputUrl);
+                              } else if (e.key === "Escape") {
+                                setShowLinkPrompt(false);
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="format-link-btn"
+                            onClick={() => applyLinkFormatting(linkInputUrl)}
+                          >
+                            OK
+                          </button>
+                          <button
+                            type="button"
+                            className="format-btn"
+                            style={{ fontSize: 11 }}
+                            onClick={() => setShowLinkPrompt(false)}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="format-btn"
+                            title="Havola qo'shish (Ctrl+K)"
+                            onClick={() => {
+                              setShowLinkPrompt(true);
+                              setShowFormatDropdown(false);
+                            }}
+                          >
+                            <span style={{ fontSize: 13 }}>🔗</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="format-btn bold"
+                            title="Qalin / Bold (Ctrl+B)"
+                            onClick={() => applyFormatting("bold")}
+                          >
+                            B
+                          </button>
+                          <button
+                            type="button"
+                            className="format-btn italic"
+                            title="Qiya / Italic (Ctrl+I)"
+                            onClick={() => applyFormatting("italic")}
+                          >
+                            I
+                          </button>
+                          <div className="format-divider" />
+                          <div style={{ position: "relative" }}>
+                            <button
+                              type="button"
+                              className="format-btn"
+                              style={{ gap: 2, fontSize: 12, fontWeight: 500 }}
+                              title="Boshqa formatlar"
+                              onClick={() => setShowFormatDropdown((prev) => !prev)}
+                            >
+                              Text <span style={{ fontSize: 9 }}>▼</span>
+                            </button>
+                            {showFormatDropdown && (
+                              <div className="format-dropdown-menu">
+                                <button
+                                  type="button"
+                                  className="format-dropdown-item"
+                                  onClick={() => applyFormatting("strike")}
+                                >
+                                  <span style={{ textDecoration: "line-through" }}>
+                                    Chizilgan (Strike)
+                                  </span>
+                                  <small
+                                    style={{ marginLeft: "auto", opacity: 0.6 }}
+                                  >
+                                    Ctrl+Shift+X
+                                  </small>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="format-dropdown-item"
+                                  onClick={() => applyFormatting("mono")}
+                                >
+                                  <code style={{ fontFamily: "monospace" }}>
+                                    Monospace
+                                  </code>
+                                  <small
+                                    style={{ marginLeft: "auto", opacity: 0.6 }}
+                                  >
+                                    Ctrl+Shift+M
+                                  </small>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="format-dropdown-item"
+                                  onClick={() => applyFormatting("spoiler")}
+                                >
+                                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                    <EyeSlash size={14} variant="Linear" /> Spoiler
+                                  </span>
+                                  <small
+                                    style={{ marginLeft: "auto", opacity: 0.6 }}
+                                  >
+                                    Ctrl+Shift+P
+                                  </small>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="format-dropdown-item"
+                                  onClick={() => applyFormatting("underline")}
+                                >
+                                  <span style={{ textDecoration: "underline" }}>
+                                    Tagiga chizilgan
+                                  </span>
+                                  <small
+                                    style={{ marginLeft: "auto", opacity: 0.6 }}
+                                  >
+                                    Ctrl+U
+                                  </small>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="format-dropdown-item"
+                                  onClick={() => applyFormatting("quote")}
+                                >
+                                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                    <QuoteUp size={14} variant="Linear" /> Iqtibos (Quote)
+                                  </span>
+                                </button>
+                                <div
+                                  style={{
+                                    height: 1,
+                                    background: "rgba(255,255,255,0.1)",
+                                    margin: "2px 0",
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  className="format-dropdown-item"
+                                  style={{ color: "var(--danger, #f44336)" }}
+                                  onClick={() => applyFormatting("clear")}
+                                >
+                                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                    <Trash size={14} variant="Linear" /> Tozalash
+                                  </span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  <textarea
+                    ref={textareaRef}
+                    rows={1}
+                    className={`${smoothCaret ? "smooth-caret" : ""}${cursorBlink ? " cursor-blink-phase" : " cursor-no-blink"}`}
+                    placeholder="Write a message..."
+                    spellCheck={false}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    value={messageText}
+                    onSelect={() => {
+                      const ta = textareaRef.current;
+                      if (
+                        ta &&
+                        ta.selectionStart != null &&
+                        ta.selectionEnd != null &&
+                        ta.selectionStart !== ta.selectionEnd
+                      ) {
                         setShowFormatBar(true);
-                        setShowLinkPrompt(true);
+                      } else if (!showLinkPrompt) {
+                        setShowFormatBar(false);
+                        setShowFormatDropdown(false);
+                      }
+                    }}
+                    onMouseUp={() => {
+                      const ta = textareaRef.current;
+                      if (
+                        ta &&
+                        ta.selectionStart != null &&
+                        ta.selectionEnd != null &&
+                        ta.selectionStart !== ta.selectionEnd
+                      ) {
+                        setShowFormatBar(true);
+                      } else if (!showLinkPrompt) {
+                        setShowFormatBar(false);
+                        setShowFormatDropdown(false);
+                      }
+                    }}
+                    onChange={(event) => {
+                      handleTextChange(event.target.value);
+                      const ta = textareaRef.current;
+                      if (!ta || ta.selectionStart === ta.selectionEnd) {
+                        if (!showLinkPrompt) {
+                          setShowFormatBar(false);
+                          setShowFormatDropdown(false);
+                        }
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      // Keyboard shortcuts for formatting
+                      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+                        const key = event.key.toLowerCase();
+                        const ta = textareaRef.current;
+                        const hasSelection =
+                          ta && ta.selectionStart !== ta.selectionEnd;
+                        if (hasSelection) {
+                          if (key === "b") {
+                            event.preventDefault();
+                            applyFormatting("bold");
+                            return;
+                          }
+                          if (key === "i") {
+                            event.preventDefault();
+                            applyFormatting("italic");
+                            return;
+                          }
+                          if (key === "u") {
+                            event.preventDefault();
+                            applyFormatting("underline");
+                            return;
+                          }
+                          if (key === "k") {
+                            event.preventDefault();
+                            setShowFormatBar(true);
+                            setShowLinkPrompt(true);
+                            return;
+                          }
+                          if (event.shiftKey && (key === "x" || key === "s")) {
+                            event.preventDefault();
+                            applyFormatting("strike");
+                            return;
+                          }
+                          if (event.shiftKey && key === "m") {
+                            event.preventDefault();
+                            applyFormatting("mono");
+                            return;
+                          }
+                          if (event.shiftKey && key === "p") {
+                            event.preventDefault();
+                            applyFormatting("spoiler");
+                            return;
+                          }
+                        }
+                      }
+
+                      if (
+                        event.key === "Escape" &&
+                        (showFormatBar || showFormatDropdown || showLinkPrompt)
+                      ) {
+                        setShowFormatBar(false);
+                        setShowFormatDropdown(false);
+                        setShowLinkPrompt(false);
                         return;
                       }
-                      if (event.shiftKey && (key === "x" || key === "s")) {
+
+                      if (showMentionDropdown && mentionCandidates.length > 0) {
+                        if (event.key === "ArrowDown") {
+                          event.preventDefault();
+                          setMentionSelectedIdx(
+                            (prev) => (prev + 1) % mentionCandidates.length,
+                          );
+                          return;
+                        }
+                        if (event.key === "ArrowUp") {
+                          event.preventDefault();
+                          setMentionSelectedIdx(
+                            (prev) =>
+                              (prev - 1 + mentionCandidates.length) %
+                              mentionCandidates.length,
+                          );
+                          return;
+                        }
+                        if (event.key === "Tab" || event.key === "Enter") {
+                          event.preventDefault();
+                          insertMention(mentionCandidates[mentionSelectedIdx]);
+                          return;
+                        }
+                      }
+                      if (event.key === "Escape") {
+                        if (editingMessage) {
+                          handleCancelEdit();
+                          return;
+                        }
+                        if (replyingToMessage) {
+                          setReplyingToMessage(null);
+                          return;
+                        }
+                        if (showEmojiPicker) {
+                          setShowEmojiPicker(false);
+                          return;
+                        }
+                        if (showMentionDropdown) {
+                          setShowMentionDropdown(false);
+                          return;
+                        }
+                      }
+                      if (event.key === "Enter" && !event.shiftKey) {
                         event.preventDefault();
-                        applyFormatting("strike");
-                        return;
+                        if (event.repeat) return;
+                        if (
+                          messageType === "TEXT" &&
+                          !messageText.trim() &&
+                          !selectedFile &&
+                          pendingAttachments.length === 0
+                        ) {
+                          return;
+                        }
+                        void sendMessage();
                       }
-                      if (event.shiftKey && key === "m") {
+                    }}
+                    onBlur={() => {
+                      setTimeout(() => {
+                        setShowMentionDropdown(false);
+                        if (!showLinkPrompt) {
+                          setShowFormatBar(false);
+                          setShowFormatDropdown(false);
+                        }
+                      }, 180);
+                    }}
+                    onPaste={(event) => {
+                      const items = event.clipboardData?.items;
+                      if (!items) return;
+
+                      const pastedImages: File[] = [];
+                      for (let i = 0; i < items.length; i++) {
+                        if (!items[i].type.startsWith("image/")) continue;
+                        const blob = items[i].getAsFile();
+                        if (!blob) continue;
+                        const ext = items[i].type.split("/")[1] || "png";
+                        pastedImages.push(
+                          new File([blob], `clipboard_${Date.now()}_${i}.${ext}`, {
+                            type: items[i].type,
+                          }),
+                        );
+                      }
+
+                      if (pastedImages.length > 0) {
                         event.preventDefault();
-                        applyFormatting("mono");
-                        return;
+                        queueComposerFiles(pastedImages);
                       }
-                      if (event.shiftKey && key === "p") {
-                        event.preventDefault();
-                        applyFormatting("spoiler");
-                        return;
-                      }
-                    }
-                  }
+                    }}
+                  />
+                  <span className="composer-char-counter" aria-hidden="true">
+                    {messageText.length}
+                  </span>
+                  <button
+                    type="button"
+                    className={`composer-emoji-btn${showEmojiPicker ? " active" : ""}`}
+                    onClick={() => setShowEmojiPicker((prev) => !prev)}
+                    title="Emojilar"
+                  >
+                    <EmojiNormal size="20" variant="Linear" />
+                  </button>
+                  {showEmojiPicker && (
+                    <EmojiPicker
+                      onSelect={handleSelectEmoji}
+                      onClose={() => setShowEmojiPicker(false)}
+                    />
+                  )}
+                </div>
 
-                  if (
-                    event.key === "Escape" &&
-                    (showFormatBar || showFormatDropdown || showLinkPrompt)
-                  ) {
-                    setShowFormatBar(false);
-                    setShowFormatDropdown(false);
-                    setShowLinkPrompt(false);
-                    return;
-                  }
-
-                  if (showMentionDropdown && mentionCandidates.length > 0) {
-                    if (event.key === "ArrowDown") {
-                      event.preventDefault();
-                      setMentionSelectedIdx(
-                        (prev) => (prev + 1) % mentionCandidates.length,
-                      );
-                      return;
-                    }
-                    if (event.key === "ArrowUp") {
-                      event.preventDefault();
-                      setMentionSelectedIdx(
-                        (prev) =>
-                          (prev - 1 + mentionCandidates.length) %
-                          mentionCandidates.length,
-                      );
-                      return;
-                    }
-                    if (event.key === "Tab" || event.key === "Enter") {
-                      event.preventDefault();
-                      insertMention(mentionCandidates[mentionSelectedIdx]);
-                      return;
-                    }
-                  }
-                  if (event.key === "Escape" && showMentionDropdown) {
-                    setShowMentionDropdown(false);
-                    return;
-                  }
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    if (event.repeat) return;
-                    if (
-                      messageType === "TEXT" &&
-                      !messageText.trim() &&
-                      !selectedFile &&
-                      pendingAttachments.length === 0
-                    ) {
-                      return;
-                    }
-                    void sendMessage();
-                  }
-                }}
-                onBlur={() => {
-                  setTimeout(() => {
-                    setShowMentionDropdown(false);
-                    if (!showLinkPrompt) {
-                      setShowFormatBar(false);
-                      setShowFormatDropdown(false);
-                    }
-                  }, 180);
-                }}
-                onPaste={(event) => {
-                  const items = event.clipboardData?.items;
-                  if (!items) return;
-
-                  const pastedImages: File[] = [];
-                  for (let i = 0; i < items.length; i++) {
-                    if (!items[i].type.startsWith("image/")) continue;
-                    const blob = items[i].getAsFile();
-                    if (!blob) continue;
-                    const ext = items[i].type.split("/")[1] || "png";
-                    pastedImages.push(
-                      new File([blob], `clipboard_${Date.now()}_${i}.${ext}`, {
-                        type: items[i].type,
-                      }),
-                    );
-                  }
-
-                  if (pastedImages.length > 0) {
-                    event.preventDefault();
-                    queueComposerFiles(pastedImages);
-                  }
-                }}
-              />
-              <span className="composer-char-counter" aria-hidden="true">
-                {messageText.length}
-              </span>
-            </div>
-
-            {messageText.trim() || messageType !== "TEXT" ? (
-              <button
-                className="send-btn-round"
-                onClick={() => void sendMessage()}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  setSendMenuPos({
-                    x: Math.max(10, rect.right - 220),
-                    y: Math.max(10, rect.top - 95),
-                  });
-                  setShowSendMenu(true);
-                }}
-                disabled={isSending}
-                title="Xabar yuborish (O'ng tugma: Timer / Rejalashtirish yoki Ovozsiz)"
-              >
-                {isSending ? (
-                  uploadProgress > 0 ? (
-                    `${uploadProgress}%`
-                  ) : (
-                    <Clock size="18" variant="Linear" />
-                  )
+                {messageText.trim() || messageType !== "TEXT" ? (
+                  <button
+                    className="send-btn-round"
+                    onClick={() => void sendMessage()}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setSendMenuPos({
+                        x: Math.max(10, rect.right - 220),
+                        y: Math.max(10, rect.top - 95),
+                      });
+                      setShowSendMenu(true);
+                    }}
+                    disabled={isSending}
+                    title="Xabar yuborish (O'ng tugma: Timer / Rejalashtirish yoki Ovozsiz)"
+                  >
+                    {isSending ? (
+                      uploadProgress > 0 ? (
+                        `${uploadProgress}%`
+                      ) : (
+                        <Clock size="18" variant="Linear" />
+                      )
+                    ) : (
+                      <Send2 size="18" variant="Bold" />
+                    )}
+                  </button>
                 ) : (
-                  <Send2 size="18" variant="Bold" />
+                  <button
+                    type="button"
+                    className="mic-btn"
+                    onMouseDown={handleMicMouseDown}
+                    onTouchStart={handleMicMouseDown}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        void startVoiceRecording();
+                      }
+                    }}
+                    title="Ovozli xabar: ushlab turing yoki bosing (toggle)"
+                  >
+                    <Microphone2 size="19" variant="Bold" />
+                  </button>
                 )}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="mic-btn"
-                onMouseDown={handleMicMouseDown}
-                onTouchStart={handleMicMouseDown}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    void startVoiceRecording();
-                  }
-                }}
-                title="Ovozli xabar: ushlab turing yoki bosing (toggle)"
-              >
-                <Microphone2 size="19" variant="Bold" />
-              </button>
-            )}
               </>
             )}
           </div>
@@ -11982,10 +12779,10 @@ function App() {
                 onClick={() => {
                   setShowSendMenu(false);
                   void sendMessage({ silent: true });
-                  toast("Ovozsiz yuborildi", { icon: "🔕" });
+                  toast("Ovozsiz yuborildi");
                 }}
               >
-                <span style={{ fontSize: 16 }}>🔕</span>
+                <VolumeCross size={18} variant="Linear" />
                 <div style={{ display: "flex", flexDirection: "column" }}>
                   <strong style={{ fontSize: 13 }}>Ovozsiz yuborish</strong>
                   <span style={{ fontSize: 11, opacity: 0.7 }}>
@@ -12016,37 +12813,35 @@ function App() {
         </section>
       </main>
       <nav
-        className={`mobile-bottom-nav${leftOpen ? " hidden" : ""}`}
+        className={`mobile-bottom-nav${leftOpen || isMobileChatOpen ? " hidden" : ""}`}
         aria-label="Mobile Navigation"
       >
         <button
           className={`mobile-bottom-nav-btn${mobileBottomTab === "chats" ? " active" : ""}`}
           onClick={() => setMobileBottomTab("chats")}
         >
+          <MessageText size="22" variant={mobileBottomTab === "chats" ? "Bold" : "Linear"} color="currentColor" />
           <span>Chats</span>
         </button>
         <button
           className={`mobile-bottom-nav-btn${mobileBottomTab === "groups" ? " active" : ""}`}
           onClick={() => setMobileBottomTab("groups")}
         >
+          <People size="22" variant={mobileBottomTab === "groups" ? "Bold" : "Linear"} color="currentColor" />
           <span>Groups</span>
         </button>
         <button
           className={`mobile-bottom-nav-btn${mobileBottomTab === "settings" ? " active" : ""}`}
-          onClick={() => {
-            setMobileBottomTab("settings");
-            setShowSettings(true);
-          }}
+          onClick={() => setMobileBottomTab("settings")}
         >
+          <Setting2 size="22" variant={mobileBottomTab === "settings" ? "Bold" : "Linear"} color="currentColor" />
           <span>Settings</span>
         </button>
         <button
           className={`mobile-bottom-nav-btn${mobileBottomTab === "profile" ? " active" : ""}`}
-          onClick={() => {
-            setMobileBottomTab("profile");
-            setShowMyProfile(true);
-          }}
+          onClick={() => setMobileBottomTab("profile")}
         >
+          <User size="22" variant={mobileBottomTab === "profile" ? "Bold" : "Linear"} color="currentColor" />
           <span>Profile</span>
         </button>
       </nav>
@@ -12087,8 +12882,8 @@ function App() {
             autoAnswerConfig.selectedUserIds.includes(targetUserId);
           const nextUserIds = isSelected
             ? autoAnswerConfig.selectedUserIds.filter(
-                (id) => id !== targetUserId,
-              )
+              (id) => id !== targetUserId,
+            )
             : [...autoAnswerConfig.selectedUserIds, targetUserId];
           const nextCfg: AutoAnswerConfig = {
             ...autoAnswerConfig,
@@ -12113,6 +12908,9 @@ function App() {
         msgContextMenu={msgContextMenu}
         onClose={() => setMsgContextMenu(null)}
         onToggleReaction={toggleReaction}
+        onReply={handleStartReply}
+        onEdit={handleStartEdit}
+        currentUserId={currentUser?.id}
         onForward={(messageId) => {
           setSelectedMessageIds(new Set([messageId]));
           setShowForwardModal(true);
@@ -12176,6 +12974,7 @@ function App() {
         setCallMinimized={setCallMinimized}
         isMobileViewport={isMobileViewport}
         sidebarWidth={sidebarWidth}
+        rightPanelOpen={rightOpen}
         callStats={callStats}
         isSocketConnected={isSocketConnected}
         networkOnline={networkOnline}
@@ -12184,6 +12983,7 @@ function App() {
         callMicMuted={callMicMuted}
         toggleCallMicMute={toggleCallMicMute}
         stopCall={stopCall}
+        forceReconnect={forceReconnectCall}
         callEvents={callEvents}
         currentUser={currentUser}
         users={users}
@@ -12207,6 +13007,14 @@ function App() {
         setScreenFullscreen={setScreenFullscreen}
         localScreenFullscreen={localScreenFullscreen}
         setLocalScreenFullscreen={setLocalScreenFullscreen}
+        isRecordingCall={isRecordingCall}
+        callRecordDurationSec={callRecordDurationSec}
+        toggleCallRecording={toggleCallRecording}
+        captionsEnabled={captionsEnabled}
+        setCaptionsEnabled={setCaptionsEnabled}
+        captionLang={captionLang}
+        setCaptionLang={setCaptionLang}
+        activeCaptions={activeCaptions}
       />
 
       <audio ref={remoteAudioRef} autoPlay />
@@ -12227,14 +13035,17 @@ function App() {
               copyImageToClipboard(lightboxUrl);
             }}
             title="Copy Image"
+            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
           >
-            📋
+            <Copy size={18} variant="Linear" />
           </button>
           <button
             className="lightbox-close"
             onClick={() => setLightboxUrl(null)}
+            title="Close"
+            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
           >
-            ✕
+            <CloseCircle size={22} variant="Linear" />
           </button>
         </div>
       )}
@@ -12272,7 +13083,7 @@ function App() {
       />
 
       {/* ── AUTO-UPDATE DIALOG ── */}
-      {updateAvailable && (
+      {updateAvailable && !isSilentUpdatingRef.current && (
         <UpdateModal
           updateAvailable={updateAvailable}
           onClose={() => setUpdateAvailable(null)}
@@ -12293,6 +13104,9 @@ function App() {
         recipientName={deleteModalState?.recipientName}
         messageCount={deleteModalState?.messageIds.length || 1}
       />
+
+      {/* ── DEVELOPER INSPECTOR & PROMPT BRIDGE (Ctrl+Shift+D) ── */}
+      <DevBridge />
     </div>
   );
 }

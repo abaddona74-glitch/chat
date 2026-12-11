@@ -6,17 +6,27 @@ export function BringToFrontForCall():Promise<boolean>;
 
 export function CallNotifRespond(arg1:string):Promise<boolean>;
 
+export function CancelP2PTransfer(arg1:string):Promise<boolean>;
+
 export function CheckForUpdate():Promise<Record<string, any>>;
+
+export function ClearMonitorAuth():Promise<boolean>;
 
 export function ConsumePendingNotificationTarget():Promise<string>;
 
+export function DetectRunningActivity():Promise<main.DetectedActivity>;
+
 export function DownloadAndUpdate(arg1:string,arg2:boolean):Promise<Record<string, any>>;
+
+export function DownloadAndUpdateSilent(arg1:string,arg2:boolean):Promise<Record<string, any>>;
 
 export function FetchPublicIp():Promise<Record<string, any>>;
 
 export function FileExistsInDownloads(arg1:string):Promise<boolean>;
 
 export function FocusMainWindow():Promise<boolean>;
+
+export function GetActivityMonitorStatus():Promise<main.MonitorStatus>;
 
 export function GetAppVersion():Promise<string>;
 
@@ -26,13 +36,19 @@ export function GetAppliedProxy():Promise<string>;
 
 export function GetCloseToTray():Promise<boolean>;
 
+export function GetDetectedActivity():Promise<main.DetectedActivity>;
+
 export function GetDownloadPath(arg1:string):Promise<string>;
 
 export function GetGeoLocation():Promise<Record<string, any>>;
 
+export function GetMonitorAuth():Promise<main.MonitorAuth>;
+
 export function GetProxyConfig():Promise<main.ProxyConfig>;
 
 export function GetStartupEnabled():Promise<boolean>;
+
+export function GetSystemIdleTimeMs():Promise<number>;
 
 export function GetToastData():Promise<Record<string, any>>;
 
@@ -40,9 +56,15 @@ export function GetToastPosition():Promise<string>;
 
 export function GetUpdateHistory():Promise<Record<string, any>>;
 
+export function GetZeroTierNetworks():Promise<Array<main.ZeroTierNetwork>>;
+
 export function HideCallNotif():Promise<boolean>;
 
+export function InstallActivityMonitor():Promise<main.MonitorStatus>;
+
 export function IsWindowFocused():Promise<boolean>;
+
+export function IsWindowHidden():Promise<boolean>;
 
 export function MinimizeToTray():Promise<boolean>;
 
@@ -50,15 +72,31 @@ export function Notify(arg1:string,arg2:string):Promise<boolean>;
 
 export function OpenDevTools():Promise<boolean>;
 
+export function OpenFolderAndSelect(arg1:string):Promise<void>;
+
+export function OpenInstagramWindow():Promise<void>;
+
+export function OpenMiniBrowser(arg1:string):Promise<void>;
+
 export function PlayNotificationSound():Promise<boolean>;
+
+export function RestartActivityMonitor():Promise<main.MonitorStatus>;
 
 export function RestartApp():Promise<boolean>;
 
 export function RestoreNormalWindow():Promise<boolean>;
 
+export function SaveDevFeedbackLocally(arg1:string):Promise<Record<string, any>>;
+
 export function SaveFileFromURL(arg1:string,arg2:string):Promise<string>;
 
+export function SaveMonitorAuth(arg1:string,arg2:string):Promise<boolean>;
+
 export function SaveProxyConfig(arg1:main.ProxyConfig):Promise<boolean>;
+
+export function SelectFileForP2P():Promise<Record<string, any>>;
+
+export function SelectSaveFileForP2P(arg1:string):Promise<string>;
 
 export function SetCloseToTray(arg1:boolean):Promise<boolean>;
 
@@ -84,14 +122,8 @@ export function ShowOSNotification(arg1:string,arg2:string):Promise<boolean>;
 
 export function ShowWindow():Promise<void>;
 
-export function GetZeroTierNetworks():Promise<Array<any>>;
+export function StartP2PReceiver(arg1:string,arg2:string):Promise<Record<string, any>>;
 
-export function OpenInstagramWindow():Promise<void>;
-export function SelectFileForP2P():Promise<any>;
-export function SelectSaveFileForP2P(arg1:string):Promise<string>;
-export function StartP2PReceiver(arg1:string,arg2:string):Promise<any>;
 export function StartP2PSender(arg1:string,arg2:string,arg3:string,arg4:number,arg5:string):Promise<boolean>;
-export function CancelP2PTransfer(arg1:string):Promise<boolean>;
-export function OpenFolderAndSelect(arg1:string):Promise<void>;
 
-
+export function UninstallActivityMonitor():Promise<main.MonitorStatus>;

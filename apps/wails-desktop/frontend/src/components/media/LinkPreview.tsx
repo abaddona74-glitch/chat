@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { VolumeHigh, CloseCircle, ExportSquare } from "iconsax-react";
 import { BrowserOpenURL, OpenMiniBrowser } from "../../platform/bridge";
 import {
   OgMeta,
@@ -147,7 +148,7 @@ export function LinkPreview({ url }: { url: string }) {
               </div>
             )}
             <div className="inline-media-volume-row">
-              <span>🔊</span>
+              <VolumeHigh size={14} variant="Linear" style={{ opacity: 0.8 }} />
               <input
                 type="range"
                 min="0"
@@ -166,8 +167,9 @@ export function LinkPreview({ url }: { url: string }) {
                 setYtPlaying(false);
               }}
               title="Close player"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              ✕
+              <CloseCircle size={14} variant="Linear" />
             </button>
             <button
               className="yt-inline-btn"
@@ -176,8 +178,9 @@ export function LinkPreview({ url }: { url: string }) {
                 OpenMiniBrowser(url);
               }}
               title="Open in browser"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              ↗
+              <ExportSquare size={13} variant="Linear" />
             </button>
           </div>
         </div>
@@ -251,7 +254,7 @@ export function LinkPreview({ url }: { url: string }) {
               </div>
             )}
             <div className="inline-media-volume-row">
-              <span>🔊</span>
+              <VolumeHigh size={14} variant="Linear" style={{ opacity: 0.8 }} />
               <input
                 type="range"
                 min="0"
@@ -276,8 +279,9 @@ export function LinkPreview({ url }: { url: string }) {
                 setIgPlaying(false);
               }}
               title="Close player"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              ✕
+              <CloseCircle size={14} variant="Linear" />
             </button>
             <button
               className="yt-inline-btn"
@@ -286,8 +290,9 @@ export function LinkPreview({ url }: { url: string }) {
                 OpenMiniBrowser(url);
               }}
               title="Open in browser"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              ↗
+              <ExportSquare size={13} variant="Linear" />
             </button>
           </div>
         </div>

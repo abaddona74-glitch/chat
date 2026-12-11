@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import toast from "react-hot-toast";
+import { Message } from "iconsax-react";
 import { api } from "../../lib/api";
 import { isNativeMobileRuntime, isWailsRuntime } from "../../platform/bridge";
 import { PublicUser } from "../../types";
@@ -217,7 +218,9 @@ export function AuthScreen({
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-logo">💬</div>
+        <div className="auth-logo" style={{ display: "flex", justifyContent: "center", alignItems: "center" }}>
+          <Message size={42} color="var(--accent, #0e7c66)" variant="Linear" />
+        </div>
         <h1>Chat Desktop</h1>
         <p>Secure real-time messaging</p>
 

@@ -1,4 +1,16 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import {
+  Music,
+  Play,
+  Pause,
+  Backward,
+  Forward,
+  Microphone,
+  VolumeHigh,
+  VolumeCross,
+  RotateLeft,
+  CloseCircle,
+} from "iconsax-react";
 
 export type MusicTrack = {
   src: string;
@@ -160,7 +172,9 @@ export function MusicMessagePlayer({
           </span>
         </div>
       </div>
-      <div className="music-icon">🎵</div>
+      <div className="music-icon" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Music size={22} variant="Linear" color="currentColor" />
+      </div>
     </div>
   );
 }
@@ -443,27 +457,41 @@ export function GlobalMusicController() {
               className="gmb-btn"
               onClick={seekBackward}
               title="10s orqaga"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              ⏪
+              <Backward size={16} variant="Linear" />
             </button>
-            <button className="gmb-btn gmb-play" onClick={togglePlay}>
-              {playback.isPlaying ? "⏸" : "▶"}
+            <button
+              className="gmb-btn gmb-play"
+              onClick={togglePlay}
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+            >
+              {playback.isPlaying ? (
+                <Pause size={18} variant="Linear" />
+              ) : (
+                <Play size={18} variant="Linear" />
+              )}
             </button>
             <button
               className="gmb-btn"
               onClick={seekForward}
               title="10s oldinga"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              ⏩
+              <Forward size={16} variant="Linear" />
             </button>
           </div>
           <div className="gmb-info">
-            <span className="gmb-title">
-              {track.isVoice
-                ? "🎙️ Voice message"
-                : track.artist
-                  ? `${track.artist} – ${track.title}`
-                  : track.title}
+            <span className="gmb-title" style={{ display: "flex", alignItems: "center", gap: 5 }}>
+              {track.isVoice ? (
+                <>
+                  <Microphone size={14} variant="Linear" /> Voice message
+                </>
+              ) : track.artist ? (
+                `${track.artist} – ${track.title}`
+              ) : (
+                track.title
+              )}
             </span>
             <span className="gmb-time">{fmtTime(playback.currentTime)}</span>
           </div>
@@ -488,8 +516,13 @@ export function GlobalMusicController() {
                 }
               }}
               title="Volume"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              {volume > 0 ? "🔊" : "🔇"}
+              {volume > 0 ? (
+                <VolumeHigh size={15} variant="Linear" />
+              ) : (
+                <VolumeCross size={15} variant="Linear" />
+              )}
             </button>
             <input
               type="range"
@@ -508,11 +541,17 @@ export function GlobalMusicController() {
                 sendMusicCommand({ type: "setRepeat", repeat: next });
               }}
               title="Repeat"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              🔁
+              <RotateLeft size={15} variant="Linear" />
             </button>
-            <button className="gmb-btn gmb-close" onClick={close} title="Close">
-              ✕
+            <button
+              className="gmb-btn gmb-close"
+              onClick={close}
+              title="Close"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+            >
+              <CloseCircle size={16} variant="Linear" />
             </button>
           </div>
         </div>

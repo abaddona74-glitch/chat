@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
+import { DocumentText, ArrowDown2, FolderOpen } from "iconsax-react";
 import { Message } from "../../types";
 import { normalizeFileUrl } from "../../utils/formatters";
 import {
@@ -51,22 +52,29 @@ export function FileMessageBubble({ message }: { message: Message }) {
 
   return (
     <div className="file-msg-bubble">
-      <div className="file-msg-name">📎 {fileName}</div>
+      <div className="file-msg-name" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <DocumentText size={16} variant="Linear" />
+        <span>{fileName}</span>
+      </div>
       <div className="file-msg-actions">
         {!downloaded || !canRevealDownloadedFile ? (
           <button
             className="file-msg-btn file-download-btn"
             onClick={handleDownload}
             disabled={downloading}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
           >
-            {downloading ? "⏳ Yuklanmoqda..." : "⬇ Download"}
+            <ArrowDown2 size={14} variant="Linear" />
+            <span>{downloading ? "Yuklanmoqda..." : "Download"}</span>
           </button>
         ) : (
           <button
             className="file-msg-btn file-explorer-btn"
             onClick={handleShowInExplorer}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
           >
-            📂 Show in Explorer
+            <FolderOpen size={14} variant="Linear" />
+            <span>Show in folder</span>
           </button>
         )}
       </div>

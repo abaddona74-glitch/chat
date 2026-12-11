@@ -6,6 +6,7 @@ import { isUserOnline } from "../lib/presence.js";
 import { buildPushPreview, sendPushToUser } from "../lib/push.js";
 import { prisma } from "../lib/prisma.js";
 import { authRequired } from "../middleware/auth.js";
+import { canMessageUser } from "./friends.js";
 
 const getMessagesQuerySchema = z.object({
   cursor: z.string().optional(),
@@ -128,6 +129,14 @@ export function createMessagesRouter(io: Server) {
 
     if (!recipient) {
       return res.status(404).json({ message: "Qabul qiluvchi topilmadi." });
+    }
+
+    const isAllowed = await canMessageUser(me.id, payload.recipientId);
+    if (!isAllowed) {
+      return res.status(403).json({
+        message: "Faqat do'stlaringizga yoki siz bilan yozishganlarga xabar yubora olasiz. Avval do'stlik so'rovi yuboring.",
+        code: "FRIEND_REQUIRED"
+      });
     }
 
     const message = await prisma.message.create({
@@ -497,6 +506,14 @@ export function createMessagesRouter(io: Server) {
 
     if (!recipient) {
       return res.status(404).json({ message: "Qabul qiluvchi topilmadi." });
+    }
+
+    const isAllowed = await canMessageUser(me.id, recipientId);
+    if (!isAllowed) {
+      return res.status(403).json({
+        message: "Faqat do'stlaringizga yoki siz bilan yozishganlarga xabar yubora olasiz. Avval do'stlik so'rovi yuboring.",
+        code: "FRIEND_REQUIRED"
+      });
     }
 
     // Get original messages (user must be sender or recipient)

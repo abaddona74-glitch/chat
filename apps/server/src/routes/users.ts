@@ -26,27 +26,7 @@ const createThemeProfileSchema = z.object({
 
 router.get("/", authRequired, async (req, res) => {
   const me = req.user!;
-  const [users, sentMessages, receivedMessages] = await Promise.all([
-    prisma.user.findMany({
-      where: {
-        id: { not: me.id },
-        isEmailVerified: true
-      },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        username: true,
-        avatarUrl: true,
-        statusText: true,
-        statusEmoji: true,
-        zerotierInfo: true,
-        lastSeenAt: true
-      },
-      orderBy: {
-        createdAt: "desc"
-      }
-    }),
+  const [sentMessages, receivedMessages, acceptedFriendships] = await Promise.all([
     prisma.message.groupBy({
       by: ["recipientId"],
       where: {
@@ -66,8 +46,52 @@ router.get("/", authRequired, async (req, res) => {
       _max: {
         createdAt: true
       }
+    }),
+    prisma.friendship.findMany({
+      where: {
+        status: "ACCEPTED",
+        OR: [{ senderId: me.id }, { receiverId: me.id }]
+      },
+      select: { senderId: true, receiverId: true }
     })
   ]);
+
+  const allowedUserIds = new Set<string>();
+  for (const item of sentMessages) {
+    if (item.recipientId !== me.id) allowedUserIds.add(item.recipientId);
+  }
+  for (const item of receivedMessages) {
+    if (item.senderId !== me.id) allowedUserIds.add(item.senderId);
+  }
+  for (const f of acceptedFriendships) {
+    if (f.senderId !== me.id) allowedUserIds.add(f.senderId);
+    if (f.receiverId !== me.id) allowedUserIds.add(f.receiverId);
+  }
+
+  if (allowedUserIds.size === 0) {
+    return res.json({ users: [] });
+  }
+
+  const users = await prisma.user.findMany({
+    where: {
+      id: { in: Array.from(allowedUserIds) },
+      isEmailVerified: true
+    },
+    select: {
+      id: true,
+      email: true,
+      displayName: true,
+      username: true,
+      avatarUrl: true,
+      statusText: true,
+      statusEmoji: true,
+      zerotierInfo: true,
+      lastSeenAt: true
+    },
+    orderBy: {
+      createdAt: "desc"
+    }
+  });
 
   const lastMessageMap = new Map<string, Date>();
   for (const item of sentMessages) {

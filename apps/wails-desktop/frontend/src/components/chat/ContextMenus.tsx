@@ -1,5 +1,21 @@
-import React from "react";
+import React, { useRef, useState, useLayoutEffect } from "react";
 import toast from "react-hot-toast";
+import {
+  Bookmark,
+  Bookmark2,
+  ArchiveAdd,
+  ArchiveMinus,
+  Flash,
+  Brush2,
+  Trash,
+  DirectSend,
+  Global,
+  ExportSquare,
+  Link,
+  Copy,
+  Back,
+  Edit2,
+} from "iconsax-react";
 import { API_URL } from "../../lib/api";
 import { Message, GroupMessage } from "../../types";
 import { BrowserOpenURL, OpenMiniBrowser } from "../../platform/bridge";
@@ -44,14 +60,41 @@ export function ChatContextMenu({
   isExpectedAutoAnswer,
   onToggleAutoAnswerExpected,
 }: ChatContextMenuProps) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!contextMenu) return;
+    const padding = 12;
+    let top = contextMenu.y;
+    let left = contextMenu.x;
+
+    if (menuRef.current) {
+      const rect = menuRef.current.getBoundingClientRect();
+      if (top + rect.height > window.innerHeight - padding) {
+        top = Math.max(padding, window.innerHeight - rect.height - padding);
+      }
+      if (left + rect.width > window.innerWidth - padding) {
+        left = Math.max(padding, window.innerWidth - rect.width - padding);
+      }
+    }
+
+    setCoords({ top, left });
+  }, [contextMenu]);
+
   if (!contextMenu) return null;
+
+  const isPinned = pinnedChats.has(contextMenu.chatId);
+  const isArchived = archivedChats.has(contextMenu.chatId);
 
   return (
     <>
       <div className="context-menu-backdrop" onClick={onClose} />
       <div
+        ref={menuRef}
         className="context-menu"
-        style={{ top: contextMenu.y, left: contextMenu.x }}
+        style={{ top: coords.top || contextMenu.y, left: coords.left || contextMenu.x }}
       >
         <button
           onClick={() => {
@@ -59,18 +102,38 @@ export function ChatContextMenu({
             onClose();
           }}
         >
-          {pinnedChats.has(contextMenu.chatId) ? "📌 Unpin" : "📌 Pin"}
+          {isPinned ? (
+            <>
+              <Bookmark2 size={16} color="currentColor" />
+              <span>Unpin chat</span>
+            </>
+          ) : (
+            <>
+              <Bookmark size={16} color="currentColor" />
+              <span>Pin chat</span>
+            </>
+          )}
         </button>
+
         <button
           onClick={() => {
             onToggleArchive(contextMenu.chatId);
             onClose();
           }}
         >
-          {archivedChats.has(contextMenu.chatId)
-            ? "📦 Unarchive"
-            : "📦 Archive"}
+          {isArchived ? (
+            <>
+              <ArchiveMinus size={16} color="currentColor" />
+              <span>Unarchive chat</span>
+            </>
+          ) : (
+            <>
+              <ArchiveAdd size={16} color="currentColor" />
+              <span>Archive chat</span>
+            </>
+          )}
         </button>
+
         {contextMenu.type === "user" && onToggleAutoAnswerExpected && (
           <button
             onClick={() => {
@@ -78,31 +141,42 @@ export function ChatContextMenu({
               onClose();
             }}
           >
-            {isExpectedAutoAnswer
-              ? "⚡ Kutish ro'yxatidan chiqarish"
-              : "🤖 Avto-javobgichda kutish"}
+            <Flash size={16} color="currentColor" />
+            <span>
+              {isExpectedAutoAnswer
+                ? "Kutish ro'yxatidan chiqarish"
+                : "Avto-javobgichda kutish"}
+            </span>
           </button>
         )}
+
         {contextMenu.type === "user" && (
-          <button
-            className="context-menu-danger"
-            onClick={async () => {
-              if (
-                !window.confirm(
-                  "Chat tarixini butunlay o'chirishni xohlaysizmi?",
-                )
-              ) {
-                onClose();
-                return;
-              }
-              const chatId = contextMenu.chatId;
-              onClose();
-              await onClearHistory(chatId);
-            }}
-          >
-            🧹 Clear chat history
-          </button>
+          <>
+            {!confirmClear ? (
+              <button
+                className="context-menu-danger"
+                onClick={() => setConfirmClear(true)}
+              >
+                <Brush2 size={16} color="currentColor" />
+                <span>Clear chat history</span>
+              </button>
+            ) : (
+              <button
+                className="context-menu-danger"
+                style={{ fontWeight: 600, background: "rgba(239, 68, 68, 0.15)" }}
+                onClick={async () => {
+                  const chatId = contextMenu.chatId;
+                  onClose();
+                  await onClearHistory(chatId);
+                }}
+              >
+                <Trash size={16} color="currentColor" />
+                <span>Haqiqatan tozalansinmi? (Ha)</span>
+              </button>
+            )}
+          </>
         )}
+
         <button
           className="context-menu-danger"
           onClick={async () => {
@@ -111,9 +185,8 @@ export function ChatContextMenu({
             await onRemoveChat(menu.chatId, menu.type);
           }}
         >
-          {contextMenu.type === "group"
-            ? "🚪 Remove group"
-            : "🗑️ Hide chat"}
+          <Trash size={16} color="currentColor" />
+          <span>{contextMenu.type === "group" ? "Remove group" : "Hide chat"}</span>
         </button>
       </div>
     </>
@@ -128,9 +201,12 @@ export interface MessageContextMenuProps {
     emoji: string,
     isGroup: boolean,
   ) => void;
+  onReply?: (message: Message | GroupMessage, isGroup: boolean) => void;
+  onEdit?: (message: Message | GroupMessage, isGroup: boolean) => void;
   onForward: (messageId: string) => void;
   onDelete: (message: Message | GroupMessage, isGroup: boolean) => void;
   copyImageToClipboard: (url: string) => Promise<void>;
+  currentUserId?: string;
 }
 
 const REACTION_EMOJIS = ["👍", "❤️", "🔥", "😂", "😮", "😢", "👏", "🎉"];
@@ -139,10 +215,35 @@ export function MessageContextMenu({
   msgContextMenu,
   onClose,
   onToggleReaction,
+  onReply,
+  onEdit,
   onForward,
   onDelete,
   copyImageToClipboard,
+  currentUserId,
 }: MessageContextMenuProps) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+
+  useLayoutEffect(() => {
+    if (!msgContextMenu) return;
+    const padding = 12;
+    let top = msgContextMenu.y;
+    let left = msgContextMenu.x;
+
+    if (menuRef.current) {
+      const rect = menuRef.current.getBoundingClientRect();
+      if (top + rect.height > window.innerHeight - padding) {
+        top = Math.max(padding, window.innerHeight - rect.height - padding);
+      }
+      if (left + rect.width > window.innerWidth - padding) {
+        left = Math.max(padding, window.innerWidth - rect.width - padding);
+      }
+    }
+
+    setCoords({ top, left });
+  }, [msgContextMenu]);
+
   if (!msgContextMenu) return null;
 
   const text = msgContextMenu.message.text || "";
@@ -159,8 +260,9 @@ export function MessageContextMenu({
     <>
       <div className="context-menu-backdrop" onClick={onClose} />
       <div
+        ref={menuRef}
         className="context-menu"
-        style={{ top: msgContextMenu.y, left: msgContextMenu.x }}
+        style={{ top: coords.top || msgContextMenu.y, left: coords.left || msgContextMenu.x }}
       >
         {/* Quick Emoji Reactions */}
         <div
@@ -201,6 +303,35 @@ export function MessageContextMenu({
           ))}
         </div>
 
+        {/* Reply */}
+        {onReply && (
+          <button
+            onClick={() => {
+              onReply(msgContextMenu.message, msgContextMenu.isGroup);
+              onClose();
+            }}
+          >
+            <Back size={16} color="currentColor" />
+            <span>Javob berish</span>
+          </button>
+        )}
+
+        {/* Edit (only sender's own text message within 48h) */}
+        {onEdit &&
+          msgContextMenu.message.senderId === currentUserId &&
+          msgContextMenu.message.type === "TEXT" &&
+          Date.now() - new Date(msgContextMenu.message.createdAt).getTime() < 48 * 3600 * 1000 && (
+            <button
+              onClick={() => {
+                onEdit(msgContextMenu.message, msgContextMenu.isGroup);
+                onClose();
+              }}
+            >
+              <Edit2 size={16} color="currentColor" />
+              <span>Tahrirlash</span>
+            </button>
+          )}
+
         {/* Forward */}
         <button
           onClick={() => {
@@ -208,7 +339,8 @@ export function MessageContextMenu({
             onClose();
           }}
         >
-          ↪️ Forward message
+          <DirectSend size={16} color="currentColor" />
+          <span>Forward message</span>
         </button>
 
         {/* Link Actions */}
@@ -227,7 +359,8 @@ export function MessageContextMenu({
                 }}
                 title={`Mini-brauzerda ochish: ${targetUrl}`}
               >
-                🌐 Mini-brauzerda ochish ({host})
+                <Global size={16} color="currentColor" />
+                <span>Mini-brauzerda ochish ({host})</span>
               </button>
               <button
                 onClick={() => {
@@ -236,7 +369,8 @@ export function MessageContextMenu({
                 }}
                 title={`Tashqi tizim brauzerida ochish: ${targetUrl}`}
               >
-                ↗️ Tizim brauzerida ochish ({host})
+                <ExportSquare size={16} color="currentColor" />
+                <span>Tizim brauzerida ochish ({host})</span>
               </button>
               <button
                 onClick={() => {
@@ -245,7 +379,8 @@ export function MessageContextMenu({
                   toast.success("Havola nusxalandi!");
                 }}
               >
-                🔗 Havolani nusxalash
+                <Link size={16} color="currentColor" />
+                <span>Havolani nusxalash</span>
               </button>
             </React.Fragment>
           );
@@ -256,12 +391,14 @@ export function MessageContextMenu({
             onClick={() => {
               navigator.clipboard.writeText(msgContextMenu.message.text!);
               onClose();
-              toast.success("Nusxalandi (Copied)");
+              toast.success("Nusxalandi");
             }}
           >
-            📋 Copy text
+            <Copy size={16} color="currentColor" />
+            <span>Copy text</span>
           </button>
         )}
+
         {msgContextMenu.message.fileUrl && (
           <button
             onClick={() => {
@@ -271,9 +408,11 @@ export function MessageContextMenu({
               onClose();
             }}
           >
-            📋 Copy image
+            <Copy size={16} color="currentColor" />
+            <span>Copy image</span>
           </button>
         )}
+
         <button
           className="context-menu-danger"
           onClick={() => {
@@ -282,7 +421,8 @@ export function MessageContextMenu({
             onDelete(message, isGroup);
           }}
         >
-          🗑️ Delete message
+          <Trash size={16} color="currentColor" />
+          <span>Delete message</span>
         </button>
       </div>
     </>

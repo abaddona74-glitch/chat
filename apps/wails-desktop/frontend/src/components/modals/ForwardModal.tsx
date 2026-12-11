@@ -1,4 +1,5 @@
 import toast from "react-hot-toast";
+import { Bookmark2 } from "iconsax-react";
 import { api } from "../../lib/api";
 import { PublicUser } from "../../types";
 import { readAxiosMessage } from "../../utils/formatters";
@@ -50,8 +51,8 @@ export function ForwardModal({
             className="forward-user-item"
             onClick={() => void handleForwardToUser(currentUser.id, "Saved Messages", true)}
           >
-            <span className="forward-user-avatar saved-avatar" style={{ fontSize: 16 }}>
-              🔖
+            <span className="forward-user-avatar saved-avatar" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Bookmark2 size={16} variant="Linear" color="#ffffff" />
             </span>
             <span className="forward-user-name">Saved Messages</span>
           </button>

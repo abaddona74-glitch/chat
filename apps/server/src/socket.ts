@@ -6,6 +6,7 @@ import { pushEventWithNames, trackOnlineUser, untrackOnlineUser } from "./lib/mo
 import { buildPushPreview, sendPushToUser } from "./lib/push.js";
 import { prisma } from "./lib/prisma.js";
 import { verifyAccessToken } from "./lib/auth.js";
+import { canMessageUser } from "./routes/friends.js";
 
 const sendMessageSchema = z
   .object({
@@ -120,7 +121,7 @@ const groupMessageSeenSchema = z.object({
   messageIds: z.array(z.string().min(1)).max(200).optional()
 });
 
-type AckFn = (payload: { ok: boolean; message?: unknown; error?: string }) => void;
+type AckFn = (payload: { ok: boolean; message?: unknown; error?: string; code?: string }) => void;
 type CallSDP = Record<string, unknown>;
 type CallCandidate = Record<string, unknown>;
 type DirectCallEndReason =
@@ -138,6 +139,8 @@ type DirectCallSession = {
   calleeSocketId?: string;
   startedAt: number;
   answeredAt?: number;
+  reconnectTimeout?: NodeJS.Timeout;
+  disconnectedUserId?: string;
 };
 
 const directCallSessions = new Map<string, DirectCallSession>();
@@ -263,13 +266,19 @@ async function closeDirectCallSession(
   endedByUserId: string,
   reason: DirectCallEndReason = "ended"
 ) {
+  if (session.reconnectTimeout) {
+    clearTimeout(session.reconnectTimeout);
+    session.reconnectTimeout = undefined;
+  }
+  session.disconnectedUserId = undefined;
+
   const isAnswered = Boolean(session.answeredAt);
   if (isAnswered) {
     const durationSec = Math.round((Date.now() - (session.answeredAt ?? session.startedAt)) / 1000);
-    const summary = `📞 Call ended • ${formatDuration(durationSec)}`;
+    const summary = `Call ended • ${formatDuration(durationSec)}`;
     await createCallLogMessage(io, session.callerId, session.calleeId, summary).catch(() => undefined);
   } else {
-    await createCallLogMessage(io, session.callerId, session.calleeId, "📞 Missed call").catch(() => undefined);
+    await createCallLogMessage(io, session.callerId, session.calleeId, "Missed call").catch(() => undefined);
   }
 
   const peerId = session.callerId === endedByUserId ? session.calleeId : session.callerId;
@@ -324,6 +333,30 @@ export function registerSocketHandlers(io: Server) {
       clientType: socket.data.clientType || "web",
       clientVersion: socket.data.clientVersion || null
     });
+
+    // Qayta ulangan foydalanuvchining to'xtab qolgan faol qo'ng'irog'ini tiklash (grace period ichida)
+    const interruptedSessions = findDirectCallSessionsByUser(userId);
+    for (const session of interruptedSessions) {
+      if (session.reconnectTimeout && session.disconnectedUserId === userId) {
+        clearTimeout(session.reconnectTimeout);
+        session.reconnectTimeout = undefined;
+        session.disconnectedUserId = undefined;
+
+        if (session.callerId === userId) {
+          session.callerSocketId = socket.id;
+        } else {
+          session.calleeSocketId = socket.id;
+        }
+
+        const peerId = session.callerId === userId ? session.calleeId : session.callerId;
+        console.info("[Call] User reconnected within 120s grace period — resuming session", {
+          userId,
+          peerId
+        });
+        io.to(`user:${session.callerId}`).emit("call:peer-reconnected", { peerId: session.calleeId });
+        io.to(`user:${session.calleeId}`).emit("call:peer-reconnected", { peerId: session.callerId });
+      }
+    }
 
     socket.on("typing:start", (payload: unknown) => {
       const parsed = recipientSchema.safeParse(payload);
@@ -449,6 +482,16 @@ export function registerSocketHandlers(io: Server) {
 
       if (!recipient) {
         ack?.({ ok: false, error: "Qabul qiluvchi topilmadi." });
+        return;
+      }
+
+      const isAllowed = await canMessageUser(userId, payload.recipientId);
+      if (!isAllowed) {
+        ack?.({
+          ok: false,
+          error: "Faqat do'stlaringizga yoki siz bilan yozishganlarga xabar yubora olasiz. Avval do'stlik so'rovi yuboring.",
+          code: "FRIEND_REQUIRED"
+        });
         return;
       }
 
@@ -657,8 +700,12 @@ export function registerSocketHandlers(io: Server) {
       }
     });
 
-    socket.on("call:offer", (payload: { recipientId: string; sdp: CallSDP }) => {
+    socket.on("call:offer", async (payload: { recipientId: string; sdp: CallSDP; isUpdateResume?: boolean }) => {
       if (!payload?.recipientId || !payload?.sdp) {
+        return;
+      }
+
+      if (!await canMessageUser(userId, payload.recipientId)) {
         return;
       }
 
@@ -684,12 +731,14 @@ export function registerSocketHandlers(io: Server) {
         recipientSockets: recipientSize,
         sdpType: (payload.sdp as any)?.type,
         audioMline: audioMline?.trim(),
+        isUpdateResume: Boolean(payload.isUpdateResume)
       });
       void pushEventWithNames("call_offer", { fromUserId: userId, toUserId: payload.recipientId });
 
       io.to(`user:${payload.recipientId}`).emit("call:offer", {
         fromUserId: userId,
-        sdp: payload.sdp
+        sdp: payload.sdp,
+        isUpdateResume: Boolean(payload.isUpdateResume)
       });
     });
 
@@ -760,6 +809,46 @@ export function registerSocketHandlers(io: Server) {
         type: payload.type,
         sdp: payload.sdp
       });
+    });
+
+    // ── LIVE CALL CAPTIONS (SUBTITLES) ──
+    socket.on("call:caption", (payload: { recipientId?: string; groupId?: string; text: string; isFinal: boolean; lang?: string }) => {
+      if (!payload?.text || typeof payload.text !== "string") {
+        return;
+      }
+      const data = {
+        speakerId: userId,
+        text: payload.text.slice(0, 500),
+        isFinal: Boolean(payload.isFinal),
+        lang: payload.lang,
+        timestamp: Date.now(),
+      };
+      if (payload.recipientId) {
+        io.to(`user:${payload.recipientId}`).emit("call:caption", data);
+      } else if (payload.groupId) {
+        socket.to(`group:call:${payload.groupId}`).emit("call:caption", {
+          groupId: payload.groupId,
+          ...data,
+        });
+      }
+    });
+
+    socket.on("call:caption:state", (payload: { recipientId?: string; groupId?: string; enabled: boolean }) => {
+      if (typeof payload?.enabled !== "boolean") {
+        return;
+      }
+      const data = {
+        userId,
+        enabled: payload.enabled,
+      };
+      if (payload.recipientId) {
+        io.to(`user:${payload.recipientId}`).emit("call:caption:state", data);
+      } else if (payload.groupId) {
+        socket.to(`group:call:${payload.groupId}`).emit("call:caption:state", {
+          groupId: payload.groupId,
+          ...data,
+        });
+      }
     });
 
     socket.on("call:end", async (payload: { recipientId: string; reason?: DirectCallEndReason }) => {
@@ -892,6 +981,64 @@ export function registerSocketHandlers(io: Server) {
       });
 
       ack?.({ ok: true, message });
+    });
+
+    // ── EDIT GROUP MESSAGE REALTIME ──
+    socket.on("group:message:edit", async (payload: { messageId: string; text: string }, ack?: AckFn) => {
+      if (!payload?.messageId || typeof payload.text !== "string" || !payload.text.trim()) {
+        ack?.({ ok: false, error: "messageId va text kerak." });
+        return;
+      }
+
+      const message = await prisma.groupMessage.findUnique({
+        where: { id: payload.messageId }
+      });
+
+      if (!message || message.senderId !== userId) {
+        ack?.({ ok: false, error: "Xabar topilmadi yoki sizga tegishli emas." });
+        return;
+      }
+
+      const hoursSince = (Date.now() - message.createdAt.getTime()) / (1000 * 60 * 60);
+      if (hoursSince > 48) {
+        ack?.({ ok: false, error: "Xabarni faqat 48 soat ichida tahrirlash mumkin." });
+        return;
+      }
+
+      const updated = await prisma.groupMessage.update({
+        where: { id: payload.messageId },
+        data: {
+          text: payload.text.trim(),
+          editedAt: new Date()
+        },
+        include: {
+          replyTo: {
+            select: {
+              id: true,
+              senderId: true,
+              text: true,
+              type: true,
+              fileName: true,
+              fileUrl: true,
+              thumbUrl: true
+            }
+          },
+          sender: {
+            select: { id: true, email: true, displayName: true }
+          }
+        }
+      });
+
+      const members = await prisma.groupMember.findMany({
+        where: { groupId: message.groupId },
+        select: { userId: true }
+      });
+
+      for (const m of members) {
+        io.to(`user:${m.userId}`).emit("group:message:edited", updated);
+      }
+
+      ack?.({ ok: true, message: updated });
     });
 
     // ── SCHEDULED MESSAGES (Server-side automatic send) ──
@@ -1292,7 +1439,32 @@ export function registerSocketHandlers(io: Server) {
 
       const sessions = findDirectCallSessionsBySocket(socket.id);
       for (const session of sessions) {
-        await closeDirectCallSession(io, session, userId, "peer-disconnected");
+        // Agar qo'ng'iroqqa javob berilgan bo'lsa (answeredAt mavjud), darhol yopmaymiz — 2 daqiqa (120s) grace period beramiz!
+        if (session.answeredAt && !session.reconnectTimeout) {
+          session.disconnectedUserId = userId;
+          const peerId = session.callerId === userId ? session.calleeId : session.callerId;
+          console.info("[Call] Socket disconnected during active call — waiting 120s grace period for reconnect", {
+            userId,
+            peerId,
+            callKey: getDirectCallSessionKey(session.callerId, session.calleeId)
+          });
+          io.to(`user:${peerId}`).emit("call:peer-reconnecting", {
+            fromUserId: userId,
+            timeoutSec: 120
+          });
+          session.reconnectTimeout = setTimeout(async () => {
+            session.reconnectTimeout = undefined;
+            session.disconnectedUserId = undefined;
+            console.warn("[Call] 120s grace period expired without reconnect — closing call session", {
+              userId,
+              peerId
+            });
+            await closeDirectCallSession(io, session, userId, "peer-disconnected");
+          }, 120000);
+        } else if (!session.answeredAt) {
+          // Javob berilmagan bo'lsa darhol yopiladi
+          await closeDirectCallSession(io, session, userId, "peer-disconnected");
+        }
       }
 
       if (activeCount > 0) {
@@ -1303,9 +1475,11 @@ export function registerSocketHandlers(io: Server) {
       await prisma.user
         .update({
           where: { id: userId },
-          data: { lastSeenAt }
+          data: { lastSeenAt, statusText: null, statusEmoji: null }
         })
         .catch(() => undefined);
+
+      io.emit("status:changed", { userId, statusText: null, statusEmoji: null });
 
       io.emit("presence:update", {
         userId,

@@ -49,8 +49,12 @@ func main() {
 		return
 	}
 
-	// Prevent duplicate instances — show existing window if already running
-	ensureSingleInstance()
+	// Prevent duplicate instances - show existing window if already running.
+	// Skipped while generating bindings, otherwise the run aborts early and
+	// frontend/wailsjs is left stale.
+	if !bindingGenerationMode {
+		ensureSingleInstance()
+	}
 
 	// Apply proxy settings before WebView2 starts
 	applyProxyFromConfig()

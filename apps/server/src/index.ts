@@ -6,13 +6,18 @@ import "express-async-errors";
 import cors from "cors";
 import express from "express";
 import { Server } from "socket.io";
+import { z } from "zod";
 import { env } from "./config/env.js";
+import { prisma } from "./lib/prisma.js";
+import { authRequired, adminRequired } from "./middleware/auth.js";
 import { createMessagesRouter } from "./routes/messages.js";
 import { createGroupsRouter } from "./routes/groups.js";
 import { authRouter } from "./routes/auth.js";
 import { uploadRouter } from "./routes/upload.js";
 import { usersRouter } from "./routes/users.js";
+import { createFriendsRouter } from "./routes/friends.js";
 import { ttsRouter } from "./routes/tts.js";
+import { devRouter } from "./routes/dev.js";
 import { registerSocketHandlers } from "./socket.js";
 import { getRecentEvents, getRecentLogs, getStats, subscribeLogs, subscribeMonitor } from "./lib/monitor.js";
 import { sendPushUpdateAvailableToAndroid } from "./lib/push.js";
@@ -20,13 +25,27 @@ import { sendPushUpdateAvailableToAndroid } from "./lib/push.js";
 // Support multiple client origins (desktop + web + dev)
 const allowedOrigins = env.CLIENT_URL.split(",").map((o) => o.trim());
 
+function isOriginAllowed(origin: string | undefined): boolean {
+  if (!origin) return true; // Native Wails, Electron, Mobile app requests don't send Origin
+  if (allowedOrigins.includes(origin)) return true;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  if (origin.startsWith("wails://") || origin.startsWith("capacitor://") || origin.startsWith("http://wails.localhost")) return true;
+  return false;
+}
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   pingTimeout: 60000,
   pingInterval: 25000,
   cors: {
-    origin: (_origin, cb) => cb(null, true),
+    origin: (origin, cb) => {
+      if (isOriginAllowed(origin)) {
+        cb(null, true);
+      } else {
+        cb(new Error("CORS taqiqlangan"), false);
+      }
+    },
     credentials: true
   }
 });
@@ -36,7 +55,13 @@ fs.mkdirSync(uploadDir, { recursive: true });
 
 app.use(
   cors({
-    origin: (_origin, cb) => cb(null, true),
+    origin: (origin, cb) => {
+      if (isOriginAllowed(origin)) {
+        cb(null, true);
+      } else {
+        cb(new Error("CORS taqiqlangan"), false);
+      }
+    },
     credentials: true
   })
 );
@@ -264,10 +289,19 @@ app.get("/update/android/download", (_req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
   res.setHeader("Pragma", "no-cache");
   res.setHeader("Expires", "0");
-  const apkPath = path.join(androidUpdatesDir, "ChatMobile.apk");
-  if (!fs.existsSync(apkPath)) {
+  const candidateApks = [
+    path.join(androidUpdatesDir, "ChatMobile.apk"),
+    path.join(androidUpdatesDir, "chat-android.apk"),
+    path.join(androidUpdatesDir, "app-debug.apk"),
+  ].filter((p) => fs.existsSync(p));
+
+  if (candidateApks.length === 0) {
     return res.status(404).json({ error: "Update file not found" });
   }
+
+  // If multiple candidates exist, pick the most recently modified one
+  candidateApks.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+  const apkPath = candidateApks[0];
 
   let downloadName = "ChatMobile.apk";
   const versionFile = path.join(androidUpdatesDir, "version.json");
@@ -477,21 +511,141 @@ app.get("/monitor", (_req, res) => {
   res.sendFile(monitorHtmlPath);
 });
 
-app.get("/monitor/api/stats", async (_req, res) => {
+app.get("/monitor/api/session", adminRequired, (req, res) => {
+  res.json({ ok: true, user: req.user });
+});
+
+app.get("/monitor/api/stats", adminRequired, async (_req, res) => {
   res.json(await getStats());
 });
 
-app.get("/monitor/api/events", (req, res) => {
+app.get("/monitor/api/events", adminRequired, (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 200, 2000);
   res.json({ events: getRecentEvents(limit) });
 });
 
-app.get("/monitor/api/logs", (req, res) => {
+app.get("/monitor/api/logs", adminRequired, (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 200, 2000);
   res.json({ logs: getRecentLogs(limit) });
 });
 
-app.get("/monitor/stream", (req, res) => {
+// ── DESKTOP ACTIVITY (chat-monitor Windows service) ──
+// The per-session agent buffers samples offline and POSTs batches here; the
+// dashboard reads the aggregated view from GET /monitor/api/activity.
+
+const activitySampleSchema = z.object({
+  app: z.string().max(200).default(""),
+  title: z.string().max(500).optional().nullable(),
+  idleMs: z.number().int().min(0).max(86_400_000).default(0),
+  durationMs: z.number().int().min(0).max(86_400_000).default(0),
+  ts: z.number().int().positive(),
+});
+
+const activityBatchSchema = z.object({
+  samples: z.array(activitySampleSchema).max(2000),
+});
+
+app.post("/monitor/api/activity", authRequired, async (req, res) => {
+  const me = req.user!;
+  const parsed = activityBatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ message: "Noto'g'ri ma'lumot.", issues: parsed.error.issues });
+  }
+
+  const rows = parsed.data.samples
+    .filter((s) => s.app.trim() !== "" || (s.title ?? "").trim() !== "")
+    .map((s) => ({
+      userId: me.id,
+      app: (s.app.trim() || "unknown").slice(0, 200),
+      title: s.title?.trim() ? s.title.trim().slice(0, 500) : null,
+      idleMs: s.idleMs,
+      durationMs: s.durationMs,
+      capturedAt: new Date(s.ts),
+    }))
+    .filter((r) => !Number.isNaN(r.capturedAt.getTime()));
+
+  if (rows.length === 0) {
+    return res.json({ ok: true, accepted: 0 });
+  }
+
+  await prisma.activitySample.createMany({ data: rows });
+  return res.json({ ok: true, accepted: rows.length });
+});
+
+app.get("/monitor/api/activity", adminRequired, async (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 100, 1000);
+  const empty = { users: [], topApps: [], recent: [], updatedAt: new Date().toISOString() };
+
+  try {
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    const [latest, topApps, perUser, recent] = await Promise.all([
+      prisma.activitySample.findMany({
+        orderBy: { capturedAt: "desc" },
+        take: 400,
+        include: { user: { select: { id: true, displayName: true, email: true } } },
+      }),
+      prisma.activitySample.groupBy({
+        by: ["app"],
+        where: { capturedAt: { gte: since } },
+        _sum: { durationMs: true },
+        orderBy: { _sum: { durationMs: "desc" } },
+        take: 10,
+      }),
+      prisma.activitySample.groupBy({
+        by: ["userId"],
+        where: { capturedAt: { gte: since } },
+        _sum: { durationMs: true },
+      }),
+      prisma.activitySample.findMany({
+        orderBy: { capturedAt: "desc" },
+        take: limit,
+        include: { user: { select: { displayName: true, email: true } } },
+      }),
+    ]);
+
+    // Keep only the newest sample per user for the "who is doing what" panel.
+    const seen = new Set<string>();
+    const users: Array<Record<string, unknown>> = [];
+    const todayByUser = new Map(perUser.map((p) => [p.userId, p._sum.durationMs ?? 0]));
+
+    for (const s of latest) {
+      if (seen.has(s.userId)) continue;
+      seen.add(s.userId);
+      users.push({
+        id: s.user.id,
+        displayName: s.user.displayName,
+        email: s.user.email,
+        app: s.app,
+        title: s.title,
+        idleMs: s.idleMs,
+        lastSeen: s.capturedAt,
+        todayMs: todayByUser.get(s.userId) ?? 0,
+      });
+    }
+
+    return res.json({
+      users,
+      topApps: topApps.map((t) => ({ app: t.app, durationMs: t._sum.durationMs ?? 0 })),
+      recent: recent.map((s) => ({
+        id: s.id,
+        user: s.user.displayName,
+        email: s.user.email,
+        app: s.app,
+        title: s.title,
+        idleMs: s.idleMs,
+        durationMs: s.durationMs,
+        capturedAt: s.capturedAt,
+      })),
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error("activity query failed:", err);
+    return res.json({ ...empty, error: "Faollik jadvali hali tayyor emas." });
+  }
+});
+
+app.get("/monitor/stream", adminRequired, (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
@@ -521,10 +675,12 @@ app.get("/monitor/stream", (req, res) => {
 
 app.use("/auth", authRouter);
 app.use("/users", usersRouter);
+app.use("/friends", createFriendsRouter(io));
 app.use("/messages", createMessagesRouter(io));
 app.use("/groups", createGroupsRouter(io));
 app.use("/upload", uploadRouter);
 app.use("/tts", ttsRouter);
+app.use("/dev", devRouter);
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(error);

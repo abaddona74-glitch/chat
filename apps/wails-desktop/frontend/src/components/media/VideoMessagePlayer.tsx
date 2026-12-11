@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import { Play, Pause, VolumeHigh, VolumeCross, Maximize4 } from "iconsax-react";
 
 /** Custom Video Player component */
 export function VideoMessagePlayer({
@@ -121,7 +122,9 @@ export function VideoMessagePlayer({
         />
         {!isPlaying && (
           <div className="video-play-overlay">
-            <div className="video-play-circle">▶</div>
+            <div className="video-play-circle" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Play size={24} variant="Bold" color="#ffffff" style={{ marginLeft: 2 }} />
+            </div>
           </div>
         )}
       </div>
@@ -129,8 +132,16 @@ export function VideoMessagePlayer({
         <div
           className={`video-controls${!showControls && isFullscreen ? " hidden" : ""}`}
         >
-          <button className="video-ctrl-btn" onClick={togglePlay}>
-            {isPlaying ? "⏸" : "▶"}
+          <button
+            className="video-ctrl-btn"
+            onClick={togglePlay}
+            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+          >
+            {isPlaying ? (
+              <Pause size={16} variant="Linear" />
+            ) : (
+              <Play size={16} variant="Linear" />
+            )}
           </button>
           <div className="video-progress-bar" onClick={handleSeek}>
             <div
@@ -155,8 +166,13 @@ export function VideoMessagePlayer({
               }
             }}
             title="Volume"
+            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
           >
-            {volume > 0 ? "🔊" : "🔇"}
+            {volume > 0 ? (
+              <VolumeHigh size={15} variant="Linear" />
+            ) : (
+              <VolumeCross size={15} variant="Linear" />
+            )}
           </button>
           <input
             type="range"
@@ -175,8 +191,9 @@ export function VideoMessagePlayer({
             className="video-ctrl-btn video-fullscreen-btn"
             onClick={toggleFullscreen}
             title="Fullscreen"
+            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
           >
-            {isFullscreen ? "⛶" : "⛶"}
+            <Maximize4 size={15} variant="Linear" />
           </button>
         </div>
       }

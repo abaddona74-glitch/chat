@@ -1,12 +1,41 @@
 import { Router } from "express";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import crypto from "crypto";
+import { authRequired } from "../middleware/auth.js";
 
 export const ttsRouter = Router();
+
+// Rate limiter for TTS (max 30 requests per minute per user/IP)
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const MAX_REQUESTS_PER_WINDOW = 30;
+
+function checkTtsRateLimit(key: string): boolean {
+  const now = Date.now();
+  const userRate = rateLimitMap.get(key);
+  if (!userRate || now > userRate.resetAt) {
+    rateLimitMap.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  if (userRate.count >= MAX_REQUESTS_PER_WINDOW) {
+    return false;
+  }
+  userRate.count += 1;
+  return true;
+}
 
 // In-memory cache for synthesized audio chunks (limit to 100 entries to save RAM)
 const ttsCache = new Map<string, { buffer: Buffer; ts: number }>();
 const MAX_CACHE_ITEMS = 100;
+
+ttsRouter.use(authRequired);
+ttsRouter.use((req, res, next) => {
+  const clientId = (req as any).user?.id || req.ip || "unknown";
+  if (!checkTtsRateLimit(clientId)) {
+    return res.status(429).json({ error: "Juda ko'p so'rov yuborildi. Iltimos bir daqiqa kuting." });
+  }
+  next();
+});
 
 export const SUPPORTED_VOICES = [
   {

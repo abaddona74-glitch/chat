@@ -536,17 +536,30 @@ function App() {
           const answer = await peerConnectionRef.current.createAnswer();
           await peerConnectionRef.current.setLocalDescription(answer);
           socket.emit("call:renegotiate", { recipientId: payload.fromUserId, type: "answer", sdp: answer });
-          // Check if remote started/stopped screen sharing
-          const hasVideo = peerConnectionRef.current.getReceivers().some(r => r.track && r.track.kind === "video" && r.track.readyState === "live" && !r.track.muted);
+          // Check if remote started/stopped screen sharing via transceiver direction
+          const hasVideo = peerConnectionRef.current.getTransceivers().some((t) => {
+            const track = t.receiver?.track;
+            const dir = t.currentDirection;
+            return Boolean(track) && track.kind === "video" && track.readyState === "live" && (dir === "recvonly" || dir === "sendrecv");
+          });
           if (hasVideo) {
             setIsRemoteScreenSharing(true);
           } else {
+            if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
             setIsRemoteScreenSharing(false);
             setScreenFullscreen(false);
           }
         } else if (payload.type === "answer") {
           await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(payload.sdp));
         }
+      });
+
+      socket.on("call:peer-reconnecting", () => {
+        toast("Suhbatdosh interneti vaqtincha uzildi. Qayta ulanish kutilmoqda...", { id: "peer-reconnect", duration: 4000 });
+      });
+
+      socket.on("call:peer-reconnected", () => {
+        toast.success("Suhbatdosh qayta ulandi!", { id: "peer-reconnect", duration: 3000 });
       });
 
       socket.on("call:end", () => {
@@ -1234,20 +1247,20 @@ function App() {
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
         { urls: "stun:stun1.l.google.com:19302" },
-        { urls: "stun:mytelegramchat.ddns.net:3478" },
+        { urls: "stun:chat-app.84-247-170-241.sslip.io:3478" },
         // Own TURN server
         {
-          urls: "turn:mytelegramchat.ddns.net:3478",
+          urls: "turn:chat-app.84-247-170-241.sslip.io:3478",
           username: "chatuser",
           credential: "ChatTurnPass2026"
         },
         {
-          urls: "turn:mytelegramchat.ddns.net:3478?transport=tcp",
+          urls: "turn:chat-app.84-247-170-241.sslip.io:3478?transport=tcp",
           username: "chatuser",
           credential: "ChatTurnPass2026"
         },
         {
-          urls: "turns:mytelegramchat.ddns.net:5349",
+          urls: "turns:chat-app.84-247-170-241.sslip.io:5349",
           username: "chatuser",
           credential: "ChatTurnPass2026"
         }
@@ -1271,13 +1284,19 @@ function App() {
     peer.ontrack = (event) => {
       console.log("[WebRTC] ontrack fired:", event.track.kind);
       if (event.track.kind === "video") {
+        const incomingStream = event.streams[0] || new MediaStream([event.track]);
         const video = remoteVideoRef.current;
-        if (video) {
-          video.srcObject = event.streams[0] || new MediaStream([event.track]);
-          video.play().catch(() => {});
+        if (video && video.srcObject !== incomingStream) {
+          const cur = video.srcObject as MediaStream | null;
+          const sameLive = Boolean(cur?.getVideoTracks().some(t => t.id === event.track.id && t.readyState === "live"));
+          if (!sameLive) {
+            video.srcObject = incomingStream;
+            video.play().catch(() => {});
+          }
         }
         setIsRemoteScreenSharing(true);
         event.track.onended = () => {
+          if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
           setIsRemoteScreenSharing(false);
           setScreenFullscreen(false);
         };
@@ -1470,51 +1489,57 @@ function App() {
     stopCall(true);
   };
 
+  const stopScreenShare = async () => {
+    const peer = peerConnectionRef.current;
+    localScreenStreamRef.current?.getTracks().forEach((t) => {
+      t.onended = null;
+      t.stop();
+    });
+    localScreenStreamRef.current = null;
+    if (localVideoRef.current) localVideoRef.current.srcObject = null;
+    setIsScreenSharing(false);
+
+    if (!peer || !socketRef.current || !callPeerIdRef.current) return;
+    const micTrack = localCallStreamRef.current?.getAudioTracks()[0] ?? null;
+    for (const sender of peer.getSenders()) {
+      if (sender.track && sender.track !== micTrack && (sender.track.kind === "video" || sender.track.kind === "audio")) {
+        peer.removeTrack(sender);
+      }
+    }
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    socketRef.current.emit("call:renegotiate", { recipientId: callPeerIdRef.current, type: "offer", sdp: offer });
+  };
+
   const toggleScreenShare = async () => {
     if (!peerConnectionRef.current || !socketRef.current || !callPeerIdRef.current) return;
 
-    if (isScreenSharing) {
-      localScreenStreamRef.current?.getTracks().forEach(t => t.stop());
-      localScreenStreamRef.current = null;
-      if (localVideoRef.current) localVideoRef.current.srcObject = null;
-
-      // Remove all screenshare senders (video and any leftover audio)
-      const senders = peerConnectionRef.current.getSenders();
-      const micTrack = localCallStreamRef.current?.getAudioTracks()[0] ?? null;
-      for (const sender of senders) {
-        if (sender.track && sender.track !== micTrack && (sender.track.kind === "video" || sender.track.kind === "audio")) {
-          peerConnectionRef.current.removeTrack(sender);
-        }
-      }
-
-      setIsScreenSharing(false);
-
-      const offer = await peerConnectionRef.current.createOffer();
-      await peerConnectionRef.current.setLocalDescription(offer);
-      socketRef.current.emit("call:renegotiate", { recipientId: callPeerIdRef.current, type: "offer", sdp: offer });
+    if (localScreenStreamRef.current || isScreenSharing) {
+      await stopScreenShare();
     } else {
       try {
-        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }).catch(() => null);
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 60 } }, audio: false }).catch(() => null);
         if (!stream) return;
 
         localScreenStreamRef.current = stream;
         setIsScreenSharing(true);
 
-        // Only add video track — keep call audio separate from screenshare
         stream.getTracks().forEach(t => {
           if (t.kind === "video") {
+            if ("contentHint" in t) t.contentHint = "detail";
             peerConnectionRef.current!.addTrack(t, stream);
             t.onended = () => {
-              if (localScreenStreamRef.current) toggleScreenShare();
+              if (localScreenStreamRef.current === stream) void stopScreenShare().catch(console.error);
             };
           } else {
-            t.stop(); // Stop screen audio track — not needed
+            t.stop();
           }
         });
 
-        // Set srcObject after a tick so the video element is rendered
         requestAnimationFrame(() => {
-          if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+          if (localVideoRef.current && localVideoRef.current.srcObject !== stream) {
+            localVideoRef.current.srcObject = stream;
+          }
         });
 
         const offer = await peerConnectionRef.current.createOffer();
@@ -1830,14 +1855,14 @@ function App() {
 
       {/* Full call overlay */}
       {callStatus !== "idle" && callStatus !== "ringing" && !callMinimized && (
-        <div className="in-call-overlay" style={{ position: 'fixed', bottom: 20, right: 20, width: 340, background: 'var(--bg-card)', borderRadius: 12, padding: 16, border: '1px solid var(--line)', zIndex: 9999, display: 'flex', flexDirection: 'column', gap: 12, boxShadow: '0 8px 24px rgba(0,0,0,0.3)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <strong style={{ color: 'var(--text)' }}>
+        <div className="in-call-overlay" style={{ position: 'fixed', bottom: 20, right: typeof window !== 'undefined' && window.innerWidth >= 1024 ? rightWidth + 20 : 20, width: 'min(340px, calc(100vw - 24px))', maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', background: 'var(--bg-card, #1e293b)', isolation: 'isolate', borderRadius: 12, padding: 16, border: '1px solid var(--border, var(--line, #2b3d4f))', zIndex: 9999, display: 'flex', flexDirection: 'column', gap: 12, boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <strong style={{ color: 'var(--text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {callStatus === "calling" ? "Qo'ng'iroq..." : "Suhbatda"} — {users.find((u) => u.id === callPeerId)?.displayName ?? groups.find((g) => g.id === callPeerId)?.name ?? ""}
             </strong>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {callStatus === "in-call" && <span style={{ color: 'var(--primary)', fontSize: 13 }}>Live</span>}
-              <button onClick={() => setCallMinimized(true)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 18, lineHeight: 1, padding: '0 2px' }} title="Yopish">✕</button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+              {callStatus === "in-call" && <span style={{ color: 'var(--primary, var(--accent, #0e7c66))', fontSize: 13 }}>Live</span>}
+              <button onClick={() => setCallMinimized(true)} style={{ background: 'none', border: 'none', color: 'var(--text-muted, var(--muted))', cursor: 'pointer', fontSize: 18, lineHeight: 1, padding: '0 2px' }} title="Yopish">✕</button>
             </div>
           </div>
 
@@ -1930,14 +1955,15 @@ function App() {
           <video
             autoPlay playsInline
             ref={(el) => {
-              if (el && remoteVideoRef.current) {
-                el.srcObject = remoteVideoRef.current.srcObject;
+              const target = (remoteVideoRef.current?.srcObject as MediaStream | null) ?? null;
+              if (el && el.srcObject !== target) {
+                el.srcObject = target;
               }
             }}
             style={{ flex: 1, width: '100%', height: '100%', objectFit: 'contain', background: '#000' }}
           />
           <div style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: 8 }}>
-            <button onClick={() => setScreenFullscreen(false)} style={{ padding: '8px 16px', background: 'rgba(255,255,255,0.15)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: 14, backdropFilter: 'blur(8px)' }}>✕ Yopish</button>
+            <button onClick={() => setScreenFullscreen(false)} style={{ padding: '8px 16px', background: 'rgba(15,23,42,0.78)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>✕ Yopish</button>
             <button onClick={() => stopCall(false)} style={{ padding: '8px 16px', background: 'var(--danger)', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Tugatish</button>
           </div>
         </div>

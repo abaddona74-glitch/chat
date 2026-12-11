@@ -149,6 +149,88 @@
   }
   .tab:hover { border-color: var(--accent); color: var(--text); }
   .tab.active { background: var(--accent); border-color: var(--accent); color: #04121f; font-weight: 600; }
+
+  /* ── Kompyuter faolligi (chat-monitor xizmati) ── */
+  .activity-panel { margin-top: 16px; }
+  .activity-body { display: grid; grid-template-columns: 300px 300px 1fr; gap: 0; }
+  @media (max-width: 1100px) { .activity-body { grid-template-columns: 1fr; } }
+  .act-col { padding: 12px 14px; min-width: 0; }
+  .act-col + .act-col { border-left: 1px solid var(--border); }
+  @media (max-width: 1100px) { .act-col + .act-col { border-left: 0; border-top: 1px solid var(--border); } }
+  .act-sub { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 10px; }
+  .act-user { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid rgba(34,48,74,.45); }
+  .act-user:last-child { border-bottom: 0; }
+  .act-avatar {
+    width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #04121f;
+  }
+  .act-name { font-size: 13px; font-weight: 600; }
+  .act-app { font-size: 12px; color: var(--accent); font-family: var(--mono); }
+  .act-title { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+  .act-when { margin-left: auto; font-size: 11px; color: var(--muted); font-family: var(--mono); flex-shrink: 0; }
+  .act-idle { font-size: 10px; padding: 1px 6px; border-radius: 5px; background: rgba(251,191,36,.15); color: var(--yellow); font-family: var(--mono); }
+  .act-idle.away { background: rgba(248,113,113,.15); color: var(--red); }
+  /* ── Admin login gate ── */
+  .gate {
+    position: fixed; inset: 0; z-index: 200;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(5,8,15,.82); backdrop-filter: blur(6px); padding: 20px;
+  }
+  .gate.show { display: flex; }
+  .gate-card {
+    width: 100%; max-width: 380px; background: var(--card);
+    border: 1px solid var(--border); border-radius: 16px;
+    padding: 26px 24px; box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  }
+  .gate-card h2 { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+  .gate-card p { font-size: 12px; color: var(--muted); margin-bottom: 18px; line-height: 1.5; }
+  .gate-card label { display: block; font-size: 11px; color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .5px; }
+  .gate-card input {
+    width: 100%; padding: 10px 12px; margin-bottom: 13px; border-radius: 9px;
+    background: var(--bg2); border: 1px solid var(--border); color: var(--text);
+    font-size: 13px; font-family: inherit; outline: none;
+  }
+  .gate-card input:focus { border-color: var(--accent); }
+  .gate-card button {
+    width: 100%; padding: 11px 12px; border: 0; border-radius: 9px; cursor: pointer;
+    background: var(--accent); color: #04121f; font-weight: 700; font-size: 13px;
+    font-family: inherit; transition: filter .15s;
+  }
+  .gate-card button:hover { filter: brightness(1.08); }
+  .gate-card button:disabled { opacity: .6; cursor: wait; }
+  .gate-sep { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .8px; }
+  .gate-sep::before, .gate-sep::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .gate-card button.gate-google {
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    background: var(--bg2); color: var(--text); border: 1px solid var(--border);
+  }
+  .gate-card button.gate-google:hover { border-color: var(--accent); filter: none; }
+  .gate-err { display: none; margin: 0 0 12px; padding: 9px 11px; border-radius: 8px; font-size: 12px;
+    background: rgba(248,113,113,.12); border: 1px solid rgba(248,113,113,.35); color: var(--red); }
+  .gate-err.show { display: block; }
+  .gate-out {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    font-size: 11px; padding: 5px 10px; border-radius: 7px; cursor: pointer; font-family: inherit;
+  }
+  .gate-out:hover { color: var(--text); border-color: var(--accent); }
+  .app-row { padding: 6px 0; }
+  .app-row .top { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; }
+  .app-row .app-name { font-family: var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-row .app-dur { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 11.5px; flex-shrink: 0; }
+  .app-bar { height: 5px; border-radius: 3px; background: var(--border); margin-top: 5px; overflow: hidden; }
+  .app-bar > i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--purple)); }
+  .act-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .act-table th {
+    text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .8px;
+    color: var(--muted); font-weight: 600; padding: 4px 8px 6px; border-bottom: 1px solid var(--border);
+  }
+  .act-table td { padding: 5px 8px; border-bottom: 1px solid rgba(34,48,74,.35); vertical-align: top; }
+  .act-table tr:hover td { background: rgba(56,189,248,.04); }
+  .act-table .mono { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .act-table .app-cell { font-family: var(--mono); color: var(--accent); white-space: nowrap; }
+  .act-table .title-cell { color: var(--text); max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .act-scroll { max-height: 340px; overflow-y: auto; }
 </style>
 </head>
 <body>
@@ -165,12 +247,40 @@
     }
   }
 </script>
+<div class="gate" id="gate">
+  <form class="gate-card" id="gate-form" autocomplete="on">
+    <h2>Admin kirish</h2>
+    <p>Server monitor faqat administrator uchun. Hisobingiz bilan kiring.</p>
+    <div class="gate-err" id="gate-err"></div>
+    <label for="gate-email">Email</label>
+    <input id="gate-email" type="email" autocomplete="username" required />
+    <label for="gate-pass">Parol</label>
+    <input id="gate-pass" type="password" autocomplete="current-password" required />
+    <div id="gate-2fa-wrap" style="display:none">
+      <label for="gate-code">2FA kodi</label>
+      <input id="gate-code" type="text" inputmode="numeric" autocomplete="one-time-code" />
+    </div>
+    <button id="gate-btn" type="submit">Kirish</button>
+    <div class="gate-sep">yoki</div>
+    <button id="gate-google-btn" class="gate-google" type="button">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/>
+        <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.3 7.3 24 12 24z"/>
+        <path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.3C.5 8.2 0 10.1 0 12s.5 3.8 1.3 5.4l4-3.1z"/>
+        <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/>
+      </svg>
+      <span>Google bilan kirish</span>
+    </button>
+  </form>
+</div>
+
 <header>
   <h1><span>&#9679;</span> Server Monitor</h1>
   <div class="live"><span class="dot"></span> LIVE</div>
   <div class="uptime" id="uptime">uptime: --</div>
   <div class="controls">
     <input id="search" type="text" placeholder="Qidirish (ism, userId, event)..." />
+    <button class="gate-out" type="button" onclick="window.__monitorLogout()">Chiqish</button>
   </div>
 </header>
 
@@ -216,8 +326,198 @@
   </div>
 </div>
 
+<div class="panel activity-panel">
+  <div class="panel-head">
+    <span>Kompyuter faolligi &middot; chat-monitor xizmati</span>
+    <span class="count" id="act-count">0</span>
+  </div>
+  <div class="activity-body">
+    <div class="act-col">
+      <div class="act-sub">Hozir nima qilinyapti</div>
+      <div id="act-users"><div class="empty">Ma'lumot yo'q</div></div>
+    </div>
+    <div class="act-col">
+      <div class="act-sub">Eng ko'p ishlatilgan (24 soat)</div>
+      <div id="act-apps"><div class="empty">Ma'lumot yo'q</div></div>
+    </div>
+    <div class="act-col">
+      <div class="act-sub">Oxirgi namunalar</div>
+      <div class="act-scroll">
+        <table class="act-table">
+          <thead>
+            <tr><th>Vaqt</th><th>Foydalanuvchi</th><th>Dastur</th><th>Oyna</th><th>Davomiylik</th></tr>
+          </thead>
+          <tbody id="act-recent"><tr><td colspan="5" class="empty">Ma'lumot yo'q</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
 <footer>chat-server monitor &middot; <span id="evt-total">0</span> hodisa (oxirgi 5000) &middot; SSE: /monitor/stream</footer>
 <div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var TOKEN_KEY = 'monitorAdminToken';
+  var gate = document.getElementById('gate');
+  var form = document.getElementById('gate-form');
+  var errEl = document.getElementById('gate-err');
+  var btn = document.getElementById('gate-btn');
+  var passEl = document.getElementById('gate-pass');
+  var codeWrap = document.getElementById('gate-2fa-wrap');
+  var codeEl = document.getElementById('gate-code');
+  var tempToken = null;
+
+  window.__monitorToken = localStorage.getItem(TOKEN_KEY) || '';
+
+  function showErr(msg) { errEl.textContent = msg; errEl.classList.add('show'); }
+  function clearErr() { errEl.classList.remove('show'); }
+
+  window.__monitorOpenGate = function () { gate.classList.add('show'); };
+
+  window.__monitorLogout = function () {
+    localStorage.removeItem(TOKEN_KEY);
+    window.__monitorToken = '';
+    location.reload();
+  };
+
+  window.__monitorFetch = function (url, opts) {
+    opts = opts || {};
+    var headers = new Headers(opts.headers || {});
+    if (window.__monitorToken) headers.set('Authorization', 'Bearer ' + window.__monitorToken);
+    opts.headers = headers;
+    return fetch(url, opts).then(function (res) {
+      if (res.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        window.__monitorToken = '';
+        window.__monitorOpenGate();
+      }
+      return res;
+    });
+  };
+
+  if (!window.__monitorToken) window.__monitorOpenGate();
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    clearErr();
+    btn.disabled = true;
+    btn.textContent = 'Tekshirilmoqda...';
+
+    var email = document.getElementById('gate-email').value.trim();
+    var url = tempToken ? '/auth/login/2fa' : '/auth/login';
+    var body = tempToken
+      ? { tempToken: tempToken, code: codeEl.value.trim() }
+      : { email: email, password: passEl.value };
+
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+      .then(function (r) {
+        return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d || {} }; })
+          .catch(function () { return { ok: r.ok, status: r.status, data: {} }; });
+      })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.data.message || 'Kirish amalga oshmadi.');
+        if (res.data.requiresTwoFA) {
+          tempToken = res.data.tempToken;
+          codeWrap.style.display = 'block';
+          codeEl.focus();
+          btn.disabled = false;
+          btn.textContent = 'Kodni tasdiqlash';
+          return;
+        }
+        var token = res.data.token;
+        if (!token) throw new Error('Token olinmadi.');
+        return fetch('/monitor/api/session', { headers: { Authorization: 'Bearer ' + token } })
+          .then(function (r) {
+            if (r.status === 403) throw new Error('Bu hisob administrator emas.');
+            if (!r.ok) throw new Error('Sessiyani tekshirishda xatolik.');
+            localStorage.setItem(TOKEN_KEY, token);
+            window.__monitorToken = token;
+            location.reload();
+          });
+      })
+      .catch(function (err) {
+        showErr(err && err.message ? err.message : 'Xatolik yuz berdi.');
+        btn.disabled = false;
+        btn.textContent = tempToken ? 'Kodni tasdiqlash' : 'Kirish';
+      });
+  });
+
+  var gBtn = document.getElementById('gate-google-btn');
+  var gLabel = gBtn ? gBtn.querySelector('span') : null;
+  var gTimer = null;
+  function stopGooglePoll(resetBtn) {
+    if (gTimer) { clearInterval(gTimer); gTimer = null; }
+    if (resetBtn && gBtn) {
+      gBtn.disabled = false;
+      if (gLabel) gLabel.textContent = 'Google bilan kirish';
+    }
+  }
+  if (gBtn) {
+    gBtn.addEventListener('click', function () {
+      clearErr();
+      stopGooglePoll(false);
+      gBtn.disabled = true;
+      if (gLabel) gLabel.textContent = 'Google ochilmoqda...';
+      fetch('/auth/google/desktop')
+        .then(function (r) {
+          return r.json().then(function (d) { return { ok: r.ok, data: d || {} }; });
+        })
+        .then(function (res) {
+          if (!res.ok || !res.data.url || !res.data.state) {
+            throw new Error(res.data.message || 'Google login sozlanmagan.');
+          }
+          var popup = window.open(res.data.url, 'chat_monitor_google', 'width=500,height=640');
+          if (!popup) window.open(res.data.url, '_blank');
+          if (gLabel) gLabel.textContent = 'Google tasdiqlash kutilmoqda...';
+          var startedAt = Date.now();
+          var state = res.data.state;
+          gTimer = setInterval(function () {
+            if (Date.now() - startedAt > 5 * 60 * 1000) {
+              stopGooglePoll(true);
+              showErr('Google kirish vaqti tugadi. Qayta urining.');
+              return;
+            }
+            fetch('/auth/google/poll?state=' + encodeURIComponent(state))
+              .then(function (r) { return r.json(); })
+              .then(function (p) {
+                if (p && p.expired) {
+                  stopGooglePoll(true);
+                  showErr('Google sessiyasi eskirgan. Qayta urining.');
+                  return;
+                }
+                if (!p || !p.ready || !p.token) return;
+                stopGooglePoll(false);
+                if (popup && !popup.closed) { try { popup.close(); } catch (e) {} }
+                fetch('/monitor/api/session', { headers: { Authorization: 'Bearer ' + p.token } })
+                  .then(function (sr) {
+                    if (sr.status === 403) throw new Error('Bu hisob administrator emas.');
+                    if (!sr.ok) throw new Error('Sessiyani tekshirishda xatolik.');
+                    localStorage.setItem(TOKEN_KEY, p.token);
+                    window.__monitorToken = p.token;
+                    location.reload();
+                  })
+                  .catch(function (err) {
+                    stopGooglePoll(true);
+                    showErr(err && err.message ? err.message : 'Xatolik yuz berdi.');
+                  });
+              })
+              .catch(function () {});
+          }, 1500);
+        })
+        .catch(function (err) {
+          stopGooglePoll(true);
+          showErr(err && err.message ? err.message : 'Xatolik yuz berdi.');
+        });
+    });
+  }
+})();
+</script>
 
 <script>
 (function () {
@@ -468,7 +768,7 @@
     renderAll();
   });
 
-  var es = new EventSource('/monitor/stream');
+  var es = new EventSource('/monitor/stream?token=' + encodeURIComponent(window.__monitorToken));
   es.addEventListener('connect', function (e) { addEvent(JSON.parse(e.data)); });
   es.addEventListener('disconnect', function (e) { addEvent(JSON.parse(e.data)); });
   es.addEventListener('message', function (e) { addEvent(JSON.parse(e.data)); });
@@ -483,7 +783,7 @@
   };
 
   setInterval(function () {
-    fetch('/monitor/api/stats')
+    window.__monitorFetch('/monitor/api/stats')
       .then(function (r) { return r.json(); })
       .then(function (s) {
         updateStats(s);
@@ -492,7 +792,7 @@
       .catch(function () {});
   }, 3000);
 
-  fetch('/monitor/api/stats')
+  window.__monitorFetch('/monitor/api/stats')
     .then(function (r) { return r.json(); })
     .then(function (s) {
       updateStats(s);
@@ -500,7 +800,7 @@
     })
     .catch(function () {});
 
-  fetch('/monitor/api/events?limit=300')
+  window.__monitorFetch('/monitor/api/events?limit=300')
     .then(function (r) { return r.json(); })
     .then(function (data) {
       allEvents = data.events;
@@ -508,13 +808,105 @@
     })
     .catch(function () {});
 
-  fetch('/monitor/api/logs?limit=400')
+  window.__monitorFetch('/monitor/api/logs?limit=400')
     .then(function (r) { return r.json(); })
     .then(function (data) {
       allLogs = data.logs;
       renderAllLogs();
     })
     .catch(function () {});
+
+  // ── Kompyuter faolligi ──
+  var actUsersEl = document.getElementById('act-users');
+  var actAppsEl = document.getElementById('act-apps');
+  var actRecentEl = document.getElementById('act-recent');
+
+  function fmtDur(ms) {
+    var s = Math.floor((ms || 0) / 1000);
+    if (s < 60) return s + 's';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + 'm ' + (s % 60) + 's';
+    var h = Math.floor(m / 60);
+    return h + 'h ' + (m % 60) + 'm';
+  }
+
+  function renderActivity(data) {
+    var users = data.users || [];
+    var topApps = data.topApps || [];
+    var recent = data.recent || [];
+
+    document.getElementById('act-count').textContent = recent.length;
+
+    if (!users.length) {
+      actUsersEl.innerHTML = '<div class="empty">Hozircha faollik yo&apos;q</div>';
+    } else {
+      actUsersEl.innerHTML = '';
+      users.forEach(function (u) {
+        var name = u.displayName || u.email || u.id;
+        var idleMin = Math.floor((u.idleMs || 0) / 60000);
+        var idleCls = idleMin >= 5 ? 'act-idle away' : 'act-idle';
+        var el = document.createElement('div');
+        el.className = 'act-user';
+        el.innerHTML =
+          '<div class="act-avatar" style="background:' + colorFor(u.id) + '">' +
+            esc(name.slice(0, 2).toUpperCase()) + '</div>' +
+          '<div style="min-width:0;flex:1">' +
+            '<div class="act-name">' + esc(name) + '</div>' +
+            '<div class="act-app">' + esc(u.app || '?') + '</div>' +
+            (u.title ? '<div class="act-title" title="' + esc(u.title) + '">' + esc(u.title) + '</div>' : '') +
+            '<div style="margin-top:3px">' +
+              '<span class="' + idleCls + '">idle ' + idleMin + 'm</span> ' +
+              '<span class="act-when">bugun ' + fmtDur(u.todayMs) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="act-when">' + fmtAgo(new Date(u.lastSeen).getTime()) + '</div>';
+        actUsersEl.appendChild(el);
+      });
+    }
+
+    if (!topApps.length) {
+      actAppsEl.innerHTML = '<div class="empty">Ma&apos;lumot yo&apos;q</div>';
+    } else {
+      var max = topApps[0].durationMs || 1;
+      actAppsEl.innerHTML = '';
+      topApps.forEach(function (a) {
+        var pct = Math.max(2, Math.round((a.durationMs / max) * 100));
+        var el = document.createElement('div');
+        el.className = 'app-row';
+        el.innerHTML =
+          '<div class="top"><span class="app-name" title="' + esc(a.app) + '">' + esc(a.app) + '</span>' +
+            '<span class="app-dur">' + fmtDur(a.durationMs) + '</span></div>' +
+          '<div class="app-bar"><i style="width:' + pct + '%"></i></div>';
+        actAppsEl.appendChild(el);
+      });
+    }
+
+    if (!recent.length) {
+      actRecentEl.innerHTML = '<tr><td colspan="5" class="empty">Ma&apos;lumot yo&apos;q</td></tr>';
+    } else {
+      actRecentEl.innerHTML = '';
+      recent.forEach(function (s) {
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td class="mono">' + fmtTime(new Date(s.capturedAt).getTime()) + '</td>' +
+          '<td>' + esc(s.user || s.email || '') + '</td>' +
+          '<td class="app-cell">' + esc(s.app || '?') + '</td>' +
+          '<td class="title-cell" title="' + esc(s.title || '') + '">' + esc(s.title || '—') + '</td>' +
+          '<td class="mono">' + fmtDur(s.durationMs) + '</td>';
+        actRecentEl.appendChild(tr);
+      });
+    }
+  }
+
+  function refreshActivity() {
+    window.__monitorFetch('/monitor/api/activity?limit=60')
+      .then(function (r) { return r.json(); })
+      .then(renderActivity)
+      .catch(function () {});
+  }
+
+  refreshActivity();
+  setInterval(refreshActivity, 5000);
 })();
 </script>
 </body>

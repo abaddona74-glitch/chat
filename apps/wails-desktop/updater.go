@@ -2,8 +2,8 @@ package main
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,16 +15,15 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 const (
-	AppVersion = "2.2.1"
-	UpdateURL  = "https://mytelegramchat.ddns.net"
+	AppVersion = "2.3.39"
+	UpdateURL  = "https://chat-app.84-247-170-241.sslip.io"
 )
-
-
 
 // UpdateInfo represents the update check response
 type UpdateInfo struct {
@@ -114,8 +113,27 @@ func (a *App) GetUpdateHistory() map[string]interface{} {
 	return map[string]interface{}{"versions": history.Versions}
 }
 
+func (a *App) isForegroundWindow() bool {
+	hwnd, _, _ := procGetForegroundWindow.Call()
+	if hwnd == 0 {
+		return false
+	}
+	var pid uint32
+	procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	return pid == uint32(os.Getpid())
+}
+
+// DownloadAndUpdateSilent downloads and prepares for restart completely silently in background.
+func (a *App) DownloadAndUpdateSilent(version string, allowSameVersion bool) map[string]interface{} {
+	return a.downloadAndUpdateInternal(version, allowSameVersion, true)
+}
+
 // DownloadAndUpdate downloads the selected exe and prepares for restart.
 func (a *App) DownloadAndUpdate(version string, allowSameVersion bool) map[string]interface{} {
+	return a.downloadAndUpdateInternal(version, allowSameVersion, false)
+}
+
+func (a *App) downloadAndUpdateInternal(version string, allowSameVersion bool, forceSilent bool) map[string]interface{} {
 	client := &http.Client{Timeout: 5 * time.Minute}
 	downloadURL := fmt.Sprintf("%s/update/download?ts=%d", UpdateURL, time.Now().UnixMilli())
 	if selectedVersion := strings.TrimSpace(version); selectedVersion != "" {
@@ -178,7 +196,7 @@ func (a *App) DownloadAndUpdate(version string, allowSameVersion bool) map[strin
 					speedMbps = (float64(deltaBytes) * 8) / elapsedSec / 1_000_000
 				}
 				go wailsRuntime.EventsEmit(a.ctx, "update:progress", map[string]interface{}{
-					"percent":   percent, "totalMB": float64(totalSize)/1_048_576,
+					"percent": percent, "totalMB": float64(totalSize) / 1_048_576,
 					"speedMbps": speedMbps,
 				})
 				lastEmitTime = time.Now()
@@ -201,7 +219,7 @@ func (a *App) DownloadAndUpdate(version string, allowSameVersion bool) map[strin
 		finalSpeedMbps = (float64(downloaded) * 8) / elapsedSec / 1_000_000
 	}
 	go wailsRuntime.EventsEmit(a.ctx, "update:progress", map[string]interface{}{
-		"percent":   100, "totalMB": float64(totalSize)/1_048_576,
+		"percent": 100, "totalMB": float64(totalSize) / 1_048_576,
 		"speedMbps": finalSpeedMbps,
 	})
 	out.Close()
@@ -214,6 +232,13 @@ func (a *App) DownloadAndUpdate(version string, allowSameVersion bool) map[strin
 			"success": false,
 			"error":   "Update fayl hozirgi versiya bilan bir xil. Serverdagi exe yangilanmagan bo'lishi mumkin.",
 		}
+	}
+
+	restartArgs := ""
+	// If forceSilent (background update), or if window is hidden in tray, minimized, or NOT foreground:
+	// Restart with --startup-minimized so it stays quietly in tray and NEVER interrupts the user!
+	if forceSilent || a.isWindowHidden || !a.isForegroundWindow() || (a.ctx != nil && wailsRuntime.WindowIsMinimised(a.ctx)) {
+		restartArgs = "--startup-minimized"
 	}
 
 	// Create a batch script to replace the exe and restart
@@ -238,9 +263,9 @@ if errorlevel 1 (
 	goto trymove
 )
 if /I not "%s"=="%s" copy /y "%s" "%s" >nul
-start "" "%s"
+start "" "%s" %s
 del "%%~f0"
-`, currentProc, currentProc, primaryProc, primaryProc, oldFile, oldFile, tmpFile, currentExe, currentExe, currentExe, primaryExe, currentExe, currentExe)
+`, currentProc, currentProc, primaryProc, primaryProc, oldFile, oldFile, tmpFile, currentExe, currentExe, currentExe, primaryExe, currentExe, currentExe, restartArgs)
 
 	batFile := filepath.Join(exeDir, "_update_runner.bat")
 	if err := os.WriteFile(batFile, []byte(batScript), 0755); err != nil {
@@ -329,4 +354,3 @@ func compareVersions(a, b string) int {
 	}
 	return 0
 }
-

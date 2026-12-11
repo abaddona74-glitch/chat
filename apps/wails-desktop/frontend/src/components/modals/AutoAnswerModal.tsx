@@ -1,5 +1,16 @@
 import React, { useState, useRef } from "react";
 import toast from "react-hot-toast";
+import {
+  CallCalling,
+  CloseCircle,
+  TickCircle,
+  People,
+  Global,
+  SearchNormal1,
+  Play,
+  Stop,
+  VolumeHigh,
+} from "iconsax-react";
 import { AutoAnswerConfig, AutoAnswerVoice, PublicUser } from "../../types";
 import { API_URL } from "../../lib/api";
 
@@ -17,7 +28,7 @@ export const AVAILABLE_VOICES: VoiceOption[] = [
     id: "en-US-BrianMultilingualNeural",
     name: "Brian",
     title: "1. Brian (Multilingual AI - Erkak)",
-    badge: "🔥 Eng jonli va tabiiy",
+    badge: "Tabiiy va jonli",
     badgeColor: "#10b981",
     desc: "Yangi avlod Multilingual inson ovozi, tabiiy nafas va jonli urg'u",
   },
@@ -25,7 +36,7 @@ export const AVAILABLE_VOICES: VoiceOption[] = [
     id: "en-US-AvaMultilingualNeural",
     name: "Ava",
     title: "2. Ava (Multilingual AI - Ayol)",
-    badge: "🌸 Eng jonli va mayin",
+    badge: "Mayin va samimiy",
     badgeColor: "#ec4899",
     desc: "Yangi avlod Multilingual ayol ovozi, juda samimiy va muloyim",
   },
@@ -33,7 +44,7 @@ export const AVAILABLE_VOICES: VoiceOption[] = [
     id: "uz-UZ-SardorNeural",
     name: "Sardor",
     title: "3. Sardor (Standart O'zbekcha)",
-    badge: "🇺🇿 Erkak ovozi",
+    badge: "O'zbekcha (Erkak)",
     badgeColor: "#0284c7",
     desc: "Microsoft standart o'zbek tili diktori",
   },
@@ -41,7 +52,7 @@ export const AVAILABLE_VOICES: VoiceOption[] = [
     id: "uz-UZ-MadinaNeural",
     name: "Madina",
     title: "4. Madina (Standart O'zbekcha)",
-    badge: "🇺🇿 Ayol ovozi",
+    badge: "O'zbekcha (Ayol)",
     badgeColor: "#8b5cf6",
     desc: "Microsoft standart o'zbek tili ayol diktori",
   },
@@ -49,7 +60,7 @@ export const AVAILABLE_VOICES: VoiceOption[] = [
     id: "en-US-AndrewMultilingualNeural",
     name: "Andrew",
     title: "5. Andrew (Radio / Podkast)",
-    badge: "🎙 Erkak ovozi",
+    badge: "Radio va diktor",
     badgeColor: "#f59e0b",
     desc: "Vazmin, radio va podkast uslubidagi erkak ovozi",
   },
@@ -57,7 +68,7 @@ export const AVAILABLE_VOICES: VoiceOption[] = [
     id: "en-US-EmmaMultilingualNeural",
     name: "Emma",
     title: "6. Emma (Samimiy Ayol)",
-    badge: "✨ Ayol ovozi",
+    badge: "Quvnoq ayol",
     badgeColor: "#14b8a6",
     desc: "Yengil, quvnoq va samimiy ayol ovozi",
   },
@@ -109,6 +120,17 @@ export function AutoAnswerModal({
       }
     }
   }, [isOpen, config]);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -206,17 +228,17 @@ export function AutoAnswerModal({
         className="auto-answer-dialog"
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: "var(--layout, #1e2c3a)",
+          background: "var(--layout, #18222d)",
           color: "var(--text, #e1e8ef)",
-          borderRadius: 20,
-          padding: 24,
-          maxWidth: 520,
-          width: "94%",
+          borderRadius: 16,
+          padding: 20,
+          maxWidth: 500,
+          width: "92%",
           maxHeight: "88vh",
           display: "flex",
           flexDirection: "column",
-          boxShadow: "0 20px 50px rgba(0,0,0,0.6)",
-          border: "1px solid rgba(255,255,255,0.12)",
+          boxShadow: "0 16px 40px rgba(0, 0, 0, 0.45)",
+          border: "1px solid rgba(255, 255, 255, 0.08)",
           animation: "modalFadeIn 0.2s ease-out",
           overflow: "hidden",
         }}
@@ -228,92 +250,113 @@ export function AutoAnswerModal({
             alignItems: "center",
             justifyContent: "space-between",
             marginBottom: 16,
-            paddingBottom: 14,
-            borderBottom: "1px solid rgba(255,255,255,0.08)",
+            paddingBottom: 12,
+            borderBottom: "1px solid rgba(255,255,255,0.06)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div
               style={{
-                width: 44,
-                height: 44,
-                borderRadius: 12,
+                width: 40,
+                height: 40,
+                borderRadius: 10,
                 background: form.enabled
-                  ? "rgba(34, 197, 94, 0.2)"
-                  : "rgba(0, 136, 204, 0.15)",
+                  ? "rgba(34, 197, 94, 0.16)"
+                  : "rgba(0, 136, 204, 0.12)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 22,
                 color: form.enabled ? "#22c55e" : "var(--accent, #0088cc)",
               }}
             >
-              📞⚡
+              <CallCalling size="20" variant="Linear" color="currentColor" />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
-                Avto-javobgich (Kutish rejimi)
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>
+                Avto-javobgich
               </h3>
               <p
                 style={{
                   margin: "2px 0 0",
-                  fontSize: 12.5,
-                  color: "rgba(225,232,239,0.7)",
+                  fontSize: 12,
+                  color: "rgba(225, 232, 239, 0.65)",
                 }}
               >
-                Joyingizda bo'lmaganingizda qo'ng'iroqqa o'zbekcha ovoz bilan javob beradi
+                Joyingizda bo'lmaganingizda qo'ng'iroqqa ovoz bilan javob beradi
               </p>
             </div>
           </div>
 
-          {/* Master Toggle */}
-          <label
-            style={{
-              position: "relative",
-              display: "inline-block",
-              width: 50,
-              height: 26,
-              cursor: "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={form.enabled}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, enabled: e.target.checked }))
-              }
-              style={{ opacity: 0, width: 0, height: 0 }}
-            />
-            <span
+          {/* Master Toggle + Close Button */}
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <label
               style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                backgroundColor: form.enabled
-                  ? "var(--accent, #0088cc)"
-                  : "rgba(255,255,255,0.2)",
-                transition: "0.3s",
-                borderRadius: 26,
+                position: "relative",
+                display: "inline-block",
+                width: 46,
+                height: 24,
+                cursor: "pointer",
               }}
             >
+              <input
+                type="checkbox"
+                checked={form.enabled}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, enabled: e.target.checked }))
+                }
+                style={{ opacity: 0, width: 0, height: 0 }}
+              />
               <span
                 style={{
                   position: "absolute",
-                  content: '""',
-                  height: 20,
-                  width: 20,
-                  left: form.enabled ? 26 : 4,
-                  bottom: 3,
-                  backgroundColor: "white",
-                  transition: "0.3s",
-                  borderRadius: "50%",
-                  boxShadow: "0 2px 4px rgba(0,0,0,0.3)",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  backgroundColor: form.enabled
+                    ? "var(--accent, #0088cc)"
+                    : "rgba(255,255,255,0.18)",
+                  transition: "0.2s ease",
+                  borderRadius: 24,
                 }}
-              />
-            </span>
-          </label>
+              >
+                <span
+                  style={{
+                    position: "absolute",
+                    content: '""',
+                    height: 18,
+                    width: 18,
+                    left: form.enabled ? 25 : 3,
+                    bottom: 3,
+                    backgroundColor: "white",
+                    transition: "0.2s ease",
+                    borderRadius: "50%",
+                    boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
+                  }}
+                />
+              </span>
+            </label>
+
+            <button
+              type="button"
+              onClick={onClose}
+              style={{
+                background: "transparent",
+                border: "none",
+                cursor: "pointer",
+                color: "rgba(225,232,239,0.7)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 4,
+                borderRadius: 8,
+                transition: "color 0.15s, background 0.15s",
+              }}
+              title="Yopish (Esc)"
+            >
+              <CloseCircle size="22" variant="Linear" color="currentColor" />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Content */}
@@ -345,19 +388,23 @@ export function AutoAnswerModal({
               fontSize: 13,
             }}
           >
-            <span>{form.enabled ? "🟢" : "⚪"}</span>
+            {form.enabled ? (
+              <TickCircle size="20" variant="Bold" color="#22c55e" />
+            ) : (
+              <CloseCircle size="20" variant="Linear" color="rgba(255,255,255,0.4)" />
+            )}
             <div>
-              <strong>
+              <strong style={{ fontWeight: 600 }}>
                 {form.enabled
-                  ? "Avto-javobgich FAOL"
-                  : "Avto-javobgich O'CHIRILGAN"}
+                  ? "Avto-javobgich yoqilgan"
+                  : "Avto-javobgich o'chirilgan"}
               </strong>
-              <div style={{ fontSize: 12, opacity: 0.8, marginTop: 2 }}>
+              <div style={{ fontSize: 12, opacity: 0.75, marginTop: 2 }}>
                 {form.enabled
                   ? form.mode === "selected"
-                    ? `Faqat ${form.selectedUserIds.length} ta tanlangan kontakt uchun avto ko'taradi.`
-                    : "Barcha kiruvchi qo'ng'iroqlarga avtomatik javob beradi."
-                  : "Qo'ng'iroqlarga faqat o'zingiz qo'lda javob berasiz."}
+                    ? `Faqat ${form.selectedUserIds.length} ta tanlangan kontakt uchun avtomatik ko'tariladi`
+                    : "Barcha kiruvchi qo'ng'iroqlarga avtomatik javob beriladi"
+                  : "Qo'ng'iroqlarga faqat o'zingiz javob berasiz"}
               </div>
             </div>
           </div>
@@ -403,8 +450,15 @@ export function AutoAnswerModal({
                   transition: "all 0.15s",
                 }}
               >
-                🎯 Faqat kutayotgan do'stlar
-                <div style={{ fontSize: 11, opacity: 0.7, marginTop: 2 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <People
+                    size="18"
+                    variant="Linear"
+                    color={form.mode === "selected" ? "var(--accent, #0088cc)" : "currentColor"}
+                  />
+                  <span>Faqat kutayotgan do'stlar</span>
+                </div>
+                <div style={{ fontSize: 11, opacity: 0.7, marginTop: 4, paddingLeft: 26 }}>
                   ({form.selectedUserIds.length} kishi tanlangan)
                 </div>
               </button>
@@ -431,8 +485,15 @@ export function AutoAnswerModal({
                   transition: "all 0.15s",
                 }}
               >
-                🌐 Barcha qo'ng'iroqlar
-                <div style={{ fontSize: 11, opacity: 0.7, marginTop: 2 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Global
+                    size="18"
+                    variant="Linear"
+                    color={form.mode === "all" ? "var(--accent, #0088cc)" : "currentColor"}
+                  />
+                  <span>Barcha qo'ng'iroqlar</span>
+                </div>
+                <div style={{ fontSize: 11, opacity: 0.7, marginTop: 4, paddingLeft: 26 }}>
                   Har qanday kiruvchi qo'ng'iroq
                 </div>
               </button>
@@ -480,23 +541,36 @@ export function AutoAnswerModal({
                 )}
               </div>
 
-              <input
-                type="text"
-                placeholder="Do'stlaringizni qidirish..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "7px 10px",
-                  borderRadius: 8,
-                  border: "1px solid rgba(255,255,255,0.12)",
-                  background: "var(--input-bg, rgba(255,255,255,0.06))",
-                  color: "inherit",
-                  fontSize: 12.5,
-                  boxSizing: "border-box",
-                  marginBottom: 8,
-                }}
-              />
+              <div style={{ position: "relative", marginBottom: 8 }}>
+                <SearchNormal1
+                  size="15"
+                  variant="Linear"
+                  style={{
+                    position: "absolute",
+                    left: 10,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: "rgba(225,232,239,0.5)",
+                    pointerEvents: "none",
+                  }}
+                />
+                <input
+                  type="text"
+                  placeholder="Do'stlaringizni qidirish..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "7px 10px 7px 32px",
+                    borderRadius: 8,
+                    border: "1px solid rgba(255,255,255,0.12)",
+                    background: "var(--input-bg, rgba(255,255,255,0.06))",
+                    color: "inherit",
+                    fontSize: 12.5,
+                    boxSizing: "border-box",
+                  }}
+                />
+              </div>
 
               <div
                 style={{
@@ -581,11 +655,11 @@ export function AutoAnswerModal({
                 marginBottom: 8,
               }}
             >
-              <label style={{ fontSize: 13, fontWeight: 600 }}>
-                Avto-javob Ovozini Tanlang (1 - 6):
+              <label style={{ fontSize: 13, fontWeight: 500 }}>
+                Avto-javob ovozi
               </label>
               <span style={{ fontSize: 11.5, opacity: 0.65 }}>
-                Har birini eshitib ko'rib, yoqqanini tanlang
+                Namunani eshitib tanlang
               </span>
             </div>
 
@@ -667,7 +741,7 @@ export function AutoAnswerModal({
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
-                          gap: 5,
+                          gap: 6,
                           padding: "6px 12px",
                           borderRadius: 8,
                           border: "none",
@@ -682,7 +756,17 @@ export function AutoAnswerModal({
                         }}
                         title={`${v.name} ovozini eshitib ko'rish`}
                       >
-                        <span>{isPlayingThis ? "⏹️ To'xtatish" : "▶️ Eshitish"}</span>
+                        {isPlayingThis ? (
+                          <>
+                            <Stop size="14" variant="Bold" color="currentColor" />
+                            <span>To'xtatish</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play size="14" variant="Bold" color="currentColor" />
+                            <span>Eshitish</span>
+                          </>
+                        )}
                       </button>
 
                       <div
@@ -727,16 +811,26 @@ export function AutoAnswerModal({
                   color: isPlayingPreview ? "#fff" : "var(--accent, #0088cc)",
                   border: "none",
                   borderRadius: 8,
-                  padding: "4px 10px",
+                  padding: "5px 12px",
                   fontSize: 12,
                   fontWeight: 600,
                   cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
-                  gap: 4,
+                  gap: 6,
                 }}
               >
-                {isPlayingPreview ? "⏹ To'xtatish" : "🔊 Ovozni tinglash"}
+                {isPlayingPreview ? (
+                  <>
+                    <Stop size="14" variant="Bold" color="currentColor" />
+                    <span>To'xtatish</span>
+                  </>
+                ) : (
+                  <>
+                    <VolumeHigh size="14" variant="Linear" color="currentColor" />
+                    <span>Ovozni tinglash</span>
+                  </>
+                )}
               </button>
             </div>
 
@@ -775,19 +869,19 @@ export function AutoAnswerModal({
               </span>
               {[
                 {
-                  label: "🚽 Chiqib ketdim (5 daqiqa)",
+                  label: "Chiqib ketdim (5 daqiqa)",
                   text: "Assalomu alaykum! Men hozir birozga chiqib ketgandim, 5 daqiqadan so'ng qaytaman. Iltimos kuting yoki chatga yozib qoldiring.",
                 },
                 {
-                  label: "🚗 Mashinadaman",
+                  label: "Mashinadaman",
                   text: "Assalomu alaykum! Hozir rulda yoki yo'ldaman, ko'tarolmayman. Tez orada qayta qo'ng'iroq qilaman.",
                 },
                 {
-                  label: "💼 Majlisdaman",
+                  label: "Majlisdaman",
                   text: "Assalomu alaykum! Men hozir muhim yig'ilishdaman, gaplasholmayman. Iltimos chatga yozing.",
                 },
                 {
-                  label: "⌛ 10 daqiqada qaytaman",
+                  label: "10 daqiqada qaytaman",
                   text: "Assalomu alaykum! Zarur ish bilan 10 daqiqaga joyimdan jildim. Iltimos, birozdan keyin qayta qiling.",
                 },
               ].map((tpl, i) => (
@@ -799,7 +893,7 @@ export function AutoAnswerModal({
                     background: "rgba(255,255,255,0.06)",
                     border: "1px solid rgba(255,255,255,0.1)",
                     borderRadius: 6,
-                    padding: "3px 8px",
+                    padding: "4px 9px",
                     fontSize: 11,
                     color: "inherit",
                     cursor: "pointer",
@@ -946,15 +1040,14 @@ export function AutoAnswerModal({
             type="button"
             onClick={handleSave}
             style={{
-              padding: "9px 20px",
-              borderRadius: 10,
+              padding: "8px 20px",
+              borderRadius: 8,
               border: "none",
               background: "var(--accent, #0088cc)",
               color: "#fff",
               cursor: "pointer",
               fontSize: 13,
-              fontWeight: 600,
-              boxShadow: "0 4px 14px rgba(0, 136, 204, 0.4)",
+              fontWeight: 500,
             }}
           >
             Saqlash

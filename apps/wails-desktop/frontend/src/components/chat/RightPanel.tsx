@@ -1,4 +1,5 @@
 import React, { useRef } from "react";
+import { Call, Setting2, Global, Refresh, Copy, Edit2, Camera, Trash } from "iconsax-react";
 import toast from "react-hot-toast";
 import { API_URL } from "../../lib/api";
 import {
@@ -124,9 +125,14 @@ export function RightPanel(props: RightPanelProps) {
               </span>
             )}
             <small>
-              {activeUser.isOnline
-                ? "🟢 Online"
-                : formatLastSeen(activeUser.lastSeenAt)}
+              {activeUser.isOnline ? (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#22c55e" }}>
+                  <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22c55e", display: "inline-block" }} />
+                  Online
+                </span>
+              ) : (
+                formatLastSeen(activeUser.lastSeenAt)
+              )}
             </small>
             {activeUser.statusText && (
               <div
@@ -156,16 +162,18 @@ export function RightPanel(props: RightPanelProps) {
                 marginBottom: 8,
               }}
             >
-              <h4 style={{ margin: 0 }}>🌐 ZeroTier IP</h4>
+              <h4 style={{ margin: 0, display: "flex", alignItems: "center", gap: 6 }}>
+                <Global size={15} color="currentColor" variant="Linear" /> ZeroTier IP
+              </h4>
               {onRefreshZeroTier && (
                 <button
                   type="button"
                   className="settings-btn"
-                  style={{ padding: "2px 6px", fontSize: 11 }}
+                  style={{ padding: "4px 6px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                   onClick={onRefreshZeroTier}
                   title="ZeroTier IP yangilash"
                 >
-                  🔄
+                  <Refresh size={13} color="currentColor" variant="Linear" />
                 </button>
               )}
             </div>
@@ -195,9 +203,7 @@ export function RightPanel(props: RightPanelProps) {
                       onClick={() => {
                         if (net.ip) {
                           navigator.clipboard.writeText(net.ip);
-                          toast.success(`${net.ip} nusxalandi!`, {
-                            icon: "📋",
-                          });
+                          toast.success(`${net.ip} nusxalandi!`);
                         }
                       }}
                       style={{
@@ -247,14 +253,21 @@ export function RightPanel(props: RightPanelProps) {
                           style={{
                             display: "flex",
                             alignItems: "center",
-                            gap: 6,
+                            gap: 7,
                             minWidth: 0,
                             flex: 1,
                           }}
                         >
-                          <span style={{ fontSize: 12, lineHeight: 1 }}>
-                            {isSameNetwork ? "🟢" : "⚪"}
-                          </span>
+                          <span
+                            style={{
+                              width: 7,
+                              height: 7,
+                              borderRadius: "50%",
+                              background: isSameNetwork ? "#22c55e" : "rgba(255, 255, 255, 0.35)",
+                              display: "inline-block",
+                              flexShrink: 0,
+                            }}
+                          />
                           <strong
                             style={{
                               fontSize: 13,
@@ -313,7 +326,7 @@ export function RightPanel(props: RightPanelProps) {
                             }}
                             title="Nusxalash"
                           >
-                            📋
+                            <Copy size={13} color="currentColor" variant="Linear" />
                           </span>
                         )}
                       </div>
@@ -384,13 +397,15 @@ export function RightPanel(props: RightPanelProps) {
                   className="action-btn"
                   onClick={() => setShowEditGroup(true)}
                 >
-                  ✏️ Edit group name
+                  <Edit2 size={15} color="currentColor" variant="Linear" style={{ verticalAlign: "middle", marginRight: 6 }} />
+                  Edit group name
                 </button>
                 <button
                   className="action-btn"
                   onClick={() => groupAvatarInputRef.current?.click()}
                 >
-                  🖼️ Change group photo
+                  <Camera size={15} color="currentColor" variant="Linear" style={{ verticalAlign: "middle", marginRight: 6 }} />
+                  Change group photo
                 </button>
                 {activeGroup.avatarUrl && (
                   <button
@@ -399,7 +414,8 @@ export function RightPanel(props: RightPanelProps) {
                       void removeGroupAvatar();
                     }}
                   >
-                    🗑️ Remove group photo
+                    <Trash size={15} color="currentColor" variant="Linear" style={{ verticalAlign: "middle", marginRight: 6 }} />
+                    Remove group photo
                   </button>
                 )}
                 <input
@@ -548,14 +564,18 @@ export function RightPanel(props: RightPanelProps) {
               onClose();
             }}
           >
-            ⚙️ Open Settings
+            <Setting2 size={16} color="currentColor" variant="Linear" style={{ verticalAlign: "middle", marginRight: 6 }} />
+            Open Settings
           </button>
         </div>
 
         {callStatus === "ringing" && incomingCall && (
           <div className="right-section">
             <div className="incoming-call">
-              <p>📞 Incoming call</p>
+              <p style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <Call size={16} color="#ffffff" variant="Linear" />
+                Incoming call
+              </p>
               <div className="call-buttons">
                 <button className="accept-btn" onClick={acceptCall}>
                   Accept

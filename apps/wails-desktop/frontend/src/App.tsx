@@ -61,6 +61,7 @@ import {
   setDialToneSource,
   setRingtoneSource,
   startRingtone,
+  stopRingtone,
   startDialTone,
   stopAllCallSounds,
   playEndCallSound,
@@ -2531,6 +2532,9 @@ function App() {
             isGroup: /group/i.test(title),
           });
           if (res?.shown) {
+            // The system notification rings with the phone's ringtone now; the WebView may keep
+            // playing in the background, so stop the in-app ringtone to avoid two sounds at once.
+            stopRingtone();
             return;
           }
         } catch (error) {
@@ -4227,6 +4231,17 @@ function App() {
         // If we have a stale "in-call" or "calling" state with the SAME peer,
         // it means the other side restarted/reconnected (e.g. after app update).
         // Clean up our side so the new offer can be accepted instead of replying "busy".
+        // Same call re-sent while it is still ringing here (socket reconnected in the background):
+        // keep ringing, just take the newer offer. Tearing down and re-ringing would re-alert the phone.
+        if (
+          callStatusRef.current === "ringing" &&
+          callPeerIdRef.current === payload.fromUserId &&
+          !callGroupIdRef.current &&
+          !payload.isUpdateResume
+        ) {
+          setIncomingCall(payload);
+          return;
+        }
         let stalePeerCleanup = false;
         if (
           callStatusRef.current !== "idle" &&
@@ -4554,6 +4569,15 @@ function App() {
         // Direct 1-on-1 call end should NOT kill an active group call
         if (callGroupIdRef.current) {
           return;
+        }
+        // The call that was answered from the notification is over: a new call from the same
+        // person within the next minute must ring, not be picked up silently.
+        if (
+          pendingNativeAnswerRef.current &&
+          (!pendingNativeAnswerRef.current.callerId ||
+            pendingNativeAnswerRef.current.callerId === payload?.fromUserId)
+        ) {
+          pendingNativeAnswerRef.current = null;
         }
         if (payload?.reason === "update_restart" && payload?.fromUserId) {
           updatingPeerResumeRef.current = {
@@ -8383,6 +8407,14 @@ function App() {
           toast.error(
             "Boshqa tomon javob bermadi (30s). Versiyasi eski yoki offline bo'lishi mumkin.",
           );
+          // Tell the server: it stops the callee's ringing (also the push notification on a closed app)
+          // and logs a missed call. stopCall(true) alone would leave the call ringing on the other side.
+          if (callPeerIdRef.current && !callGroupIdRef.current) {
+            socketRef.current?.emit("call:end", {
+              recipientId: callPeerIdRef.current,
+              reason: "ended",
+            });
+          }
           stopCall(true);
         }
       }, 30000);
@@ -8944,6 +8976,10 @@ function App() {
       if (isActive) {
         void clearMobileCallNotification();
         syncActiveChatSnapshot();
+        // Back in the app while it still rings: the in-app banner and ringtone take over again.
+        if (callStatusRef.current === "ringing") {
+          startRingtone();
+        }
       } else if (
         callStatusRef.current === "ringing" &&
         pendingCallNotificationRef.current

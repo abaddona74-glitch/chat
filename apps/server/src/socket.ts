@@ -149,7 +149,22 @@ type DirectCallSession = {
   isUpdateResume?: boolean;
   /** An incoming-call push was sent; a matching cancel push must follow when ringing stops. */
   callPushSent?: boolean;
+  /** Server-side no-answer timer: ends a call nobody picked up (older callers never send call:end on timeout). */
+  ringTimeout?: NodeJS.Timeout;
+  /** Caller ICE candidates sent while the callee had no device in the call (app closed, woken by push). */
+  pendingCallerCandidates?: CallCandidate[];
 };
+
+/** A ringing call nobody answers is ended by the server after this long. */
+const RING_TIMEOUT_MS = 40_000;
+const MAX_PENDING_CANDIDATES = 60;
+
+function clearRingTimeout(session: DirectCallSession) {
+  if (session.ringTimeout) {
+    clearTimeout(session.ringTimeout);
+    session.ringTimeout = undefined;
+  }
+}
 
 /** How long a just-connected callee device may still pick up a ringing call. */
 const RINGING_RESEND_WINDOW_MS = 45_000;
@@ -321,6 +336,7 @@ function rebindOnSignal(session: DirectCallSession, userId: string, socket: Call
 function clearDirectCallSession(key: string) {
   const session = directCallSessions.get(key);
   if (!session) return;
+  clearRingTimeout(session);
   if (session.reconnectTimeout) {
     clearTimeout(session.reconnectTimeout);
     session.reconnectTimeout = undefined;
@@ -366,6 +382,7 @@ async function closeDirectCallSession(
   endedByUserId: string,
   reason: DirectCallEndReason = "ended"
 ) {
+  clearRingTimeout(session);
   if (session.reconnectTimeout) {
     clearTimeout(session.reconnectTimeout);
     session.reconnectTimeout = undefined;
@@ -441,6 +458,7 @@ export function registerSocketHandlers(io: Server) {
         session.calleeId === userId &&
         !session.answeredAt &&
         session.offerSdp &&
+        !session.isUpdateResume &&
         Date.now() - session.startedAt < RINGING_RESEND_WINDOW_MS
       ) {
         console.info("[Call] re-sending ringing offer to newly connected callee device", {
@@ -452,8 +470,12 @@ export function registerSocketHandlers(io: Server) {
         socket.emit("call:offer", {
           fromUserId: session.callerId,
           sdp: session.offerSdp,
-          isUpdateResume: Boolean(session.isUpdateResume)
+          isUpdateResume: false
         });
+        // The caller trickled its candidates while this app was closed and they were dropped. Replay them.
+        for (const candidate of session.pendingCallerCandidates ?? []) {
+          socket.emit("call:ice-candidate", { fromUserId: session.callerId, candidate });
+        }
       }
     }
 
@@ -477,7 +499,14 @@ export function registerSocketHandlers(io: Server) {
         }
       }
 
-      if (session.reconnectTimeout && session.disconnectedUserId === userId) {
+      // Only the same kind of device resumes the call: an idle desktop connecting while the phone is
+      // reconnecting must not take the call over (its hang-up would then be ignored for the real device).
+      const graceBoundType = session.callerId === userId ? session.callerClientType : session.calleeClientType;
+      if (
+        session.reconnectTimeout &&
+        session.disconnectedUserId === userId &&
+        (!graceBoundType || graceBoundType === clientType)
+      ) {
         clearTimeout(session.reconnectTimeout);
         session.reconnectTimeout = undefined;
         session.disconnectedUserId = undefined;
@@ -845,6 +874,15 @@ export function registerSocketHandlers(io: Server) {
         return;
       }
 
+      // A resume/redial offer belongs to the device that was in the call, not to every device of the peer
+      // (an idle desktop would otherwise auto-accept it). Remember that device before the old session goes.
+      const previousSession = findDirectCallSession(userId, payload.recipientId);
+      const previousPeerSocketId = previousSession ? getBoundSocketId(previousSession, payload.recipientId) : undefined;
+      const resumePeerSocket =
+        payload.isUpdateResume && previousSession?.answeredAt && previousPeerSocketId
+          ? io.sockets.sockets.get(previousPeerSocketId)
+          : undefined;
+
       // Drop stale direct sessions for this pair before starting a new one.
       // clearDirectCallSession also cancels a pending 120s grace timer: otherwise that old timer
       // would later fire, send `call:end` and delete the NEW session stored under the same key.
@@ -861,7 +899,28 @@ export function registerSocketHandlers(io: Server) {
         isUpdateResume: Boolean(payload.isUpdateResume),
       };
       bindDirectCallSocket(newSession, userId, socket);
+      if (resumePeerSocket?.connected) {
+        bindDirectCallSocket(newSession, payload.recipientId, resumePeerSocket);
+      }
       directCallSessions.set(sessionKey, newSession);
+
+      // Nobody answered: end the call on the server, so the callee stops ringing (push cancel) and a
+      // "Missed call" is logged even if the caller's app never says so.
+      newSession.ringTimeout = setTimeout(() => {
+        newSession.ringTimeout = undefined;
+        if (directCallSessions.get(sessionKey) !== newSession || newSession.answeredAt) {
+          return;
+        }
+        console.info("[Call] no answer — ending ringing call", {
+          callerId: newSession.callerId,
+          calleeId: newSession.calleeId
+        });
+        io.to(`user:${newSession.callerId}`).emit("call:end", {
+          fromUserId: newSession.calleeId,
+          reason: "unknown"
+        });
+        void closeDirectCallSession(io, newSession, newSession.callerId, "ended");
+      }, RING_TIMEOUT_MS);
 
       // Ring the callee's phones even if the app is closed (data-only FCM → native call notification).
       // Not for auto-resume offers: those reconnect an existing call silently.
@@ -871,6 +930,11 @@ export function registerSocketHandlers(io: Server) {
           const caller = await prisma.user
             .findUnique({ where: { id: userId }, select: { displayName: true } })
             .catch(() => null);
+          // The call may have been answered/cancelled while we looked the name up. Then the cancel push
+          // already went out (callPushSent=false) and a late incoming-call push would ring a dead call.
+          if (!newSession.callPushSent || directCallSessions.get(sessionKey) !== newSession) {
+            return;
+          }
           await sendDataPushToUser(payload.recipientId, {
             kind: "incoming-call",
             callerId: userId,
@@ -895,7 +959,7 @@ export function registerSocketHandlers(io: Server) {
       });
       void pushEventWithNames("call_offer", { fromUserId: userId, toUserId: payload.recipientId });
 
-      io.to(`user:${payload.recipientId}`).emit("call:offer", {
+      io.to(resumePeerSocket?.connected ? resumePeerSocket.id : `user:${payload.recipientId}`).emit("call:offer", {
         fromUserId: userId,
         sdp: payload.sdp,
         isUpdateResume: Boolean(payload.isUpdateResume)
@@ -910,6 +974,8 @@ export function registerSocketHandlers(io: Server) {
       const sessionKey = getDirectCallSessionKey(payload.recipientId, userId);
       const existing = directCallSessions.get(sessionKey);
       if (existing) {
+        clearRingTimeout(existing);
+        existing.pendingCallerCandidates = undefined;
         existing.answeredAt = Date.now();
         bindDirectCallSocket(existing, userId, socket);
         directCallSessions.set(sessionKey, existing);
@@ -925,7 +991,9 @@ export function registerSocketHandlers(io: Server) {
       });
       void pushEventWithNames("call_answer", { fromUserId: userId, toUserId: payload.recipientId });
 
-      io.to(directCallTarget(io, existing, payload.recipientId)).emit("call:answer", {
+      // To every device of the caller: the bound socket may be a half-open one from before a network blip
+      // (not rebound while ringing). Only the device that is calling has a peer connection, others ignore it.
+      io.to(`user:${payload.recipientId}`).emit("call:answer", {
         fromUserId: userId,
         sdp: payload.sdp
       });
@@ -959,6 +1027,16 @@ export function registerSocketHandlers(io: Server) {
         if (iceSession && getBoundSocketId(iceSession, userId)) {
           // Only the device that is in the call sends candidates; follow it after a reconnect.
           rebindOnSignal(iceSession, userId, socket);
+        }
+        // Callee still ringing with the app closed: keep the caller's candidates for the device that the
+        // push wakes up (re-sent offer on connect), otherwise it would only get an offer without candidates.
+        if (
+          iceSession &&
+          !iceSession.answeredAt &&
+          iceSession.callerId === userId &&
+          (iceSession.pendingCallerCandidates?.length ?? 0) < MAX_PENDING_CANDIDATES
+        ) {
+          (iceSession.pendingCallerCandidates ??= []).push(payload.candidate);
         }
         io.to(directCallTarget(io, iceSession, payload.recipientId)).emit("call:ice-candidate", {
           fromUserId: userId,
@@ -1045,7 +1123,10 @@ export function registerSocketHandlers(io: Server) {
         // (e.g. idle desktop while the call runs on the phone). Accept it when this user's side
         // is not bound yet (callee declining while ringing) or the bound device is gone.
         const bound = getBoundSocketId(session, userId);
-        if (bound && bound !== socket.id && isSocketConnected(io, bound)) {
+        const boundType = session.callerId === userId ? session.callerClientType : session.calleeClientType;
+        const senderType = String(socket.data?.clientType || "web");
+        // Same kind of device = the device in the call on a new socket (old one is half-open): accept.
+        if (bound && bound !== socket.id && isSocketConnected(io, bound) && boundType !== senderType) {
           console.warn("[Call] call:end ignored — sent from a device that is not in the call", {
             userId,
             socketId: socket.id,

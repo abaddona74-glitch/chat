@@ -111,6 +111,10 @@ func (a *App) startup(ctx context.Context) {
 	if a.isToastMode {
 		return
 	}
+	// Launch at Windows startup is ON by default (applied once; the user can turn it off in Settings).
+	if runtime.Environment(ctx).BuildType != "dev" {
+		a.applyAutostartDefaultOnce()
+	}
 	// Start system tray in background
 	go systray.Run(a.setupTray, nil)
 	go a.applyWindowCaptionTheme()
@@ -256,6 +260,29 @@ func (a *App) SetStartupEnabled(enabled bool, launchMinimized bool) bool {
 		return a.GetStartupEnabled()
 	}
 	return enabled
+}
+
+const autostartDefaultRegKey = `Software\ChatDesktop`
+const autostartDefaultRegValue = "AutostartDefaultApplied"
+
+// applyAutostartDefaultOnce turns on "launch at Windows startup" the first time this version runs.
+// A marker in HKCU\Software\ChatDesktop makes sure it happens only once, so if the user later
+// disables it in Settings it stays disabled.
+func (a *App) applyAutostartDefaultOnce() {
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, autostartDefaultRegKey,
+		registry.QUERY_VALUE|registry.SET_VALUE)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+
+	if v, _, err := k.GetIntegerValue(autostartDefaultRegValue); err == nil && v == 1 {
+		return
+	}
+	if !a.GetStartupEnabled() {
+		a.SetStartupEnabled(true, a.launchMinimizedOnStartup)
+	}
+	_ = k.SetDWordValue(autostartDefaultRegValue, 1)
 }
 
 // SetStartupLaunchMinimized controls whether auto-start launches the app hidden.

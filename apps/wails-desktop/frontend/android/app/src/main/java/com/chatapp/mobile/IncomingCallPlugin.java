@@ -96,6 +96,27 @@ public class IncomingCallPlugin extends Plugin {
     private static volatile String currentCallId;
 
     /**
+     * Calls already cancelled. FCM may deliver "call-cancel" before the "incoming-call" push of the
+     * same call; that late push must not start ringing for a call that is already over.
+     */
+    private static final java.util.Set<String> cancelledCallIds =
+            java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<>());
+
+    private static void rememberCancelled(String callId) {
+        if (callId == null || callId.isEmpty()) {
+            return;
+        }
+        synchronized (cancelledCallIds) {
+            cancelledCallIds.add(callId);
+            java.util.Iterator<String> it = cancelledCallIds.iterator();
+            while (cancelledCallIds.size() > 20 && it.hasNext()) {
+                it.next();
+                it.remove();
+            }
+        }
+    }
+
+    /**
      * Builds and posts the CallStyle notification. Used by the JS plugin call (app running in background)
      * and by {@link ChatMessagingService} (app closed, woken by a data-only FCM push).
      */
@@ -103,6 +124,9 @@ public class IncomingCallPlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= 33
                 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        if (callId != null && cancelledCallIds.contains(callId)) {
             return false;
         }
         if (callerName == null || callerName.trim().isEmpty()) {
@@ -145,6 +169,7 @@ public class IncomingCallPlugin extends Plugin {
 
     /** "call-cancel" push: remove the notification unless it already belongs to a newer call. */
     static void cancelIfMatches(Context ctx, String callId) {
+        rememberCancelled(callId);
         String current = currentCallId;
         if (current != null && callId != null && !callId.isEmpty() && !current.equals(callId)) {
             return;

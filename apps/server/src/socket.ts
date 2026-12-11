@@ -137,11 +137,16 @@ type DirectCallSession = {
   calleeId: string;
   callerSocketId: string;
   calleeSocketId?: string;
+  /** clientType (desktop/mobile/web) of the device bound to the call on each side. */
+  callerClientType?: string;
+  calleeClientType?: string;
   startedAt: number;
   answeredAt?: number;
   reconnectTimeout?: NodeJS.Timeout;
   disconnectedUserId?: string;
 };
+
+type CallSocket = { id: string; data: { clientType?: unknown } };
 
 const directCallSessions = new Map<string, DirectCallSession>();
 const groupCallMembershipBySocket = new Map<string, Set<string>>();
@@ -229,6 +234,78 @@ function findDirectCallSessionsBySocket(socketId: string) {
     }
   }
   return sessions;
+}
+
+// ── Direct call: per-device routing ──
+// A user may be logged in on several devices (desktop + phone + web), all joined to `user:<id>`.
+// Once a device is bound to a call, signaling must go ONLY to that device. Otherwise an idle device
+// receives e.g. an ICE-restart `call:renegotiate`, has no peer connection, replies with `call:end`,
+// and kills the live call (exactly what happens on every network-drop reconnect).
+function findDirectCallSession(userA: string, userB: string) {
+  return (
+    directCallSessions.get(getDirectCallSessionKey(userA, userB)) ??
+    directCallSessions.get(getDirectCallSessionKey(userB, userA))
+  );
+}
+
+function getBoundSocketId(session: DirectCallSession, userId: string) {
+  if (session.callerId === userId) return session.callerSocketId;
+  if (session.calleeId === userId) return session.calleeSocketId;
+  return undefined;
+}
+
+function bindDirectCallSocket(session: DirectCallSession, userId: string, socket: CallSocket) {
+  const clientType = String(socket.data?.clientType || "web");
+  if (session.callerId === userId) {
+    session.callerSocketId = socket.id;
+    session.callerClientType = clientType;
+  } else if (session.calleeId === userId) {
+    session.calleeSocketId = socket.id;
+    session.calleeClientType = clientType;
+  }
+}
+
+function isSocketConnected(io: Server, socketId: string | undefined) {
+  return Boolean(socketId && io.sockets.sockets.get(socketId)?.connected);
+}
+
+/** Room/socket to deliver a call event addressed to `targetUserId`. */
+function directCallTarget(io: Server, session: DirectCallSession | undefined, targetUserId: string) {
+  const bound = session ? getBoundSocketId(session, targetUserId) : undefined;
+  if (bound && isSocketConnected(io, bound)) {
+    return bound;
+  }
+  // Not bound yet (still ringing on every device) or bound device is gone: fall back to all devices.
+  return `user:${targetUserId}`;
+}
+
+/**
+ * The device in the call keeps signaling (ICE / renegotiate). After a network drop it comes back with a
+ * NEW socket id, often before the server has noticed the old socket died (pingInterval+pingTimeout ≈ 85s).
+ * Follow it, and cancel a pending grace timer that was started for this user.
+ */
+function rebindOnSignal(session: DirectCallSession, userId: string, socket: CallSocket) {
+  if (getBoundSocketId(session, userId) !== socket.id) {
+    console.info("[Call] rebinding call to new socket", { userId, socketId: socket.id });
+    bindDirectCallSocket(session, userId, socket);
+  }
+  if (session.reconnectTimeout && session.disconnectedUserId === userId) {
+    clearTimeout(session.reconnectTimeout);
+    session.reconnectTimeout = undefined;
+    session.disconnectedUserId = undefined;
+    console.info("[Call] grace timer cancelled — user is signaling again", { userId });
+  }
+}
+
+/** Remove a session and cancel its grace timer, so a stale timer can never close a newer call. */
+function clearDirectCallSession(key: string) {
+  const session = directCallSessions.get(key);
+  if (!session) return;
+  if (session.reconnectTimeout) {
+    clearTimeout(session.reconnectTimeout);
+    session.reconnectTimeout = undefined;
+  }
+  directCallSessions.delete(key);
 }
 
 function formatDuration(totalSeconds: number) {
@@ -337,16 +414,29 @@ export function registerSocketHandlers(io: Server) {
     // Qayta ulangan foydalanuvchining to'xtab qolgan faol qo'ng'irog'ini tiklash (grace period ichida)
     const interruptedSessions = findDirectCallSessionsByUser(userId);
     for (const session of interruptedSessions) {
+      // Same kind of device (desktop/mobile/web) reconnecting while its old socket still looks alive:
+      // the network dropped and came back before the server noticed. Move the call to the new socket now,
+      // so the old socket's late `disconnect` does not start a grace timer for a call that is already back.
+      if (!session.reconnectTimeout && session.answeredAt) {
+        const bound = getBoundSocketId(session, userId);
+        const boundType = session.callerId === userId ? session.callerClientType : session.calleeClientType;
+        if (bound && bound !== socket.id && boundType === clientType) {
+          console.info("[Call] same device type reconnected during active call — rebinding", {
+            userId,
+            oldSocketId: bound,
+            socketId: socket.id,
+            clientType
+          });
+          bindDirectCallSocket(session, userId, socket);
+        }
+      }
+
       if (session.reconnectTimeout && session.disconnectedUserId === userId) {
         clearTimeout(session.reconnectTimeout);
         session.reconnectTimeout = undefined;
         session.disconnectedUserId = undefined;
 
-        if (session.callerId === userId) {
-          session.callerSocketId = socket.id;
-        } else {
-          session.calleeSocketId = socket.id;
-        }
+        bindDirectCallSocket(session, userId, socket);
 
         const peerId = session.callerId === userId ? session.calleeId : session.callerId;
         console.info("[Call] User reconnected within 120s grace period — resuming session", {
@@ -710,16 +800,20 @@ export function registerSocketHandlers(io: Server) {
       }
 
       // Drop stale direct sessions for this pair before starting a new one.
-      directCallSessions.delete(getDirectCallSessionKey(userId, payload.recipientId));
-      directCallSessions.delete(getDirectCallSessionKey(payload.recipientId, userId));
+      // clearDirectCallSession also cancels a pending 120s grace timer: otherwise that old timer
+      // would later fire, send `call:end` and delete the NEW session stored under the same key.
+      clearDirectCallSession(getDirectCallSessionKey(userId, payload.recipientId));
+      clearDirectCallSession(getDirectCallSessionKey(payload.recipientId, userId));
 
       const sessionKey = getDirectCallSessionKey(userId, payload.recipientId);
-      directCallSessions.set(sessionKey, {
+      const newSession: DirectCallSession = {
         callerId: userId,
         calleeId: payload.recipientId,
         callerSocketId: socket.id,
         startedAt: Date.now(),
-      });
+      };
+      bindDirectCallSocket(newSession, userId, socket);
+      directCallSessions.set(sessionKey, newSession);
 
       const recipientRoom = io.sockets.adapter.rooms.get(`user:${payload.recipientId}`);
       const recipientSize = recipientRoom?.size ?? 0;
@@ -751,7 +845,7 @@ export function registerSocketHandlers(io: Server) {
       const existing = directCallSessions.get(sessionKey);
       if (existing) {
         existing.answeredAt = Date.now();
-        existing.calleeSocketId = socket.id;
+        bindDirectCallSocket(existing, userId, socket);
         directCallSessions.set(sessionKey, existing);
       }
 
@@ -763,7 +857,7 @@ export function registerSocketHandlers(io: Server) {
       });
       void pushEventWithNames("call_answer", { fromUserId: userId, toUserId: payload.recipientId });
 
-      io.to(`user:${payload.recipientId}`).emit("call:answer", {
+      io.to(directCallTarget(io, existing, payload.recipientId)).emit("call:answer", {
         fromUserId: userId,
         sdp: payload.sdp
       });
@@ -793,7 +887,12 @@ export function registerSocketHandlers(io: Server) {
           iceKind,
           proto: protoMatch?.[1] ?? null
         });
-        io.to(`user:${payload.recipientId}`).emit("call:ice-candidate", {
+        const iceSession = findDirectCallSession(userId, payload.recipientId);
+        if (iceSession && getBoundSocketId(iceSession, userId)) {
+          // Only the device that is in the call sends candidates; follow it after a reconnect.
+          rebindOnSignal(iceSession, userId, socket);
+        }
+        io.to(directCallTarget(io, iceSession, payload.recipientId)).emit("call:ice-candidate", {
           fromUserId: userId,
           candidate: payload.candidate
         });
@@ -804,7 +903,11 @@ export function registerSocketHandlers(io: Server) {
       if (!payload?.recipientId || !payload?.type || !payload?.sdp) {
         return;
       }
-      io.to(`user:${payload.recipientId}`).emit("call:renegotiate", {
+      const renegSession = findDirectCallSession(userId, payload.recipientId);
+      if (renegSession) {
+        rebindOnSignal(renegSession, userId, socket);
+      }
+      io.to(directCallTarget(io, renegSession, payload.recipientId)).emit("call:renegotiate", {
         fromUserId: userId,
         type: payload.type,
         sdp: payload.sdp
@@ -870,6 +973,19 @@ export function registerSocketHandlers(io: Server) {
       void pushEventWithNames("call_end", { fromUserId: userId, toUserId: payload.recipientId, reason });
 
       if (session) {
+        // Ignore call:end from a device of this user that is NOT the one in the call
+        // (e.g. idle desktop while the call runs on the phone). Accept it when this user's side
+        // is not bound yet (callee declining while ringing) or the bound device is gone.
+        const bound = getBoundSocketId(session, userId);
+        if (bound && bound !== socket.id && isSocketConnected(io, bound)) {
+          console.warn("[Call] call:end ignored — sent from a device that is not in the call", {
+            userId,
+            socketId: socket.id,
+            boundSocketId: bound,
+            reason
+          });
+          return;
+        }
         await closeDirectCallSession(io, session, userId, reason);
         return;
       }
@@ -1452,9 +1568,18 @@ export function registerSocketHandlers(io: Server) {
             fromUserId: userId,
             timeoutSec: 120
           });
+          const graceKey = getDirectCallSessionKey(session.callerId, session.calleeId);
           session.reconnectTimeout = setTimeout(async () => {
             session.reconnectTimeout = undefined;
             session.disconnectedUserId = undefined;
+            // A new call for this pair may have replaced this session meanwhile — never close that one.
+            if (directCallSessions.get(graceKey) !== session) {
+              return;
+            }
+            // The user came back on another socket and the call was re-bound to it.
+            if (getBoundSocketId(session, userId) !== socket.id) {
+              return;
+            }
             console.warn("[Call] 120s grace period expired without reconnect — closing call session", {
               userId,
               peerId

@@ -1107,6 +1107,8 @@ function App() {
   >(null);
   const forceReconnectCallRef = useRef<(() => Promise<void>) | null>(null);
   const lastAutoReconnectAttemptRef = useRef<number>(0);
+  // Last time THIS device had no internet / no socket during a call. Used to decide which side redials.
+  const localNetLostAtRef = useRef<number>(0);
   const stopCallRef = useRef<
     ((keepRemoteState?: boolean, keepPersistentState?: boolean) => void) | null
   >(null);
@@ -1448,6 +1450,9 @@ function App() {
           primaryConnState === "failed";
         const isSocketOk = socketRef.current ? socketRef.current.connected : true;
         const isOnline = navigator.onLine;
+        if (!isSocketOk || !isOnline) {
+          localNetLostAtRef.current = Date.now();
+        }
 
         // Aniq uzilish holati (internet yo'q, socket uzilgan, ICE uzilgan yoki suhbatdosh uzilgan)
         const hasActiveDisconnection =
@@ -1489,10 +1494,25 @@ function App() {
             // Agar internet bor bo'lsa (isSocketOk && isOnline), lekin ICE hali ham disconnected/failed bo'lsa
             // va 8 soniyadan ortiq vaqt o'tgan bo'lsa, o'lik peer'ni kutib o'tirmasdan avtomatik yangidan ulaymiz!
             const elapsedDisconnected = 120 - remaining;
+            // Faqat bitta taraf qayta qo'ng'iroq qiladi (aks holda ikkala taraf bir vaqtda redial qilib,
+            // offline odamga befoyda "calling" yuboradi va 30s dan keyin qo'ng'iroqni butunlay o'ldiradi):
+            //  - o'zi internetini yo'qotgan taraf → 8s dan keyin redial qiladi (u qaytganini biladi);
+            //  - internet doim bor bo'lgan taraf → suhbatdosh o'zi qaytib redial qilishini kutadi.
+            //    Ikkala taraf ham online bo'lsa (faqat ICE uzilgan), kichik userId'li taraf 25s dan keyin redial qiladi.
+            //  - server "peer-reconnecting" desa (suhbatdosh socket'i uzilgan) → umuman redial qilmaymiz.
+            const disconnectStartedAt = Date.now() - elapsedDisconnected * 1000;
+            const lostOwnNetwork = localNetLostAtRef.current >= disconnectStartedAt - 5000;
+            const myId = currentUserIdRef.current;
+            const peerId = callPeerIdRef.current;
+            const isTieBreaker = !myId || !peerId || myId < peerId;
+            const mayRedial =
+              !peerReconnectingRef.current && (lostOwnNetwork || isTieBreaker);
+            const redialAfterSec = lostOwnNetwork ? 8 : 25;
             if (
               isSocketOk &&
               isOnline &&
-              elapsedDisconnected >= 8 &&
+              mayRedial &&
+              elapsedDisconnected >= redialAfterSec &&
               Date.now() - lastAutoReconnectAttemptRef.current > 15000
             ) {
               lastAutoReconnectAttemptRef.current = Date.now();
@@ -1546,7 +1566,9 @@ function App() {
           callStatusRef.current === "in-call" &&
           durationSec > 6 &&
           isSocketOk &&
-          isOnline
+          isOnline &&
+          // Suhbatdosh offline bo'lsa ICE restart befoyda — u qaytganda "peer-reconnected" restart qiladi.
+          !peerReconnectingRef.current
         ) {
           const isStalled = isConnDisconnected || (downKbps === 0 && durationSec > 8);
           const timeSinceRestart = now - lastIceRestartTsRef.current;
@@ -4349,6 +4371,17 @@ function App() {
         "call:renegotiate",
         async (payload: { fromUserId: string; type: string; sdp: any }) => {
           if (!peerConnectionRef.current) {
+            // This device is idle: the call most likely runs on another device of the same account
+            // (desktop + phone). Sending call:end from here would kill that live call — ignore instead.
+            if (
+              callStatusRef.current === "idle" ||
+              callPeerIdRef.current !== payload?.fromUserId
+            ) {
+              console.info(
+                `[WebRTC] call:renegotiate from ${payload?.fromUserId} ignored — this device is not in that call.`,
+              );
+              return;
+            }
             console.warn(
               `[WebRTC] call:renegotiate from ${payload?.fromUserId} but peerConnection is null. Notifying peer.`,
             );

@@ -1,4 +1,4 @@
 {
-    "version": "2.3.41",
-    "notes": "Qo'ng'iroq internet uzilganda o'zi tiklanadi; mobile'da Telegram uslubidagi qo'ng'iroq oynasi; ilova yopiq bo'lsa ham qo'ng'iroq keladi; telefonning o'z ringtoni"
+    "version": "2.3.42",
+    "notes": "Kompyuter yonganda ilova o'zi ochiladi; qo'ng'iroq: javob berilmasa telefon jiringlashdan to'xtaydi, yopiq ilovada javob berganda ovoz ulanadi, qayta ulanishlar to'g'ri qurilmaga boradi"
 }

@@ -3,7 +3,7 @@ import { Server } from "socket.io";
 import { z } from "zod";
 import { addUserSocket, isUserOnline, removeUserSocket } from "./lib/presence.js";
 import { pushEventWithNames, trackOnlineUser, untrackOnlineUser } from "./lib/monitor.js";
-import { buildPushPreview, sendPushToUser } from "./lib/push.js";
+import { buildPushPreview, sendDataPushToUser, sendPushToUser } from "./lib/push.js";
 import { prisma } from "./lib/prisma.js";
 import { verifyAccessToken } from "./lib/auth.js";
 import { canMessageUser } from "./routes/friends.js";
@@ -144,7 +144,27 @@ type DirectCallSession = {
   answeredAt?: number;
   reconnectTimeout?: NodeJS.Timeout;
   disconnectedUserId?: string;
+  /** Caller's offer, re-sent to a callee device that connects while it is still ringing (app was closed). */
+  offerSdp?: CallSDP;
+  isUpdateResume?: boolean;
+  /** An incoming-call push was sent; a matching cancel push must follow when ringing stops. */
+  callPushSent?: boolean;
 };
+
+/** How long a just-connected callee device may still pick up a ringing call. */
+const RINGING_RESEND_WINDOW_MS = 45_000;
+
+/** Remove the incoming-call notification on the callee's phones (app may be closed). */
+function sendCallCancelPush(session: DirectCallSession, reason: string) {
+  if (!session.callPushSent) return;
+  session.callPushSent = false;
+  void sendDataPushToUser(session.calleeId, {
+    kind: "call-cancel",
+    callerId: session.callerId,
+    callId: String(session.startedAt),
+    reason,
+  });
+}
 
 type CallSocket = { id: string; data: { clientType?: unknown } };
 
@@ -305,6 +325,9 @@ function clearDirectCallSession(key: string) {
     clearTimeout(session.reconnectTimeout);
     session.reconnectTimeout = undefined;
   }
+  if (!session.answeredAt) {
+    sendCallCancelPush(session, "replaced");
+  }
   directCallSessions.delete(key);
 }
 
@@ -355,6 +378,7 @@ async function closeDirectCallSession(
     const summary = `Call ended • ${formatDuration(durationSec)}`;
     await createCallLogMessage(io, session.callerId, session.calleeId, summary).catch(() => undefined);
   } else {
+    sendCallCancelPush(session, reason);
     await createCallLogMessage(io, session.callerId, session.calleeId, "Missed call").catch(() => undefined);
   }
 
@@ -410,6 +434,28 @@ export function registerSocketHandlers(io: Server) {
       clientType: socket.data.clientType || "web",
       clientVersion: socket.data.clientVersion || null
     });
+
+    // Ilova yopiq edi va push orqali ochildi: hali jiringlayotgan qo'ng'iroq offer'ini shu qurilmaga qayta yuborish.
+    for (const session of findDirectCallSessionsByUser(userId)) {
+      if (
+        session.calleeId === userId &&
+        !session.answeredAt &&
+        session.offerSdp &&
+        Date.now() - session.startedAt < RINGING_RESEND_WINDOW_MS
+      ) {
+        console.info("[Call] re-sending ringing offer to newly connected callee device", {
+          userId,
+          callerId: session.callerId,
+          socketId: socket.id,
+          clientType
+        });
+        socket.emit("call:offer", {
+          fromUserId: session.callerId,
+          sdp: session.offerSdp,
+          isUpdateResume: Boolean(session.isUpdateResume)
+        });
+      }
+    }
 
     // Qayta ulangan foydalanuvchining to'xtab qolgan faol qo'ng'irog'ini tiklash (grace period ichida)
     const interruptedSessions = findDirectCallSessionsByUser(userId);
@@ -811,9 +857,29 @@ export function registerSocketHandlers(io: Server) {
         calleeId: payload.recipientId,
         callerSocketId: socket.id,
         startedAt: Date.now(),
+        offerSdp: payload.sdp,
+        isUpdateResume: Boolean(payload.isUpdateResume),
       };
       bindDirectCallSocket(newSession, userId, socket);
       directCallSessions.set(sessionKey, newSession);
+
+      // Ring the callee's phones even if the app is closed (data-only FCM → native call notification).
+      // Not for auto-resume offers: those reconnect an existing call silently.
+      if (!payload.isUpdateResume) {
+        newSession.callPushSent = true;
+        void (async () => {
+          const caller = await prisma.user
+            .findUnique({ where: { id: userId }, select: { displayName: true } })
+            .catch(() => null);
+          await sendDataPushToUser(payload.recipientId, {
+            kind: "incoming-call",
+            callerId: userId,
+            callerName: caller?.displayName ?? "",
+            callId: String(newSession.startedAt),
+            sentAt: String(Date.now()),
+          });
+        })();
+      }
 
       const recipientRoom = io.sockets.adapter.rooms.get(`user:${payload.recipientId}`);
       const recipientSize = recipientRoom?.size ?? 0;
@@ -847,6 +913,8 @@ export function registerSocketHandlers(io: Server) {
         existing.answeredAt = Date.now();
         bindDirectCallSocket(existing, userId, socket);
         directCallSessions.set(sessionKey, existing);
+        // Stop ringing on the callee's other phones.
+        sendCallCancelPush(existing, "answered");
       }
 
       console.info("[Call] call:answer", {

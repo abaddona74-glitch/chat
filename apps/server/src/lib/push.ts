@@ -154,6 +154,52 @@ async function sendPushToTokens(tokens: string[], payload: PushPayload) {
   }
 }
 
+/**
+ * Data-only, high-priority push (no `notification` block): handled by the app's native
+ * FirebaseMessagingService even when the app is closed, so it can render a real call notification
+ * (Android CallStyle with answer/decline buttons) instead of a generic message notification.
+ */
+export async function sendDataPushToUser(
+  userId: string,
+  data: Record<string, string>,
+  ttlMs = 30_000
+) {
+  const messaging = getMessaging();
+  if (!messaging) {
+    return;
+  }
+
+  const devices = await prisma.userDeviceToken.findMany({
+    where: { userId },
+    select: { token: true },
+    take: 20,
+  });
+  if (devices.length === 0) {
+    return;
+  }
+
+  const tokens = devices.map((item) => item.token);
+  try {
+    const response = await messaging.sendEachForMulticast({
+      tokens,
+      data,
+      android: {
+        priority: "high",
+        ttl: ttlMs,
+      },
+    });
+    const invalidIndexes = collectInvalidTokenIndexes(response);
+    if (invalidIndexes.length > 0) {
+      const invalidTokens = invalidIndexes.map((index) => tokens[index]);
+      await prisma.userDeviceToken.deleteMany({
+        where: { token: { in: invalidTokens } },
+      }).catch(() => undefined);
+    }
+  } catch (error) {
+    console.warn("[Push] data push failed", { userId, kind: data.kind, error: String(error) });
+  }
+}
+
 export async function sendPushUpdateAvailableToAndroid(payload: {
   version: string;
   notes?: string;

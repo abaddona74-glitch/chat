@@ -11,9 +11,29 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private static volatile boolean inForeground = false;
+
+    /** True while the app is on screen (used to skip the call notification from push). */
+    static boolean isInForeground() {
+        return inForeground;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        inForeground = true;
+    }
+
+    @Override
+    public void onPause() {
+        inForeground = false;
+        super.onPause();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppUpdaterPlugin.class);
+        registerPlugin(IncomingCallPlugin.class);
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();

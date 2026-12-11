@@ -140,6 +140,8 @@ import { ScheduleModal } from "./components/modals/ScheduleModal";
 import { AddFriendModal } from "./components/modals/AddFriendModal";
 import { AuthScreen } from "./components/auth/AuthScreen";
 import { CallOverlay, CallCaptionItem } from "./components/call/CallOverlay";
+import { IncomingCallBanner } from "./components/call/IncomingCallBanner";
+import { IncomingCall, hasNativeIncomingCall } from "./platform/incomingCall";
 import { SettingsModal } from "./components/settings/SettingsModal";
 import { DevBridge } from "./components/dev/DevBridge";
 import { RightPanel } from "./components/chat/RightPanel";
@@ -1154,6 +1156,15 @@ function App() {
     (stateOverride?: string) => Promise<boolean>
   >(async () => false);
   const isAppActiveRef = useRef(true);
+  // Incoming-call notification waiting to be shown if the app goes to background while ringing.
+  const pendingCallNotificationRef = useRef<{
+    title: string;
+    body: string;
+    callerName: string;
+  } | null>(null);
+  // "Answer" pressed on the call notification while the app was closed: the offer arrives only after
+  // the socket connects (server re-sends it), so answer it automatically then.
+  const pendingNativeAnswerRef = useRef<{ callerId?: string; at: number } | null>(null);
   const mobileCallNotificationsReadyRef = useRef(false);
   const mobileMessageNotificationIdRef = useRef(300000);
   const mobileUpdateNotificationIdRef = useRef(910000);
@@ -2473,6 +2484,10 @@ function App() {
       return;
     }
 
+    if (hasNativeIncomingCall) {
+      await IncomingCall.hide().catch(() => { });
+    }
+
     try {
       await LocalNotifications.cancel({
         notifications: [{ id: MOBILE_CALL_NOTIFICATION_ID }],
@@ -2497,9 +2512,30 @@ function App() {
         return;
       }
 
+      // Remember it: if the user leaves the app while it is still ringing, show it then.
+      pendingCallNotificationRef.current = { title, body, callerName };
+      // App is on screen → the in-app Telegram-style banner is shown instead.
+      if (isAppActiveRef.current) {
+        return;
+      }
+
       const isReady = await ensureMobileCallNotificationsReady();
       if (!isReady) {
         return;
+      }
+
+      if (hasNativeIncomingCall) {
+        try {
+          const res = await IncomingCall.show({
+            callerName,
+            isGroup: /group/i.test(title),
+          });
+          if (res?.shown) {
+            return;
+          }
+        } catch (error) {
+          console.warn("[Mobile] native call notification failed, falling back:", error);
+        }
       }
 
       try {
@@ -4237,6 +4273,23 @@ function App() {
           toast.success(
             `${callerName} ilovasini yangiladi va qo'ng'iroqqa to'g'ridan-to'g'ri qayta ulandi!`,
           );
+          void acceptCallRef.current(payload);
+          return;
+        }
+
+        // Answered from the call notification while the app was closed.
+        const pendingAnswer = pendingNativeAnswerRef.current;
+        if (
+          pendingAnswer &&
+          Date.now() - pendingAnswer.at < 60000 &&
+          (!pendingAnswer.callerId || pendingAnswer.callerId === payload.fromUserId)
+        ) {
+          pendingNativeAnswerRef.current = null;
+          console.info(
+            `[Call] Answered from notification before app start — accepting offer from ${payload.fromUserId}`,
+          );
+          setIncomingCall(payload);
+          setCallPeerId(payload.fromUserId);
           void acceptCallRef.current(payload);
           return;
         }
@@ -8891,6 +8944,17 @@ function App() {
       if (isActive) {
         void clearMobileCallNotification();
         syncActiveChatSnapshot();
+      } else if (
+        callStatusRef.current === "ringing" &&
+        pendingCallNotificationRef.current
+      ) {
+        // Left the app while it is still ringing → show the system call notification now.
+        const pending = pendingCallNotificationRef.current;
+        void showMobileIncomingCallNotification(
+          pending.title,
+          pending.body,
+          pending.callerName,
+        );
       }
     })
       .then((handle) => {
@@ -8927,15 +8991,51 @@ function App() {
       })
       .catch(() => { });
 
+    // Native Telegram-style call notification buttons (IncomingCallPlugin.java).
+    let nativeCallActionHandle: PluginListenerHandle | undefined;
+    if (hasNativeIncomingCall) {
+      IncomingCall.addListener("callAction", ({ action, callerId }) => {
+        if (action === "open") {
+          return; // App comes to the front; the in-app banner takes over.
+        }
+        void clearMobileCallNotification();
+        if (callStatusRef.current !== "ringing") {
+          if (action === "answer") {
+            // App was closed: wait for the (re-sent) offer and answer it on arrival.
+            pendingNativeAnswerRef.current = { callerId, at: Date.now() };
+          }
+          return;
+        }
+        if (action === "decline") {
+          declineCallRef.current();
+        } else if (action === "answer") {
+          acceptCallRef.current();
+        }
+      })
+        .then((handle) => {
+          nativeCallActionHandle = handle;
+        })
+        .catch(() => { });
+    }
+
     return () => {
       void appStateHandle?.remove();
       void notificationActionHandle?.remove();
+      void nativeCallActionHandle?.remove();
     };
   }, [
     clearMobileCallNotification,
     openNotificationTarget,
+    showMobileIncomingCallNotification,
     syncActiveChatSnapshot,
   ]);
+
+  // Forget the pending call notification once the call is no longer ringing.
+  useEffect(() => {
+    if (callStatus !== "ringing") {
+      pendingCallNotificationRef.current = null;
+    }
+  }, [callStatus]);
 
   useEffect(() => {
     if (!(appLocked && appLockEnabled)) {
@@ -9533,8 +9633,26 @@ function App() {
       {/* ── GLOBAL MUSIC CONTROLLER BAR ── */}
       <GlobalMusicController />
 
+      {/* ── MOBILE: TELEGRAM-STYLE INCOMING CALL BANNER ── */}
+      {!isWails &&
+        (isNativeMobileRuntime || isMobileViewport) &&
+        callStatus === "ringing" &&
+        incomingCall &&
+        (() => {
+          const caller = users.find((u) => u.id === incomingCall.fromUserId);
+          return (
+            <IncomingCallBanner
+              callerName={caller?.displayName ?? incomingCall.fromUserId}
+              avatarUrl={normalizeFileUrl(caller?.avatarUrl)}
+              onAccept={() => void acceptCall()}
+              onDecline={declineCall}
+            />
+          );
+        })()}
+
       {/* ── FLOATING INCOMING CALL OVERLAY ── */}
       {!isNativeMobileRuntime &&
+        !isMobileViewport &&
         !isWails &&
         callStatus === "ringing" &&
         incomingCall && (

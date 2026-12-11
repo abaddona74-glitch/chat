@@ -30,7 +30,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "IncomingCall")
 public class IncomingCallPlugin extends Plugin {
 
-    static final String CHANNEL_ID = "incoming-calls-v2";
+    // Channel sound cannot be changed after creation, so a new sound needs a new channel id.
+    // v3: phone's own ringtone instead of the bundled incoming_call.wav.
+    static final String CHANNEL_ID = "incoming-calls-v3";
+    private static final String[] OLD_CHANNEL_IDS = {"incoming-calls-v2"};
     static final int NOTIFICATION_ID = 7002;
     static final String ACTION_ANSWER = "com.chatapp.mobile.CALL_ANSWER";
     static final String ACTION_DECLINE = "com.chatapp.mobile.CALL_DECLINE";
@@ -133,7 +136,10 @@ public class IncomingCallPlugin extends Plugin {
                 .setFullScreenIntent(openIntent, true)
                 .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, declineIntent, answerIntent));
 
-        NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, builder.build());
+        android.app.Notification notification = builder.build();
+        // Keep ringing (repeat the ringtone) until answered, declined or cancelled — like a real phone call.
+        notification.flags |= android.app.Notification.FLAG_INSISTENT;
+        NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, notification);
         return true;
     }
 
@@ -209,7 +215,15 @@ public class IncomingCallPlugin extends Plugin {
             return;
         }
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null || nm.getNotificationChannel(CHANNEL_ID) != null) {
+        if (nm == null) {
+            return;
+        }
+        for (String oldId : OLD_CHANNEL_IDS) {
+            if (nm.getNotificationChannel(oldId) != null) {
+                nm.deleteNotificationChannel(oldId);
+            }
+        }
+        if (nm.getNotificationChannel(CHANNEL_ID) != null) {
             return;
         }
         NotificationChannel channel = new NotificationChannel(
@@ -218,7 +232,14 @@ public class IncomingCallPlugin extends Plugin {
         channel.enableVibration(true);
         channel.setVibrationPattern(new long[] {0, 800, 600, 800, 600, 800});
         channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-        Uri sound = Uri.parse("android.resource://" + ctx.getPackageName() + "/" + R.raw.incoming_call);
+        // The phone's own ringtone (what the user picked in system settings), like Telegram.
+        // Fallback to the bundled sound only if the device has no default ringtone.
+        // DEFAULT_RINGTONE_URI follows the user's ringtone even if they change it later.
+        Uri sound = android.provider.Settings.System.DEFAULT_RINGTONE_URI;
+        if (android.media.RingtoneManager.getActualDefaultRingtoneUri(
+                ctx, android.media.RingtoneManager.TYPE_RINGTONE) == null) {
+            sound = Uri.parse("android.resource://" + ctx.getPackageName() + "/" + R.raw.incoming_call);
+        }
         AudioAttributes attrs = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)

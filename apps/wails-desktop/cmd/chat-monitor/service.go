@@ -296,6 +296,12 @@ func serviceStatus() statusInfo {
 	if err == nil {
 		out.Running = true
 		_ = windows.CloseHandle(h)
+	} else if running, qerr := queryServiceRunning(); qerr == nil {
+		// Older service builds created the mutex with the default LocalSystem
+		// DACL, so a non-elevated OpenMutex fails with access denied even while
+		// the service runs. Fall back to the Service Control Manager, which
+		// grants interactive users SERVICE_QUERY_STATUS on the service.
+		out.Running = running
 	}
 
 	switch {
@@ -307,4 +313,38 @@ func serviceStatus() statusInfo {
 		out.State = "not_installed"
 	}
 	return out
+}
+
+// queryServiceRunning asks the Service Control Manager for the service state.
+// It works without elevation because the default service DACL grants
+// interactive users SERVICE_QUERY_STATUS.
+func queryServiceRunning() (bool, error) {
+	mgr, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
+	if err != nil {
+		return false, err
+	}
+	defer windows.CloseHandle(mgr)
+
+	name := mustUTF16(serviceName)
+	s, err := windows.OpenService(mgr, name, windows.SERVICE_QUERY_STATUS)
+	if err != nil {
+		return false, err
+	}
+	defer windows.CloseHandle(s)
+
+	var st windows.SERVICE_STATUS
+	if err := windows.QueryServiceStatus(s, &st); err != nil {
+		return false, err
+	}
+
+	switch st.CurrentState {
+	case windows.SERVICE_RUNNING,
+		windows.SERVICE_START_PENDING,
+		windows.SERVICE_CONTINUE_PENDING,
+		windows.SERVICE_PAUSED,
+		windows.SERVICE_PAUSE_PENDING:
+		return true, nil
+	default:
+		return false, nil
+	}
 }

@@ -78,7 +78,9 @@ func extractMonitor() (string, error) {
 		return "", fmt.Errorf("monitor binary topilmadi: %w", err)
 	}
 
-	if cur, err := os.Stat(target); err == nil && cur.Size() == int64(len(embedded)) {
+	// Compare content, not size: rebuilds frequently keep the same byte length,
+	// so a size-only check silently keeps an outdated binary installed.
+	if cur, err := os.ReadFile(target); err == nil && bytes.Equal(cur, embedded) {
 		return target, nil
 	}
 

@@ -1,1 +1,1 @@
-{"version":"2.3.39","notes":"fix: wails bindings regeneration - activity monitor methods bound to frontend"}
+{"version":"2.3.40","notes":"fix: monitor binary upgrade by content hash + service status SCM fallback"}

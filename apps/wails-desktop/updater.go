@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	AppVersion = "2.3.43"
+	AppVersion = "2.3.44"
 	UpdateURL  = "https://chat-app.84-247-170-241.sslip.io"
 )
 

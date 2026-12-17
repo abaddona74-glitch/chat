@@ -918,6 +918,7 @@ function App() {
   const autoAnswerConfigRef = useRef<AutoAnswerConfig>(autoAnswerConfig);
   autoAnswerConfigRef.current = autoAnswerConfig;
   const [isAutoAnswerModalOpen, setIsAutoAnswerModalOpen] = useState(false);
+  const [autoAnswerAnchor, setAutoAnswerAnchor] = useState<{ top: number; right: number } | null>(null);
   const [isAddFriendOpen, setIsAddFriendOpen] = useState(false);
   const [incomingFriendRequests, setIncomingFriendRequests] = useState<FriendRequestItem[]>([]);
   const [outgoingFriendRequests, setOutgoingFriendRequests] = useState<FriendRequestItem[]>([]);
@@ -9786,7 +9787,10 @@ function App() {
             setSettingsShowPasscode(false);
           }
         }}
-        onOpenAutoAnswer={() => setIsAutoAnswerModalOpen(true)}
+        onOpenAutoAnswer={() => {
+          setAutoAnswerAnchor(null);
+          setIsAutoAnswerModalOpen(true);
+        }}
         autoAnswerConfig={autoAnswerConfig}
         initialCategory={settingsCategory}
         initialShowSetPasscode={settingsShowPasscode}
@@ -9926,6 +9930,7 @@ function App() {
       <AutoAnswerModal
         isOpen={isAutoAnswerModalOpen}
         onClose={() => setIsAutoAnswerModalOpen(false)}
+        anchor={autoAnswerAnchor}
         config={autoAnswerConfig}
         onSaveConfig={updateAutoAnswerConfig}
         users={users.filter((u) => u.id !== currentUser?.id)}
@@ -10159,12 +10164,6 @@ function App() {
                   <div className="user-meta">
                     <div className="user-name-row">
                       <span className="user-display-name">{item.user.displayName}</span>
-                      {item.user.isOnline && item.user.statusText && (
-                        <span className="discord-activity-badge mini" title={item.user.statusText}>
-                          <span className="discord-activity-emoji">{item.user.statusEmoji || "🎮"}</span>
-                          <span className="discord-activity-text">{item.user.statusText}</span>
-                        </span>
-                      )}
                     </div>
                     <small>
                       {item.user.isOnline
@@ -10330,12 +10329,6 @@ function App() {
                 <div className="user-meta">
                   <div className="user-name-row">
                     <span className="user-display-name">{user.displayName}</span>
-                    {user.isOnline && user.statusText && (
-                      <span className="discord-activity-badge mini" title={user.statusText}>
-                        <span className="discord-activity-emoji">{user.statusEmoji || "🎮"}</span>
-                        <span className="discord-activity-text">{user.statusText}</span>
-                      </span>
-                    )}
                   </div>
                   <small>
                     {user.isOnline
@@ -10775,12 +10768,6 @@ function App() {
                 <>
                   <strong style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                     <span>{activeUser?.displayName ?? "Select a contact"}</span>
-                    {activeUser?.isOnline && activeUser?.statusText && (
-                      <span className="discord-activity-badge" title={activeUser.statusText}>
-                        <span className="discord-activity-emoji">{activeUser.statusEmoji || "🎮"}</span>
-                        <span className="discord-activity-text">{activeUser.statusText}</span>
-                      </span>
-                    )}
                     {activeUser && autoAnswerConfig.selectedUserIds.includes(activeUser.id) && (
                       <span
                         title="Bu do'stingiz avto-javobgichda kutilmoqda"
@@ -10994,6 +10981,7 @@ function App() {
               onClick={() => {
                 if (!showDeviceSettings) {
                   void enumerateAudioDevices();
+                  setIsAutoAnswerModalOpen(false);
                 }
                 setShowDeviceSettings((prev) => !prev);
               }}
@@ -11004,7 +10992,24 @@ function App() {
             </button>
             <button
               className="device-settings-btn"
-              onClick={() => setIsAutoAnswerModalOpen(true)}
+              data-auto-answer-trigger
+              onClick={(e) => {
+                // Open from the same corner as the audio panel (header top-right).
+                const header = (e.currentTarget as HTMLElement).closest("header");
+                if (header) {
+                  const r = header.getBoundingClientRect();
+                  // Keep the 400px panel fully on screen.
+                  const right = Math.min(
+                    window.innerWidth - r.right + 8,
+                    Math.max(8, window.innerWidth - 408),
+                  );
+                  setAutoAnswerAnchor({ top: r.top + 50, right });
+                } else {
+                  setAutoAnswerAnchor(null);
+                }
+                setShowDeviceSettings(false);
+                setIsAutoAnswerModalOpen((prev) => !prev);
+              }}
               title={
                 autoAnswerConfig.enabled
                   ? `Avto-javobgich FAOL (${autoAnswerConfig.voice === "uz-UZ-SardorNeural"
@@ -13144,6 +13149,12 @@ function App() {
 
       {/* ── CALL OVERLAY & SCREENSHARE ── */}
       <CallOverlay
+        micStreamRef={localCallStreamRef}
+        micDeviceLabel={
+          audioInputDevices.find((d) => d.deviceId === selectedAudioInput)?.label ||
+          audioInputDevices.find((d) => d.deviceId === "default")?.label ||
+          "Standart mikrofon"
+        }
         callStatus={callStatus}
         callMinimized={callMinimized}
         setCallMinimized={setCallMinimized}

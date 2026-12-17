@@ -7650,6 +7650,16 @@ img.clickable:hover {
 .aa-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .aa-btn.primary:hover { filter: brightness(1.08); }
 
+.aa-dialog.aa-popover {
+  position: fixed;
+  z-index: 100000;
+  width: 400px;
+  max-width: calc(100vw - 16px);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  animation: slideDown 0.15s ease-out;
+}
+
 /* ── AUDIO SETTINGS PANEL (cards + live meter) ── */
 .aud-panel { width: 330px; padding: 14px; }
 .aud-panel .device-settings-header { margin-bottom: 12px; }
@@ -7739,3 +7749,53 @@ input[type="range"].volume-slider.aud-slider::-webkit-slider-thumb {
   box-sizing: border-box;
 }
 .btn-test-audio.aud-test { margin-top: 10px; border-radius: 10px; }
+
+/* ── CALL: outgoing mic indicator (source + speaking wave) ── */
+.mic-send {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.12);
+  color: var(--muted);
+  font-size: 11.5px;
+  max-width: 260px;
+  transition: background 0.2s, color 0.2s;
+}
+.mic-send.speaking {
+  background: rgba(47, 191, 122, 0.16);
+  color: #2fbf7a;
+}
+.mic-send.muted {
+  background: rgba(244, 63, 94, 0.14);
+  color: #f43f5e;
+}
+.mic-send-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.mic-send-wave span {
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.18);
+  transform-origin: center;
+  transition: transform 0.08s linear;
+}
+.mic-send.muted .mic-send-wave span { transform: scaleY(0.18) !important; opacity: 0.5; }
+.mic-send-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.mic-send.muted .mic-send-label { color: inherit; }
+.mic-send-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}

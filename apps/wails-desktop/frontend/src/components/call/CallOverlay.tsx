@@ -21,6 +21,7 @@ import {
   RecordCircle,
   Subtitle,
 } from "iconsax-react";
+import { MicSendIndicator } from "./MicSendIndicator";
 import { CallStatus, Group, PublicUser } from "../../types";
 import {
   formatCallDuration,
@@ -163,9 +164,14 @@ interface CallOverlayProps {
   captionLang?: "uz-UZ" | "ru-RU" | "en-US";
   setCaptionLang?: (lang: "uz-UZ" | "ru-RU" | "en-US") => void;
   activeCaptions?: CallCaptionItem[];
+  /** Outgoing (post-filter) mic stream, for the "your voice is going out" wave. */
+  micStreamRef?: MutableRefObject<MediaStream | null>;
+  micDeviceLabel?: string;
 }
 
 export function CallOverlay({
+  micStreamRef,
+  micDeviceLabel = "Standart mikrofon",
   callStatus,
   callMinimized,
   setCallMinimized,
@@ -405,6 +411,14 @@ export function CallOverlay({
               ⬆{callStats.upKbps.toFixed(0)}/⬇{callStats.downKbps.toFixed(0)}{" "}
               kbps{callStats.rttMs != null ? ` · ${callStats.rttMs}ms` : ""}
             </span>
+          )}
+          {micStreamRef && (
+            <MicSendIndicator
+              getStream={() => micStreamRef.current}
+              muted={callMicMuted}
+              deviceLabel={micDeviceLabel}
+              compact
+            />
           )}
           {callGroupId && groupCallParticipants.length > 0 && (
             <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
@@ -1414,6 +1428,16 @@ export function CallOverlay({
                 </span>
               </div>
             ))}
+          </div>
+        )}
+
+        {micStreamRef && (
+          <div className="mic-send-row">
+            <MicSendIndicator
+              getStream={() => micStreamRef.current}
+              muted={callMicMuted}
+              deviceLabel={micDeviceLabel}
+            />
           </div>
         )}
 

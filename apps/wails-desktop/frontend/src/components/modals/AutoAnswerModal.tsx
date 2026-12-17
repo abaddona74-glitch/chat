@@ -105,7 +105,11 @@ interface AutoAnswerModalProps {
   config: AutoAnswerConfig;
   onSaveConfig: (nextConfig: AutoAnswerConfig) => void;
   users: PublicUser[];
+  /** Viewport position of the panel's top-right corner (same spot as the audio panel). */
+  anchor?: { top: number; right: number } | null;
 }
+
+const DEFAULT_ANCHOR = { top: 58, right: 8 };
 
 export function AutoAnswerModal({
   isOpen,
@@ -113,7 +117,9 @@ export function AutoAnswerModal({
   config,
   onSaveConfig,
   users,
+  anchor,
 }: AutoAnswerModalProps) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const [form, setForm] = useState<AutoAnswerConfig>({ ...config });
   const [searchQuery, setSearchQuery] = useState("");
   const [voiceListOpen, setVoiceListOpen] = useState(false);
@@ -142,8 +148,19 @@ export function AutoAnswerModal({
         onClose();
       }
     };
+    const handleOutside = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target || panelRef.current?.contains(target)) return;
+      // The trigger button toggles the panel itself.
+      if (target.closest?.("[data-auto-answer-trigger]")) return;
+      onClose();
+    };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handleOutside, true);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handleOutside, true);
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -244,266 +261,272 @@ export function AutoAnswerModal({
       : `Yoqilgan · ${selectedCount} kishi`;
 
   return (
-    <div className="lightbox-overlay" onClick={onClose} style={{ zIndex: 1100 }}>
-      <div className="aa-dialog" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
-        <div className="aa-header">
-          <div className={`aa-header-icon${form.enabled ? " on" : ""}`}>
-            <CallCalling size="20" variant="Linear" color="currentColor" />
-          </div>
-          <div className="aa-header-text">
-            <div className="aa-title">Avto-javobgich</div>
-            <div className={`aa-subtitle${form.enabled ? " on" : ""}`}>{statusText}</div>
-          </div>
-          <Switch
-            checked={form.enabled}
-            onChange={(v) => setForm((prev) => ({ ...prev, enabled: v }))}
-            label="Avto-javobgichni yoqish"
-          />
-          <button type="button" className="aa-icon-btn" onClick={onClose} title="Yopish (Esc)">
-            <CloseCircle size="20" variant="Linear" color="currentColor" />
+    <div
+      ref={panelRef}
+      className="aa-dialog aa-popover"
+      style={{
+        top: (anchor ?? DEFAULT_ANCHOR).top,
+        right: (anchor ?? DEFAULT_ANCHOR).right,
+        maxHeight: `calc(100vh - ${(anchor ?? DEFAULT_ANCHOR).top + 12}px)`,
+      }}
+    >
+      {/* Header */}
+      <div className="aa-header">
+        <div className={`aa-header-icon${form.enabled ? " on" : ""}`}>
+          <CallCalling size="20" variant="Linear" color="currentColor" />
+        </div>
+        <div className="aa-header-text">
+          <div className="aa-title">Avto-javobgich</div>
+          <div className={`aa-subtitle${form.enabled ? " on" : ""}`}>{statusText}</div>
+        </div>
+        <Switch
+          checked={form.enabled}
+          onChange={(v) => setForm((prev) => ({ ...prev, enabled: v }))}
+          label="Avto-javobgichni yoqish"
+        />
+        <button type="button" className="aa-icon-btn" onClick={onClose} title="Yopish (Esc)">
+          <CloseCircle size="20" variant="Linear" color="currentColor" />
+        </button>
+      </div>
+
+      <div className="aa-body">
+        {/* Mode */}
+        <div className="aa-label">Kimga javob beradi</div>
+        <div className="aa-seg" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={form.mode === "selected"}
+            className={form.mode === "selected" ? "active" : ""}
+            onClick={() => setForm((prev) => ({ ...prev, mode: "selected" }))}
+          >
+            Tanlangan do'stlar
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={form.mode === "all"}
+            className={form.mode === "all" ? "active" : ""}
+            onClick={() => setForm((prev) => ({ ...prev, mode: "all" }))}
+          >
+            Hammaga
           </button>
         </div>
 
-        <div className="aa-body">
-          {/* Mode */}
-          <div className="aa-label">Kimga javob beradi</div>
-          <div className="aa-seg" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={form.mode === "selected"}
-              className={form.mode === "selected" ? "active" : ""}
-              onClick={() => setForm((prev) => ({ ...prev, mode: "selected" }))}
-            >
-              Tanlangan do'stlar
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={form.mode === "all"}
-              className={form.mode === "all" ? "active" : ""}
-              onClick={() => setForm((prev) => ({ ...prev, mode: "all" }))}
-            >
-              Hammaga
-            </button>
-          </div>
-
-          {form.mode === "selected" && (
-            <div className="aa-list">
-              <div className="aa-search">
-                <SearchNormal1 size="15" variant="Linear" color="currentColor" />
-                <input
-                  type="text"
-                  placeholder="Qidirish…"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-                <span className="aa-count">
-                  {selectedCount} / {users.length}
-                </span>
-                {selectedCount > 0 && (
-                  <button
-                    type="button"
-                    className="aa-clear"
-                    onClick={() => setForm((prev) => ({ ...prev, selectedUserIds: [] }))}
-                  >
-                    Tozalash
-                  </button>
-                )}
-              </div>
-              <div className="aa-list-rows">
-                {filteredUsers.length === 0 ? (
-                  <div className="aa-empty">Foydalanuvchilar topilmadi</div>
-                ) : (
-                  filteredUsers.map((user) => {
-                    const isSelected = form.selectedUserIds.includes(user.id);
-                    return (
-                      <div
-                        key={user.id}
-                        className={`aa-row${isSelected ? " selected" : ""}`}
-                        onClick={() => handleToggleUser(user.id)}
-                      >
-                        <UserAvatar user={user} />
-                        <div className="aa-row-name">
-                          <span className="aa-row-title">{user.displayName}</span>
-                          {user.username && (
-                            <span className="aa-row-sub">@{user.username}</span>
-                          )}
-                        </div>
-                        <Switch
-                          checked={isSelected}
-                          onChange={() => handleToggleUser(user.id)}
-                          label={`${user.displayName} uchun avto-javob`}
-                        />
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Voice */}
-          <div className="aa-label">Ovoz</div>
-          <div className={`aa-voice${voiceListOpen ? " open" : ""}`}>
-            <div
-              className="aa-voice-current"
-              onClick={() => setVoiceListOpen((v) => !v)}
-              role="button"
-              aria-expanded={voiceListOpen}
-            >
-              <Microphone2 size="16" variant="Linear" color="currentColor" />
-              <span className="aa-voice-name">
-                {selectedVoice.name} · {selectedVoice.gender} · {selectedVoice.tag}
+        {form.mode === "selected" && (
+          <div className="aa-list">
+            <div className="aa-search">
+              <SearchNormal1 size="15" variant="Linear" color="currentColor" />
+              <input
+                type="text"
+                placeholder="Qidirish…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              <span className="aa-count">
+                {selectedCount} / {users.length}
               </span>
-              <button
-                type="button"
-                className={`aa-play${isPlayingSelected ? " playing" : ""}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void handlePlayVoicePreview(selectedVoice.id);
-                }}
-              >
-                {isPlayingSelected ? (
-                  <Stop size="14" variant="Linear" color="currentColor" />
-                ) : (
-                  <Play size="14" variant="Linear" color="currentColor" />
-                )}
-                <span>{isPlayingSelected ? "To'xtatish" : "Eshitish"}</span>
-              </button>
-              {voiceListOpen ? (
-                <ArrowUp2 size="14" variant="Linear" color="currentColor" className="aa-chevron" />
-              ) : (
-                <ArrowDown2 size="14" variant="Linear" color="currentColor" className="aa-chevron" />
+              {selectedCount > 0 && (
+                <button
+                  type="button"
+                  className="aa-clear"
+                  onClick={() => setForm((prev) => ({ ...prev, selectedUserIds: [] }))}
+                >
+                  Tozalash
+                </button>
               )}
             </div>
-            {voiceListOpen && (
-              <div className="aa-voice-list">
-                {AVAILABLE_VOICES.map((v) => {
-                  const isSelected = form.voice === v.id;
-                  const isPlayingThis = isPlayingPreview && previewingVoiceId === v.id;
+            <div className="aa-list-rows">
+              {filteredUsers.length === 0 ? (
+                <div className="aa-empty">Foydalanuvchilar topilmadi</div>
+              ) : (
+                filteredUsers.map((user) => {
+                  const isSelected = form.selectedUserIds.includes(user.id);
                   return (
                     <div
-                      key={v.id}
+                      key={user.id}
                       className={`aa-row${isSelected ? " selected" : ""}`}
-                      onClick={() => setForm((prev) => ({ ...prev, voice: v.id }))}
+                      onClick={() => handleToggleUser(user.id)}
                     >
-                      <span className={`aa-radio${isSelected ? " on" : ""}`} />
+                      <UserAvatar user={user} />
                       <div className="aa-row-name">
-                        <span className="aa-row-title">{v.name}</span>
-                        <span className="aa-row-sub">
-                          {v.gender} · {v.desc}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        className={`aa-icon-btn small${isPlayingThis ? " playing" : ""}`}
-                        title={`${v.name} ovozini eshitish`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handlePlayVoicePreview(v.id);
-                        }}
-                      >
-                        {isPlayingThis ? (
-                          <Stop size="15" variant="Linear" color="currentColor" />
-                        ) : (
-                          <Play size="15" variant="Linear" color="currentColor" />
+                        <span className="aa-row-title">{user.displayName}</span>
+                        {user.username && (
+                          <span className="aa-row-sub">@{user.username}</span>
                         )}
-                      </button>
+                      </div>
+                      <Switch
+                        checked={isSelected}
+                        onChange={() => handleToggleUser(user.id)}
+                        label={`${user.displayName} uchun avto-javob`}
+                      />
                     </div>
                   );
-                })}
-              </div>
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Voice */}
+        <div className="aa-label">Ovoz</div>
+        <div className={`aa-voice${voiceListOpen ? " open" : ""}`}>
+          <div
+            className="aa-voice-current"
+            onClick={() => setVoiceListOpen((v) => !v)}
+            role="button"
+            aria-expanded={voiceListOpen}
+          >
+            <Microphone2 size="16" variant="Linear" color="currentColor" />
+            <span className="aa-voice-name">
+              {selectedVoice.name} · {selectedVoice.gender} · {selectedVoice.tag}
+            </span>
+            <button
+              type="button"
+              className={`aa-play${isPlayingSelected ? " playing" : ""}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                void handlePlayVoicePreview(selectedVoice.id);
+              }}
+            >
+              {isPlayingSelected ? (
+                <Stop size="14" variant="Linear" color="currentColor" />
+              ) : (
+                <Play size="14" variant="Linear" color="currentColor" />
+              )}
+              <span>{isPlayingSelected ? "To'xtatish" : "Eshitish"}</span>
+            </button>
+            {voiceListOpen ? (
+              <ArrowUp2 size="14" variant="Linear" color="currentColor" className="aa-chevron" />
+            ) : (
+              <ArrowDown2 size="14" variant="Linear" color="currentColor" className="aa-chevron" />
             )}
           </div>
-
-          {/* Greeting */}
-          <div className="aa-label">Aytiladigan matn</div>
-          <textarea
-            className="aa-textarea"
-            rows={3}
-            value={form.greetingText}
-            onChange={(e) => setForm((prev) => ({ ...prev, greetingText: e.target.value }))}
-            placeholder="Hozir javob bera olmayman, chatga yozib qoldiring."
-          />
-          <div className="aa-chips">
-            {GREETING_TEMPLATES.map((tpl) => (
-              <button
-                key={tpl.label}
-                type="button"
-                className={`aa-chip${form.greetingText === tpl.text ? " active" : ""}`}
-                onClick={() => handleApplyTemplate(tpl.text)}
-              >
-                {tpl.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Options */}
-          <div className="aa-label">Qo'shimcha</div>
-          <div className="aa-list">
-            <div className="aa-row static">
-              <div className="aa-row-name">
-                <span className="aa-row-title">Ko'tarish kechikishi</span>
-              </div>
-              <select
-                className="aa-select"
-                value={form.delaySeconds}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    delaySeconds: parseInt(e.target.value, 10) || 2,
-                  }))
-                }
-              >
-                <option value={1}>1 soniya</option>
-                <option value={2}>2 soniya</option>
-                <option value={4}>4 soniya</option>
-                <option value={6}>6 soniya</option>
-              </select>
+          {voiceListOpen && (
+            <div className="aa-voice-list">
+              {AVAILABLE_VOICES.map((v) => {
+                const isSelected = form.voice === v.id;
+                const isPlayingThis = isPlayingPreview && previewingVoiceId === v.id;
+                return (
+                  <div
+                    key={v.id}
+                    className={`aa-row${isSelected ? " selected" : ""}`}
+                    onClick={() => setForm((prev) => ({ ...prev, voice: v.id }))}
+                  >
+                    <span className={`aa-radio${isSelected ? " on" : ""}`} />
+                    <div className="aa-row-name">
+                      <span className="aa-row-title">{v.name}</span>
+                      <span className="aa-row-sub">
+                        {v.gender} · {v.desc}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className={`aa-icon-btn small${isPlayingThis ? " playing" : ""}`}
+                      title={`${v.name} ovozini eshitish`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handlePlayVoicePreview(v.id);
+                      }}
+                    >
+                      {isPlayingThis ? (
+                        <Stop size="15" variant="Linear" color="currentColor" />
+                      ) : (
+                        <Play size="15" variant="Linear" color="currentColor" />
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
-            <div
-              className="aa-row"
-              onClick={() =>
-                setForm((prev) => ({ ...prev, sendChatMessage: !prev.sendChatMessage }))
-              }
-            >
-              <div className="aa-row-name">
-                <span className="aa-row-title">Chatga ham matn yozish</span>
-              </div>
-              <Switch
-                checked={form.sendChatMessage}
-                onChange={(v) => setForm((prev) => ({ ...prev, sendChatMessage: v }))}
-                label="Chatga ham matn yozish"
-              />
-            </div>
-            <div
-              className="aa-row"
-              onClick={() =>
-                setForm((prev) => ({ ...prev, hangupAfterGreeting: !prev.hangupAfterGreeting }))
-              }
-            >
-              <div className="aa-row-name">
-                <span className="aa-row-title">Matndan keyin go'shakni qo'yish</span>
-              </div>
-              <Switch
-                checked={form.hangupAfterGreeting}
-                onChange={(v) => setForm((prev) => ({ ...prev, hangupAfterGreeting: v }))}
-                label="Matndan keyin go'shakni qo'yish"
-              />
-            </div>
-          </div>
+          )}
         </div>
 
-        <div className="aa-footer">
-          <button type="button" className="aa-btn" onClick={onClose}>
-            Bekor
-          </button>
-          <button type="button" className="aa-btn primary" onClick={handleSave}>
-            Saqlash
-          </button>
+        {/* Greeting */}
+        <div className="aa-label">Aytiladigan matn</div>
+        <textarea
+          className="aa-textarea"
+          rows={3}
+          value={form.greetingText}
+          onChange={(e) => setForm((prev) => ({ ...prev, greetingText: e.target.value }))}
+          placeholder="Hozir javob bera olmayman, chatga yozib qoldiring."
+        />
+        <div className="aa-chips">
+          {GREETING_TEMPLATES.map((tpl) => (
+            <button
+              key={tpl.label}
+              type="button"
+              className={`aa-chip${form.greetingText === tpl.text ? " active" : ""}`}
+              onClick={() => handleApplyTemplate(tpl.text)}
+            >
+              {tpl.label}
+            </button>
+          ))}
         </div>
+
+        {/* Options */}
+        <div className="aa-label">Qo'shimcha</div>
+        <div className="aa-list">
+          <div className="aa-row static">
+            <div className="aa-row-name">
+              <span className="aa-row-title">Ko'tarish kechikishi</span>
+            </div>
+            <select
+              className="aa-select"
+              value={form.delaySeconds}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  delaySeconds: parseInt(e.target.value, 10) || 2,
+                }))
+              }
+            >
+              <option value={1}>1 soniya</option>
+              <option value={2}>2 soniya</option>
+              <option value={4}>4 soniya</option>
+              <option value={6}>6 soniya</option>
+            </select>
+          </div>
+          <div
+            className="aa-row"
+            onClick={() =>
+              setForm((prev) => ({ ...prev, sendChatMessage: !prev.sendChatMessage }))
+            }
+          >
+            <div className="aa-row-name">
+              <span className="aa-row-title">Chatga ham matn yozish</span>
+            </div>
+            <Switch
+              checked={form.sendChatMessage}
+              onChange={(v) => setForm((prev) => ({ ...prev, sendChatMessage: v }))}
+              label="Chatga ham matn yozish"
+            />
+          </div>
+          <div
+            className="aa-row"
+            onClick={() =>
+              setForm((prev) => ({ ...prev, hangupAfterGreeting: !prev.hangupAfterGreeting }))
+            }
+          >
+            <div className="aa-row-name">
+              <span className="aa-row-title">Matndan keyin go'shakni qo'yish</span>
+            </div>
+            <Switch
+              checked={form.hangupAfterGreeting}
+              onChange={(v) => setForm((prev) => ({ ...prev, hangupAfterGreeting: v }))}
+              label="Matndan keyin go'shakni qo'yish"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="aa-footer">
+        <button type="button" className="aa-btn" onClick={onClose}>
+          Bekor
+        </button>
+        <button type="button" className="aa-btn primary" onClick={handleSave}>
+          Saqlash
+        </button>
       </div>
     </div>
   );

@@ -13150,6 +13150,11 @@ function App() {
       {/* ── CALL OVERLAY & SCREENSHARE ── */}
       <CallOverlay
         micStreamRef={localCallStreamRef}
+        callPeerId={callPeerId}
+        getRemoteStream={() => {
+          const s = remoteAudioRef.current?.srcObject;
+          return s instanceof MediaStream ? s : null;
+        }}
         micDeviceLabel={
           audioInputDevices.find((d) => d.deviceId === selectedAudioInput)?.label ||
           audioInputDevices.find((d) => d.deviceId === "default")?.label ||

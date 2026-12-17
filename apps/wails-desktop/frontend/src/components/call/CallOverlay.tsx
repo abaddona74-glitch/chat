@@ -22,6 +22,7 @@ import {
   Subtitle,
 } from "iconsax-react";
 import { MicSendIndicator } from "./MicSendIndicator";
+import { CallStage } from "./CallStage";
 import { CallStatus, Group, PublicUser } from "../../types";
 import {
   formatCallDuration,
@@ -167,11 +168,17 @@ interface CallOverlayProps {
   /** Outgoing (post-filter) mic stream, for the "your voice is going out" wave. */
   micStreamRef?: MutableRefObject<MediaStream | null>;
   micDeviceLabel?: string;
+  /** Other side of a 1:1 call. */
+  callPeerId?: string | null;
+  /** Remote audio of a 1:1 call, used to show when the other side is talking. */
+  getRemoteStream?: () => MediaStream | null;
 }
 
 export function CallOverlay({
   micStreamRef,
   micDeviceLabel = "Standart mikrofon",
+  callPeerId = null,
+  getRemoteStream,
   callStatus,
   callMinimized,
   setCallMinimized,
@@ -239,6 +246,8 @@ export function CallOverlay({
   });
 
   const overlayRef = useRef<HTMLDivElement>(null);
+  /** Last group participant who spoke, so the stage doesn't jump back when they pause. */
+  const lastSpeakerRef = useRef<string | null>(null);
   const isDraggingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, y: 0, widgetX: 0, widgetY: 0 });
 
@@ -328,6 +337,36 @@ export function CallOverlay({
     : isCallDegraded
       ? "#ff9800"
       : "#4caf50";
+
+  // ── STAGE: who is shown big in the middle ──
+  const findUser = (id: string | null | undefined) =>
+    id ? (id === currentUser?.id ? currentUser ?? undefined : users.find((u) => u.id === id)) : undefined;
+  const isGroupStage = Boolean(callGroupId) && groupCallParticipants.length > 0;
+  let stageFocusId: string | null = null;
+  let stageFocusSpeaking = false;
+  let stageOthers: PublicUser[] = [];
+  if (isGroupStage) {
+    const remote = groupCallParticipants.filter((p) => p.userId !== currentUser?.id);
+    const talking = remote.find((p) => p.speaking);
+    if (talking) lastSpeakerRef.current = talking.userId;
+    const remembered = remote.find((p) => p.userId === lastSpeakerRef.current);
+    const focus = talking ?? remembered ?? remote[0];
+    stageFocusId = focus?.userId ?? null;
+    stageFocusSpeaking = Boolean(focus?.speaking);
+    stageOthers = groupCallParticipants
+      .filter((p) => p.userId !== stageFocusId)
+      .map((p) => findUser(p.userId))
+      .filter((u): u is PublicUser => Boolean(u));
+  } else {
+    stageFocusId = callPeerId;
+  }
+  const stageStatus = isCallFailed
+    ? { text: "Aloqa uzildi", tone: "err" as const }
+    : callStats.peerReconnecting
+      ? { text: "Suhbatdosh qayta ulanmoqda…", tone: "warn" as const }
+      : isCallDegraded
+        ? { text: "Qayta ulanmoqda…", tone: "warn" as const }
+        : null;
 
   const isWideForRightClearance =
     typeof window !== "undefined" ? window.innerWidth >= 700 : true;
@@ -670,7 +709,27 @@ export function CallOverlay({
           </div>
         </div>
 
+        <CallStage
+          focusUser={findUser(stageFocusId)}
+          focusSpeaking={stageFocusSpeaking}
+          getFocusStream={isGroupStage ? undefined : getRemoteStream}
+          others={stageOthers}
+          statusText={stageStatus?.text}
+          statusTone={stageStatus?.tone}
+          brokenAvatarIds={brokenAvatarIds}
+          onAvatarError={(id) => setBrokenAvatarIds((prev) => ({ ...prev, [id]: true }))}
+        />
+
         {/* ── CALL STATS BAR ── */}
+        <details className="call-stats-details">
+          <summary>
+            <span>Tarmoq</span>
+            <span className="call-stats-summary-dot" style={{ background: statusColor }} />
+            <span>
+              ⬆ {callStats.upKbps.toFixed(0)} · ⬇ {callStats.downKbps.toFixed(0)} kbps
+              {callStats.rttMs != null ? ` · ${callStats.rttMs} ms` : ""}
+            </span>
+          </summary>
         <div
           style={{
             display: "grid",
@@ -726,6 +785,7 @@ export function CallOverlay({
             Conn: {callStats.connState}
           </span>
         </div>
+        </details>
         {callStats.bytesSentTotal === 0 && callStats.durationSec > 5 && (
           <div
             style={{
@@ -907,6 +967,11 @@ export function CallOverlay({
 
         {/* ── GROUP CALL PARTICIPANTS LIST ── */}
         {callGroupId && groupCallParticipants.length > 0 && (
+          <details className="call-stats-details">
+          <summary>
+            <span>Ishtirokchilar ({groupCallParticipants.length})</span>
+            <span>ovoz balandligi</span>
+          </summary>
           <div
             style={{
               maxHeight: 200,
@@ -914,18 +979,9 @@ export function CallOverlay({
               display: "flex",
               flexDirection: "column",
               gap: 6,
+              marginTop: 6,
             }}
           >
-            <div
-              style={{
-                fontSize: 11,
-                color: "var(--text-muted)",
-                fontWeight: 600,
-                marginBottom: 2,
-              }}
-            >
-              Ishtirokchilar ({groupCallParticipants.length})
-            </div>
             {groupCallParticipants.map((p) => {
               const isMe = p.userId === currentUser?.id;
               const u = isMe
@@ -1232,6 +1288,7 @@ export function CallOverlay({
               );
             })}
           </div>
+          </details>
         )}
 
         {/* ── VIDEO / SCREEN SHARE BOX (only visible when screen sharing is active) ── */}

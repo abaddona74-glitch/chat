@@ -50,6 +50,8 @@ import {
   Trash,
   VolumeCross,
   Copy,
+  Setting4,
+  MagicStar,
 } from "iconsax-react";
 import { api, API_URL, persistToken, readPersistedToken } from "./lib/api";
 import {
@@ -196,7 +198,7 @@ import { VideoMessagePlayer } from "./components/media/VideoMessagePlayer";
 import { AudioWaveformPlayer } from "./components/media/AudioWaveformPlayer";
 import { LinkPreview } from "./components/media/LinkPreview";
 import { FileMessageBubble } from "./components/media/FileMessageBubble";
-import { AudioSliderRuler } from "./components/media/AudioSliderRuler";
+import { MicLevelMeter } from "./components/media/MicLevelMeter";
 import { useThemeSettings } from "./hooks/useThemeSettings";
 import { useAppLock } from "./hooks/useAppLock";
 import { useChatBackground } from "./hooks/useChatBackground";
@@ -11037,26 +11039,31 @@ function App() {
             </button>
           </div>
           {showDeviceSettings && (
-            <div className="device-settings-dropdown" ref={deviceSettingsRef}>
+            <div className="device-settings-dropdown aud-panel" ref={deviceSettingsRef}>
               <div className="device-settings-header">
-                <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                  <VolumeHigh size="18" variant="Linear" color="var(--theme-accent, #38bdf8)" />
-                  <strong style={{ fontSize: "15px", fontWeight: 600 }}>Audio Settings</strong>
+                <div className="aud-title">
+                  <Setting4 size="18" variant="Linear" color="var(--accent)" />
+                  <span>Audio</span>
                 </div>
                 <button
                   className="device-settings-close"
                   onClick={() => setShowDeviceSettings(false)}
-                  style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "4px" }}
                   title="Yopish"
                 >
                   <CloseCircle size="18" variant="Linear" color="currentColor" />
                 </button>
               </div>
-              <div className="device-select-group">
-                <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--muted)", marginBottom: "4px", display: "block" }}>
-                  Microphone (input):
-                </label>
+
+              <div className="aud-card">
+                <div className="aud-card-head">
+                  <span className="aud-card-label">
+                    <Microphone2 size={15} color="currentColor" variant="Linear" />
+                    Mikrofon
+                  </span>
+                  <span className="aud-pct">{Math.round(micVolume * 100)}%</span>
+                </div>
                 <select
+                  className="aud-select"
                   value={selectedAudioInput}
                   onChange={(e) => {
                     setSelectedAudioInput(e.target.value);
@@ -11065,16 +11072,46 @@ function App() {
                 >
                   {audioInputDevices.map((d) => (
                     <option key={d.deviceId} value={d.deviceId}>
-                      {d.label || `Microphone ${d.deviceId.slice(0, 8)}`}
+                      {d.label || `Mikrofon ${d.deviceId.slice(0, 8)}`}
                     </option>
                   ))}
                 </select>
+                <MicLevelMeter
+                  getStream={() => micTestStreamRef.current ?? localCallStreamRef.current}
+                />
+                <input
+                  type="range"
+                  min="0"
+                  max="2"
+                  step="0.05"
+                  value={micVolume}
+                  title="Ikki marta bosing: 100%"
+                  onDoubleClick={() => {
+                    setMicVolume(1);
+                    if (micGainNodeRef.current) micGainNodeRef.current.gain.value = 1;
+                    localStorage.setItem("mic_volume", "1");
+                  }}
+                  onChange={(e) => {
+                    const v = parseFloat(e.target.value);
+                    setMicVolume(v);
+                    if (micGainNodeRef.current) micGainNodeRef.current.gain.value = v;
+                    localStorage.setItem("mic_volume", String(v));
+                  }}
+                  className="volume-slider aud-slider"
+                  style={{ ["--fill" as any]: `${(micVolume / 2) * 100}%` }}
+                />
               </div>
-              <div className="device-select-group">
-                <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--muted)", marginBottom: "4px", display: "block" }}>
-                  Speaker (output):
-                </label>
+
+              <div className="aud-card">
+                <div className="aud-card-head">
+                  <span className="aud-card-label">
+                    <VolumeHigh size={15} color="currentColor" variant="Linear" />
+                    Karnay
+                  </span>
+                  <span className="aud-pct">{Math.round(speakerVolume * 100)}%</span>
+                </div>
                 <select
+                  className="aud-select"
                   value={selectedAudioOutput}
                   onChange={(e) => {
                     setSelectedAudioOutput(e.target.value);
@@ -11083,113 +11120,64 @@ function App() {
                 >
                   {audioOutputDevices.map((d) => (
                     <option key={d.deviceId} value={d.deviceId}>
-                      {d.label || `Speaker ${d.deviceId.slice(0, 8)}`}
+                      {d.label || `Karnay ${d.deviceId.slice(0, 8)}`}
                     </option>
                   ))}
                 </select>
-              </div>
-              <div className="device-select-group">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                  <label style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "var(--text)" }}>
-                    <Microphone2 size={16} color="currentColor" variant="Linear" />
-                    <span>Mikrofon balandligi</span>
-                  </label>
-                  <span className="volume-percent-badge">{Math.round(micVolume * 100)}%</span>
-                </div>
-                <div className="slider-container">
-                  <input
-                    type="range"
-                    min="0"
-                    max="2"
-                    step="0.05"
-                    value={micVolume}
-                    onChange={(e) => {
-                      const v = parseFloat(e.target.value);
-                      setMicVolume(v);
-                      if (micGainNodeRef.current)
-                        micGainNodeRef.current.gain.value = v;
-                      localStorage.setItem("mic_volume", String(v));
-                    }}
-                    className="volume-slider"
-                  />
-                  <AudioSliderRuler
-                    onSelect={(v) => {
-                      setMicVolume(v);
-                      if (micGainNodeRef.current) micGainNodeRef.current.gain.value = v;
-                      localStorage.setItem("mic_volume", String(v));
-                    }}
-                  />
-                </div>
-              </div>
-              <div className="device-select-group">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                  <label style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "var(--text)" }}>
-                    <VolumeHigh size={16} color="currentColor" variant="Linear" />
-                    <span>Karnay (Speaker) balandligi</span>
-                  </label>
-                  <span className="volume-percent-badge">{Math.round(speakerVolume * 100)}%</span>
-                </div>
-                <div className="slider-container">
-                  <input
-                    type="range"
-                    min="0"
-                    max="2"
-                    step="0.05"
-                    value={speakerVolume}
-                    onChange={(e) => {
-                      const v = parseFloat(e.target.value);
-                      setSpeakerVolume(v);
-                      if (remoteAudioRef.current)
-                        remoteAudioRef.current.volume = toMediaElementVolume(v);
-                      localStorage.setItem("speaker_volume", String(v));
-                    }}
-                    className="volume-slider"
-                  />
-                  <AudioSliderRuler
-                    onSelect={(v) => {
-                      setSpeakerVolume(v);
-                      if (remoteAudioRef.current) remoteAudioRef.current.volume = toMediaElementVolume(v);
-                      localStorage.setItem("speaker_volume", String(v));
-                    }}
-                  />
-                </div>
-              </div>
-              <label
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "12px",
-                  marginTop: "1.1rem",
-                  padding: "10px 12px",
-                  borderRadius: 10,
-                  background: "rgba(255, 255, 255, 0.03)",
-                  border: "1px solid rgba(255, 255, 255, 0.06)",
-                  cursor: "pointer",
-                  fontSize: "13px",
-                  color: "var(--text)",
-                }}
-              >
                 <input
-                  type="checkbox"
-                  style={{ accentColor: "var(--accent, #3b82f6)", width: 16, height: 16, cursor: "pointer" }}
-                  checked={noiseReduction}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setNoiseReduction(checked);
-                    localStorage.setItem("noise_reduction", checked.toString());
+                  type="range"
+                  min="0"
+                  max="2"
+                  step="0.05"
+                  value={speakerVolume}
+                  title="Ikki marta bosing: 100%"
+                  onDoubleClick={() => {
+                    setSpeakerVolume(1);
+                    if (remoteAudioRef.current) remoteAudioRef.current.volume = toMediaElementVolume(1);
+                    localStorage.setItem("speaker_volume", "1");
                   }}
+                  onChange={(e) => {
+                    const v = parseFloat(e.target.value);
+                    setSpeakerVolume(v);
+                    if (remoteAudioRef.current)
+                      remoteAudioRef.current.volume = toMediaElementVolume(v);
+                    localStorage.setItem("speaker_volume", String(v));
+                  }}
+                  className="volume-slider aud-slider"
+                  style={{ ["--fill" as any]: `${(speakerVolume / 2) * 100}%` }}
                 />
-                <div style={{ flex: 1 }}>
-                  <span style={{ fontWeight: 600 }}>Noise reduction (Shovqin filtri)</span>
-                  <small style={{ display: "block", color: "var(--muted)", fontSize: 11, marginTop: 2 }}>
-                    Mikrofon va suhbatdosh ovozini AI (RNNoise) orqali tozalash
-                  </small>
-                </div>
-              </label>
+              </div>
 
               <button
-                className={`btn-test-audio${isMicTesting ? " active" : ""}`}
-                style={{ marginTop: "1rem" }}
+                type="button"
+                role="switch"
+                aria-checked={noiseReduction}
+                className={`aud-nr${noiseReduction ? " on" : ""}`}
+                onClick={() => {
+                  const next = !noiseReduction;
+                  setNoiseReduction(next);
+                  localStorage.setItem("noise_reduction", next.toString());
+                }}
+              >
+                <MagicStar size={18} variant="Linear" color="currentColor" />
+                <span className="aud-nr-text">
+                  <span className="aud-nr-title">
+                    {noiseReduction ? "Shovqin filtri yoqilgan" : "Shovqin filtri o'chiq"}
+                  </span>
+                  <span className="aud-nr-sub">
+                    {noiseReduction
+                      ? "Faqat sizning mikrofoningiz"
+                      : "Yoqish uchun bosing"}
+                  </span>
+                </span>
+                {noiseReduction ? (
+                  <TickCircle size={18} variant="Linear" color="currentColor" />
+                ) : (
+                  <span className="aud-nr-dot" />
+                )}
+              </button>
+              <button
+                className={`btn-test-audio aud-test${isMicTesting ? " active" : ""}`}
                 onClick={async () => {
                   if (isMicTesting) {
                     // Stop test
@@ -11255,7 +11243,7 @@ function App() {
                     </>
                   ) : (
                     <>
-                      <Microphone size={15} variant="Linear" /> Test microphone
+                      <Microphone size={15} variant="Linear" /> Mikrofonni tekshirish
                     </>
                   )}
                 </span>

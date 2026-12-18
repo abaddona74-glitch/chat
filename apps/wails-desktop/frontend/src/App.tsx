@@ -201,9 +201,8 @@ import {
   useMusicPlaybackState,
   sendMusicCommand,
 } from "./components/media/MusicMessagePlayer";
-import { VideoMessagePlayer } from "./components/media/VideoMessagePlayer";
+import { MediaViewerHost } from "./components/media/MediaViewer";
 import { AudioWaveformPlayer } from "./components/media/AudioWaveformPlayer";
-import { LinkPreview } from "./components/media/LinkPreview";
 import { FileMessageBubble } from "./components/media/FileMessageBubble";
 import { MicLevelMeter } from "./components/media/MicLevelMeter";
 import { useThemeSettings } from "./hooks/useThemeSettings";
@@ -11488,6 +11487,9 @@ function App() {
                               isMine,
                               handleMentionClick,
                               userVoiceQueue,
+                              isMine
+                                ? "Siz"
+                                : users.find((u) => u.id === message.senderId)?.displayName,
                             )}
                           <time
                             title={
@@ -11799,6 +11801,7 @@ function App() {
                               isMine,
                               handleMentionClick,
                               groupVoiceQueue,
+                              isMine ? "Siz" : message.sender?.displayName,
                             )}
                           <time
                             title={(() => {
@@ -13274,6 +13277,8 @@ function App() {
 
       <audio ref={remoteAudioRef} autoPlay />
 
+
+      <MediaViewerHost />
 
       {lightboxUrl && (
         <div className="lightbox-overlay" onClick={() => setLightboxUrl(null)}>

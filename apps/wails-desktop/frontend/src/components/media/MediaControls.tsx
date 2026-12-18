@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import type { CSSProperties, ReactNode, RefObject } from "react";
-import { Maximize4, VolumeCross, VolumeHigh } from "iconsax-react";
+import { useEffect, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 const VOLUME_KEY = "inline_media_volume";
 
@@ -12,21 +11,6 @@ export function useMediaVolume() {
   });
   useEffect(() => localStorage.setItem(VOLUME_KEY, String(volume)), [volume]);
   return [volume, setVolume] as const;
-}
-
-export function useFullscreen(ref: RefObject<HTMLElement>) {
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  useEffect(() => {
-    const sync = () =>
-      setIsFullscreen(!!ref.current && document.fullscreenElement === ref.current);
-    document.addEventListener("fullscreenchange", sync);
-    return () => document.removeEventListener("fullscreenchange", sync);
-  }, [ref]);
-  const toggle = useCallback(() => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else ref.current?.requestFullscreen().catch(() => {});
-  }, [ref]);
-  return [isFullscreen, toggle] as const;
 }
 
 export function formatClock(seconds: number) {
@@ -77,77 +61,6 @@ export function PlayIcon({ playing, size = 16 }: { playing: boolean; size?: numb
         <path d="M7 5.2v13.6a1 1 0 0 0 1.53.85l10.9-6.8a1 1 0 0 0 0-1.7L8.53 4.35A1 1 0 0 0 7 5.2Z" />
       )}
     </svg>
-  );
-}
-
-/** Control strip shared by the YouTube and video-file players. */
-export function MediaControls({
-  playing,
-  currentTime,
-  duration,
-  volume,
-  onToggle,
-  onSeek,
-  onVolume,
-  onFullscreen,
-}: {
-  playing: boolean;
-  currentTime: number;
-  duration: number;
-  volume: number;
-  onToggle: () => void;
-  onSeek: (seconds: number) => void;
-  onVolume: (volume: number) => void;
-  onFullscreen: () => void;
-}) {
-  const [lastVolume, setLastVolume] = useState(volume || 1);
-  const known = Number.isFinite(duration) && duration > 0;
-  return (
-    <div className="mp-controls">
-      <button
-        type="button"
-        className="mp-btn"
-        onClick={onToggle}
-        aria-label={playing ? "Pause" : "Play"}
-      >
-        <PlayIcon playing={playing} size={18} />
-      </button>
-      <span className="mp-time">
-        {formatClock(currentTime)}
-        {known && ` / ${formatClock(duration)}`}
-      </span>
-      <RangeBar
-        className="mp-seek"
-        label="Seek"
-        value={known ? currentTime / duration : 0}
-        disabled={!known}
-        onChange={(r) => onSeek(r * duration)}
-      />
-      <button
-        type="button"
-        className="mp-btn"
-        onClick={() => {
-          if (volume > 0) setLastVolume(volume);
-          onVolume(volume > 0 ? 0 : lastVolume);
-        }}
-        aria-label={volume > 0 ? "Mute" : "Unmute"}
-      >
-        {volume > 0 ? (
-          <VolumeHigh size={17} variant="Linear" color="currentColor" />
-        ) : (
-          <VolumeCross size={17} variant="Linear" color="currentColor" />
-        )}
-      </button>
-      <RangeBar className="mp-volume" label="Volume" value={volume} onChange={onVolume} />
-      <button
-        type="button"
-        className="mp-btn"
-        onClick={onFullscreen}
-        aria-label="Fullscreen"
-      >
-        <Maximize4 size={16} variant="Linear" color="currentColor" />
-      </button>
-    </div>
   );
 }
 

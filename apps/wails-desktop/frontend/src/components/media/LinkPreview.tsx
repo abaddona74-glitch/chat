@@ -1,9 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { CloseCircle, ExportSquare } from "iconsax-react";
 import { BrowserOpenURL, OpenMiniBrowser } from "../../platform/bridge";
 import { MediaTitleRow, PlayIcon } from "./MediaControls";
-import { VideoMessagePlayer } from "./VideoMessagePlayer";
-import { YouTubePlayer } from "./YouTubePlayer";
+import { openMediaViewer } from "./mediaViewerStore";
 import {
   OgMeta,
   ogMetaCache,
@@ -28,7 +27,7 @@ export function LinkPreview({ url }: { url: string }) {
   const igEmbedUrl = /instagram\.com/i.test(url) ? getInstagramEmbedUrl(url) : null;
   const igVideo = igEmbedUrl ? meta?.video : null;
   const playable = Boolean(ytVideoId || igEmbedUrl);
-  const igFrameOpen = playing && Boolean(igEmbedUrl) && !igVideo;
+  const igFrameOpen = playing && Boolean(igEmbedUrl);
 
   useEffect(() => {
     let active = true;
@@ -49,9 +48,31 @@ export function LinkPreview({ url }: { url: string }) {
     return () => window.clearTimeout(t);
   }, [igFrameOpen, igLoaded]);
 
+  // YouTube and direct videos open in the viewer; other Instagram posts stay inline.
+  const play = () => {
+    const common = { title: meta?.title, poster: meta?.image ?? undefined, pageUrl: url };
+    if (ytVideoId) {
+      const shorts = isYouTubeShortsUrl(url);
+      openMediaViewer({
+        ...common,
+        kind: "youtube",
+        videoId: ytVideoId,
+        shorts,
+        ratio: shorts ? 9 / 16 : 16 / 9,
+        caption: "YouTube",
+      });
+    } else if (igVideo) {
+      openMediaViewer({ ...common, kind: "video", src: igVideo, ratio: 9 / 16, caption: "Instagram" });
+    } else {
+      setPlaying(true);
+    }
+  };
+  const playRef = useRef(play);
+  playRef.current = play;
+
   useEffect(() => {
     const openInline = (targetUrl: string) => {
-      if (targetUrl === url && playable) setPlaying(true);
+      if (targetUrl === url && playable) playRef.current();
     };
     inlineLinkOpenListeners.add(openInline);
     return () => {
@@ -68,7 +89,7 @@ export function LinkPreview({ url }: { url: string }) {
     setIgLoaded(false);
   };
 
-  if (playing && playable) {
+  if (igFrameOpen) {
     const actions = (
       <>
         <button
@@ -89,44 +110,29 @@ export function LinkPreview({ url }: { url: string }) {
     );
     return (
       <div className="link-preview media playing" onClick={(e) => e.stopPropagation()}>
-        {ytVideoId ? (
-          <YouTubePlayer
-            videoId={ytVideoId}
-            shorts={isYouTubeShortsUrl(url)}
-            title={meta.title}
-            actions={actions}
+        <div className="instagram-player-wrap">
+          <iframe
+            src={igEmbedUrl ?? undefined}
+            allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
+            title={meta.title || "Instagram post"}
+            onLoad={() => setIgLoaded(true)}
           />
-        ) : (
-          <>
-            {igVideo ? (
-              <VideoMessagePlayer src={igVideo} poster={meta.image ?? undefined} autoPlay />
-            ) : (
-              <div className="instagram-player-wrap">
-                <iframe
-                  src={igEmbedUrl ?? undefined}
-                  allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
-                  title={meta.title || "Instagram post"}
-                  onLoad={() => setIgLoaded(true)}
-                />
-              </div>
-            )}
-            {igFailed && (
-              <div className="instagram-inline-warning">
-                Instagram inline ochilmadi. Avval login talab qilinishi mumkin.
-                <button
-                  type="button"
-                  className="mp-text-btn"
-                  onClick={() => BrowserOpenURL("https://www.instagram.com/accounts/login/")}
-                >
-                  Login
-                </button>
-              </div>
-            )}
-            <div className="mp-bar">
-              <MediaTitleRow title={meta.title}>{actions}</MediaTitleRow>
-            </div>
-          </>
+        </div>
+        {igFailed && (
+          <div className="instagram-inline-warning">
+            Instagram inline ochilmadi. Avval login talab qilinishi mumkin.
+            <button
+              type="button"
+              className="mp-text-btn"
+              onClick={() => BrowserOpenURL("https://www.instagram.com/accounts/login/")}
+            >
+              Login
+            </button>
+          </div>
         )}
+        <div className="mp-bar">
+          <MediaTitleRow title={meta.title}>{actions}</MediaTitleRow>
+        </div>
       </div>
     );
   }
@@ -139,7 +145,7 @@ export function LinkPreview({ url }: { url: string }) {
       className={`link-preview${hasImage || playable ? " media" : ""}`}
       onClick={(e) => {
         e.stopPropagation();
-        if (playable) setPlaying(true);
+        if (playable) play();
         else OpenMiniBrowser(url);
       }}
     >

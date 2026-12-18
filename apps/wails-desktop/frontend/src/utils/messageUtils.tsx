@@ -310,6 +310,7 @@ export function renderMessage(
   isMine?: boolean,
   onMentionClick?: (userId: string) => void,
   voiceQueue?: { id: string; src: string; durationSec?: number | null }[],
+  senderName?: string,
 ) {
   if (message.type === "TEXT") {
     const raw = message.text ?? "";
@@ -387,7 +388,19 @@ export function renderMessage(
       <VideoMessagePlayer
         src={normalizeFileUrl(message.fileUrl) ?? ""}
         fileName={message.fileName}
-        isMine={isMine}
+        poster={message.thumbUrl ? (normalizeFileUrl(message.thumbUrl) ?? undefined) : undefined}
+        durationSec={message.durationSec}
+        caption={[
+          senderName,
+          new Date(message.createdAt).toLocaleString([], {
+            day: "numeric",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        ]
+          .filter(Boolean)
+          .join(" • ")}
       />
     );
   }

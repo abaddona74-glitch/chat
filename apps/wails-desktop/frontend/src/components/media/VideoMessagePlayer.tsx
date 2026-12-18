@@ -1,102 +1,59 @@
-import { useRef, useState, useEffect } from "react";
-import { MediaControls, PlayIcon, useFullscreen, useMediaVolume } from "./MediaControls";
+import { useState } from "react";
+import type { CSSProperties } from "react";
+import { PlayIcon, formatClock } from "./MediaControls";
+import { openMediaViewer } from "./mediaViewerStore";
 
-/** Player for video files (and Instagram videos that expose a direct URL). */
+/** Remembered so a re-rendered chat reserves the right space straight away. */
+const knownRatios = new Map<string, number>();
+
+/** Video in a chat: a still in the video's own proportions that opens the viewer. */
 export function VideoMessagePlayer({
   src,
   fileName,
-  isMine,
   poster,
-  autoPlay,
+  caption,
+  durationSec,
 }: {
   src: string;
   fileName?: string | null;
-  isMine?: boolean;
   poster?: string;
-  autoPlay?: boolean;
+  caption?: string;
+  durationSec?: number | null;
 }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const hideTimerRef = useRef<number>(0);
-  const [playing, setPlaying] = useState(false);
-  const [duration, setDuration] = useState(0);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [showControls, setShowControls] = useState(true);
-  const [volume, setVolume] = useMediaVolume();
-  const [isFullscreen, toggleFullscreen] = useFullscreen(containerRef);
-
-  useEffect(() => {
-    if (videoRef.current) videoRef.current.volume = volume;
-  }, [volume]);
-
-  // In fullscreen the controls float over the picture and fade while it plays.
-  const wakeControls = () => {
-    setShowControls(true);
-    window.clearTimeout(hideTimerRef.current);
-    if (isFullscreen && playing) {
-      hideTimerRef.current = window.setTimeout(() => setShowControls(false), 3000);
-    }
-  };
-  useEffect(() => {
-    wakeControls();
-    return () => window.clearTimeout(hideTimerRef.current);
-  }, [isFullscreen, playing]);
-
-  const togglePlay = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    if (v.paused) v.play().catch(() => {});
-    else v.pause();
-  };
+  const [ratio, setRatio] = useState(knownRatios.get(src));
+  const [duration, setDuration] = useState(durationSec ?? 0);
 
   return (
-    <div
-      className={`video-player${isMine ? " mine" : ""}${isFullscreen ? " fullscreen" : ""}`}
-      ref={containerRef}
-      onMouseMove={isFullscreen ? wakeControls : undefined}
+    <button
+      type="button"
+      className="video-thumb"
+      aria-label={`Play ${fileName ?? "video"}`}
+      // Very wide or tall clips are cropped here; the viewer shows them whole.
+      style={{ "--ratio": Math.max(0.5, Math.min(2.2, ratio ?? 16 / 9)) } as CSSProperties}
+      onClick={() =>
+        openMediaViewer({ kind: "video", src, fileName, title: fileName, caption, poster, ratio })
+      }
     >
-      <div className="video-container" onClick={togglePlay}>
-        <video
-          ref={videoRef}
-          src={src}
-          poster={poster}
-          autoPlay={autoPlay}
-          playsInline
-          preload="metadata"
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-          onDurationChange={(e) => setDuration(e.currentTarget.duration)}
-          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onEnded={(e) => {
-            setPlaying(false);
-            e.currentTarget.currentTime = 0;
-          }}
-        />
-        {!playing && (
-          <div className="video-play-overlay">
-            <div className="mp-play-circle">
-              <PlayIcon playing={false} size={24} />
-            </div>
-          </div>
-        )}
-      </div>
-      <div className={`mp-bar${isFullscreen && !showControls ? " hidden" : ""}`}>
-        <MediaControls
-          playing={playing}
-          currentTime={currentTime}
-          duration={duration}
-          volume={volume}
-          onToggle={togglePlay}
-          onSeek={(s) => {
-            if (videoRef.current) videoRef.current.currentTime = s;
-            setCurrentTime(s);
-          }}
-          onVolume={setVolume}
-          onFullscreen={toggleFullscreen}
-        />
-        {fileName && <div className="video-filename">{fileName}</div>}
-      </div>
-    </div>
+      <video
+        src={`${src}#t=0.1`}
+        poster={poster}
+        muted
+        playsInline
+        preload="metadata"
+        tabIndex={-1}
+        onLoadedMetadata={(e) => {
+          const v = e.currentTarget;
+          if (v.videoWidth && v.videoHeight) {
+            knownRatios.set(src, v.videoWidth / v.videoHeight);
+            setRatio(v.videoWidth / v.videoHeight);
+          }
+          if (Number.isFinite(v.duration)) setDuration(v.duration);
+        }}
+      />
+      <span className="mp-play-circle">
+        <PlayIcon playing={false} size={24} />
+      </span>
+      {duration > 0 && <span className="video-thumb-time">{formatClock(duration)}</span>}
+    </button>
   );
 }

@@ -709,3 +709,16 @@ export async function RestartActivityMonitor(): Promise<{ status: ActivityMonito
   }
 }
 
+/**
+ * Fullscreen for a page element. WebView2 only stretches an element to the
+ * app window, so on desktop the window itself goes fullscreen.
+ */
+export function SetWindowFullscreen(on: boolean, element: HTMLElement | null): void {
+  if (isWailsRuntime) {
+    if (on) WailsRuntime.WindowFullscreen();
+    else WailsRuntime.WindowUnfullscreen();
+    return;
+  }
+  if (on) element?.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}

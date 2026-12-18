@@ -1,6 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { Activity, Clock, Cpu, Refresh, ShieldTick, CloseCircle, Export } from "iconsax-react";
 import { API_URL } from "../../lib/api";
 import {
   ActivityMonitorStatus,
@@ -11,6 +10,7 @@ import {
   BrowserOpenURL,
   isWailsRuntime,
 } from "../../platform/bridge";
+import { Group, Row, SwitchRow } from "./SettingsParts";
 
 const EMPTY: ActivityMonitorStatus = {
   installed: false,
@@ -28,12 +28,6 @@ function stateLabel(status: ActivityMonitorStatus) {
   if (status.installed) return "Installed · stopped";
   if (status.state === "not_installed") return "Not installed";
   return status.state || "Unknown";
-}
-
-function stateColor(status: ActivityMonitorStatus) {
-  if (status.running) return "#22c55e";
-  if (status.installed) return "#f59e0b";
-  return "#94a3b8";
 }
 
 export function ActivityMonitorSection() {
@@ -114,151 +108,48 @@ export function ActivityMonitorSection() {
   const enabled = status.installed;
 
   return (
-    <div style={{ marginTop: 18 }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          padding: "12px 14px",
-          borderRadius: 12,
-          border: "1px solid rgba(148,163,184,0.22)",
-          background: "rgba(148,163,184,0.06)",
+    <Group title="Activity monitoring">
+      <SwitchRow
+        label="Track activity"
+        hint="Records the active app, window title and idle time every 15 seconds, even when the app is closed"
+        checked={enabled}
+        disabled={busy}
+        onChange={() => {
+          if (!busy) void (enabled ? handleDisable() : handleEnable());
         }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <Activity size="18" variant="Bulk" color="#6366f1" />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>Activity monitoring</div>
-            <div style={{ fontSize: 12, opacity: 0.7 }}>
-              Tracks active app, window title and idle time every 15s, even when the app is closed.
-            </div>
-          </div>
-        </div>
-
-        <label className="toggle-switch" style={{ flexShrink: 0 }}>
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={busy}
-            onChange={() => {
-              if (busy) return;
-              void (enabled ? handleDisable() : handleEnable());
-            }}
-          />
-          <span className="toggle-slider" />
-        </label>
-      </div>
-
+      />
       {loaded && (
-        <div
-          style={{
-            marginTop: 8,
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: 10,
-            fontSize: 12,
-            opacity: 0.85,
-          }}
+        <Row
+          label={
+            <span className={`st-status${status.running ? " ok" : enabled ? " warn" : ""}`}>
+              {stateLabel(status)}
+            </span>
+          }
+          hint={
+            status.error ||
+            `${status.hasAuth ? "Authorized" : "Sign in to sync"}, ${status.queued} queued`
+          }
         >
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <span
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: 999,
-                background: stateColor(status),
-                display: "inline-block",
-              }}
-            />
-            {stateLabel(status)}
-          </span>
-
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-            <Clock size="13" variant="Linear" />
-            {status.queued} queued
-          </span>
-
-          {!status.hasAuth && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#f59e0b" }}>
-              <CloseCircle size="13" variant="Linear" />
-              Sign in to sync
-            </span>
-          )}
-
-          {status.hasAuth && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#22c55e" }}>
-              <ShieldTick size="13" variant="Linear" />
-              Authorized
-            </span>
-          )}
-
-          {status.installed && (
+          {enabled && (
             <button
               type="button"
+              className="st-btn"
               onClick={() => void handleRestart()}
               disabled={busy}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-                background: "transparent",
-                border: "1px solid rgba(148,163,184,0.35)",
-                borderRadius: 8,
-                padding: "3px 8px",
-                color: "inherit",
-                cursor: busy ? "default" : "pointer",
-              }}
+              title={status.lastLog || undefined}
             >
-              <Refresh size="13" variant="Linear" />
               Restart
             </button>
           )}
-
           <button
             type="button"
+            className="st-btn"
             onClick={() => BrowserOpenURL(`${API_URL}/monitor`)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-              background: "transparent",
-              border: "1px solid rgba(148,163,184,0.35)",
-              borderRadius: 8,
-              padding: "3px 8px",
-              color: "inherit",
-              cursor: "pointer",
-            }}
           >
-            <Export size="13" variant="Linear" />
             View history
           </button>
-        </div>
+        </Row>
       )}
-
-      {status.error && (
-        <div style={{ marginTop: 6, fontSize: 12, color: "#ef4444" }}>{status.error}</div>
-      )}
-
-      {loaded && status.lastLog && (
-        <div
-          style={{
-            marginTop: 6,
-            fontSize: 11,
-            opacity: 0.55,
-            fontFamily: "monospace",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-          title={status.lastLog}
-        >
-          <Cpu size="11" variant="Linear" style={{ marginRight: 5, verticalAlign: "-1px" }} />
-          {status.lastLog}
-        </div>
-      )}
-    </div>
+    </Group>
   );
 }

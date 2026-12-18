@@ -2,30 +2,19 @@ import React, { useState, useRef, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import QRCode from "qrcode";
 import {
-  Mobile,
   Android,
-  ScanBarcode,
-  Copy,
-  Setting2,
-  Monitor,
-  Notification,
-  VolumeHigh,
-  Music,
-  RotateLeft,
-  CallCalling,
   Call,
-  Colorfilter,
-  Image as ImageIcon,
-  Lock,
-  ShieldSecurity,
-  Global,
-  Refresh,
-  Shield,
-  RefreshCircle,
-  Code,
-  Play,
-  TickCircle,
   CloseCircle,
+  Code,
+  Colorfilter,
+  Global,
+  Mobile,
+  Play,
+  Refresh,
+  RefreshCircle,
+  Setting2,
+  ShieldSecurity,
+  TickCircle,
 } from "iconsax-react";
 import { api, API_URL } from "../../lib/api";
 import { DEFAULT_RINGTONE_URL } from "../../lib/callSounds";
@@ -55,6 +44,18 @@ import {
   computeDarkBubbleMine,
 } from "../../utils/formatters";
 import { ActivityMonitorSection } from "./ActivityMonitorSection";
+import { Group, Row, SwitchRow } from "./SettingsParts";
+
+type SettingsTab =
+  | "general"
+  | "design"
+  | "call"
+  | "security"
+  | "network"
+  | "updates"
+  | "mobile"
+  | "developer";
+
 export interface IceProbeResult {
   url: string;
   ok: boolean;
@@ -198,31 +199,6 @@ const TELEGRAM_ACCENTS = [
   "#a855f7",
   "#ec4899",
   "#64748b",
-];
-
-const ACCENT_COLOR_PRESETS = [
-  "#0e7c66",
-  "#3b82f6",
-  "#f97316",
-  "#ef4444",
-  "#a855f7",
-  "#22c55e",
-];
-const LAYOUT_COLOR_PRESETS = [
-  "#1e2c3a",
-  "#22313f",
-  "#2a2438",
-  "#1f2937",
-  "#14213d",
-  "#102a43",
-];
-const TEXT_COLOR_PRESETS = [
-  "#e1e8ef",
-  "#f1f5f9",
-  "#fde68a",
-  "#d1fae5",
-  "#e9d5ff",
-  "#fbcfe8",
 ];
 
 export interface SettingsModalProps {
@@ -414,9 +390,7 @@ export function SettingsModal(props: SettingsModalProps) {
   } = props;
 
   // Internal tab state
-  const [settingsCategory, setSettingsCategory] = useState<
-    "general" | "call" | "design" | "security" | "mobile" | "developer"
-  >(() => props.initialCategory || "general");
+  const [settingsCategory, setSettingsCategory] = useState<SettingsTab>(() => props.initialCategory || "general");
 
   // Mobile APK & QR state
   const [mobileQrUrl, setMobileQrUrl] = useState<string>("");
@@ -464,21 +438,19 @@ export function SettingsModal(props: SettingsModalProps) {
       setSettingsCategory("developer");
       return;
     }
-    setDeveloperTapCount((prev) => {
-      const next = prev + 1;
-      if (next >= 3) {
-        setDeveloperUnlocked(true);
-        localStorage.setItem("dev_unlocked", "true");
-        setSettingsCategory("developer");
-        toast.success(
-          "Developer mode faollashdi! Endi istalgan joyda Alt+Shift+D yoki Ctrl+Shift+D bosib element tanlashingiz mumkin.",
-          { duration: 5000 }
-        );
-        return 0;
-      }
-      return next;
-    });
-  }, [developerUnlocked]);
+    if (developerTapCount + 1 < 3) {
+      setDeveloperTapCount(developerTapCount + 1);
+      return;
+    }
+    setDeveloperTapCount(0);
+    setDeveloperUnlocked(true);
+    localStorage.setItem("dev_unlocked", "true");
+    setSettingsCategory("developer");
+    toast.success(
+      "Developer mode faollashdi! Endi istalgan joyda Alt+Shift+D yoki Ctrl+Shift+D bosib element tanlashingiz mumkin.",
+      { duration: 5000 },
+    );
+  }, [developerUnlocked, developerTapCount]);
 
   const [newPasscode, setNewPasscode] = useState("");
   const [confirmPasscode, setConfirmPasscode] = useState("");
@@ -635,9 +607,24 @@ export function SettingsModal(props: SettingsModalProps) {
   const ringtoneFileInputRef = useRef<HTMLInputElement>(null);
   const dialToneFileInputRef = useRef<HTMLInputElement>(null);
   const themeProfileImportInputRef = useRef<HTMLInputElement>(null);
+  const backgroundInputRef = useRef<HTMLInputElement>(null);
 
   // ICE Probing state
   const [iceProbing, setIceProbing] = useState(false);
+  const [preferP2P, setPreferP2P] = useState(
+    () => localStorage.getItem("webrtc_force_relay") !== "true",
+  );
+
+  useEffect(() => {
+    if (!isOpen || isInline) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      onClose();
+      setProxyLoaded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, isInline, onClose]);
 
   if (!isOpen) return null;
 
@@ -673,2195 +660,1081 @@ export function SettingsModal(props: SettingsModalProps) {
     }
   };
 
-  const content = (
+  const closeWindow = () => {
+    onClose();
+    setProxyLoaded(false);
+  };
+
+  const saveProxy = async (message: string) => {
+    setProxySaving(true);
+    try {
+      await SaveProxyConfig({
+        enabled: proxyEnabled,
+        type: proxyType,
+        host: proxyHost.trim(),
+        port: proxyPort.trim(),
+      });
+      toast.success(message);
+      return true;
+    } catch {
+      toast.error("Failed to save proxy config");
+      return false;
+    } finally {
+      setProxySaving(false);
+    }
+  };
+
+  const tabs: { id: SettingsTab; label: string; icon: typeof Setting2 }[] = [
+    { id: "general", label: "General", icon: Setting2 },
+    { id: "design", label: "Design", icon: Colorfilter },
+    { id: "call", label: "Calls", icon: Call },
+    { id: "security", label: "Security", icon: ShieldSecurity },
+    { id: "network", label: "Network", icon: Global },
+    { id: "updates", label: "Updates", icon: RefreshCircle },
+    { id: "mobile", label: "Mobile app", icon: Mobile },
+  ];
+  if (developerUnlocked) tabs.push({ id: "developer", label: "Developer", icon: Code });
+  const activeTab = tabs.find((t) => t.id === settingsCategory) ?? tabs[0];
+
+  const colorPickers: [string, string, (val: string) => void, string][] = [
+    ["Panellar", themeLayoutColor, setThemeLayoutColor, "#1e2c3a"],
+    ["Asosiy fon", themeBackgroundColor, setThemeBackgroundColor, "#17212b"],
+    ["Matn", themeTextColor, setThemeTextColor, "#d4d4d8"],
+    ["Qidiruv va xabar maydoni", themeInputColor, setThemeInputColor, "#17212b"],
+  ];
+
+  const general = (
     <>
-      <div className={isInline ? "mobile-tab-header" : "settings-header"}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Setting2 size="22" variant="Bold" color="currentColor" />
-          <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Settings</h3>
-        </div>
-        {!isInline && (
-          <button
-            className="settings-close"
-            onClick={() => {
-              onClose();
-              setProxyLoaded(false);
+      {isWails && (
+        <Group title="Startup">
+          <SwitchRow
+            label="Launch at startup"
+            checked={startupEnabled}
+            onChange={() => void toggleStartup()}
+          />
+          <SwitchRow
+            label="Start minimized to tray"
+            checked={launchMinimizedOnStartup}
+            onChange={() => void toggleLaunchMinimizedOnStartup()}
+          />
+          <SwitchRow
+            label="Close to tray"
+            hint="Closing the window keeps the app running"
+            checked={closeToTray}
+            onChange={async () => {
+              const next = !closeToTray;
+              setCloseToTray(next);
+              localStorage.setItem("close_to_tray", String(next));
+              await SetCloseToTray(next);
+              toast.success(next ? "Close to tray enabled" : "App will fully close");
             }}
-            aria-label="Close"
-            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
-          >
-            <CloseCircle size="20" variant="Linear" color="currentColor" />
-          </button>
-        )}
-      </div>
-
-      <div className="settings-tabs">
-        <button
-          className={`settings-tab-btn${settingsCategory === "general" ? " active" : ""}`}
-          onClick={() => setSettingsCategory("general")}
-          type="button"
-        >
-          General
-        </button>
-        <button
-          className={`settings-tab-btn${settingsCategory === "design" ? " active" : ""}`}
-          onClick={() => setSettingsCategory("design")}
-          type="button"
-        >
-          Design
-        </button>
-        <button
-          className={`settings-tab-btn${settingsCategory === "call" ? " active" : ""}`}
-          onClick={() => setSettingsCategory("call")}
-          type="button"
-        >
-          Call
-        </button>
-        <button
-          className={`settings-tab-btn${settingsCategory === "security" ? " active" : ""}`}
-          onClick={() => setSettingsCategory("security")}
-          type="button"
-        >
-          Security
-        </button>
-        <button
-          className={`settings-tab-btn${settingsCategory === "mobile" ? " active" : ""}`}
-          onClick={() => setSettingsCategory("mobile")}
-          type="button"
-        >
-          Mobile
-        </button>
-        {developerUnlocked && (
-          <button
-            className={`settings-tab-btn${settingsCategory === "developer" ? " active" : ""}`}
-            onClick={() => setSettingsCategory("developer")}
-            type="button"
-          >
-            Developer
-          </button>
-        )}
-      </div>
-
-      <div className="settings-section">
-        {settingsCategory === "general" && (
-          <>
-            {/* Startup on Windows */}
-            {isWails && (
-              <div className="settings-row">
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                  <Monitor size="16" variant="Linear" /> Launch at startup
-                </span>
-                <label className="toggle-switch">
-                  <input
-                    type="checkbox"
-                    checked={startupEnabled}
-                    onChange={toggleStartup}
-                  />
-                  <span className="toggle-slider" />
-                </label>
-              </div>
-            )}
-
-            {isWails && (
-              <div className="settings-row">
-                <span>Start minimized to tray</span>
-                <label className="toggle-switch">
-                  <input
-                    type="checkbox"
-                    checked={launchMinimizedOnStartup}
-                    onChange={() => {
-                      void toggleLaunchMinimizedOnStartup();
-                    }}
-                  />
-                  <span className="toggle-slider" />
-                </label>
-              </div>
-            )}
-
-            {isWails && <ActivityMonitorSection />}
-
-            {/* Close to tray / Pin to taskbar */}
-            {isWails && (
-              <div className="settings-row">
-                <span>Close to tray</span>
-                <label className="toggle-switch">
-                  <input
-                    type="checkbox"
-                    checked={closeToTray}
-                    onChange={async () => {
-                      const next = !closeToTray;
-                      setCloseToTray(next);
-                      localStorage.setItem("close_to_tray", String(next));
-                      await SetCloseToTray(next);
-                      toast.success(
-                        next
-                          ? "Close to tray enabled"
-                          : "App will fully close",
-                      );
-                    }}
-                  />
-                  <span className="toggle-slider" />
-                </label>
-              </div>
-            )}
-
-            {isWails && (
-              <div className="settings-row">
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                  <Notification size="16" variant="Linear" /> Notification corner
-                </span>
-                <select
-                  value={toastPosition}
-                  onChange={async (e) => {
-                    const next = e.target.value as
-                      | "bottom-left"
-                      | "bottom-right";
-                    setToastPositionState(next);
-                    const ok = await SetToastPosition(next);
-                    if (ok) {
-                      toast.success("Notification corner saved");
-                    } else {
-                      toast.error("Could not save corner");
-                    }
-                  }}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: 8,
-                    border: "1px solid var(--line)",
-                    background: "var(--panel-hover)",
-                    color: "var(--text)",
-                    fontSize: 13,
-                  }}
-                >
-                  <option value="bottom-left">Bottom left</option>
-                  <option value="bottom-right">Bottom right</option>
-                </select>
-              </div>
-            )}
-
-            {/* Smooth Caret Animation */}
-            <div className="settings-row">
-              <span>Smooth caret animation</span>
-              <label className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={smoothCaret}
-                  onChange={() => {
-                    const next = !smoothCaret;
-                    setSmoothCaret(next);
-                    localStorage.setItem("smooth_caret", String(next));
-                  }}
-                />
-                <span className="toggle-slider" />
-              </label>
-            </div>
-
-            {/* Cursor Blinking */}
-            <div className="settings-row">
-              <span>Cursor blinking</span>
-              <label className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={cursorBlink}
-                  onChange={() => {
-                    const next = !cursorBlink;
-                    setCursorBlink(next);
-                    localStorage.setItem("cursor_blink", String(next));
-                  }}
-                />
-                <span className="toggle-slider" />
-              </label>
-            </div>
-
-            {/* Send Sound */}
-            <div className="settings-row">
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <VolumeHigh size="16" variant="Linear" /> Message send sound
-              </span>
-              <label className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={sendSound}
-                  onChange={() => {
-                    const next = !sendSound;
-                    setSendSound(next);
-                    localStorage.setItem("send_sound", String(next));
-                  }}
-                />
-                <span className="toggle-slider" />
-              </label>
-            </div>
-          </>
-        )}
-
-        {settingsCategory === "call" && (
-          <>
-            <div
-              className="settings-row"
-              style={{
-                alignItems: "flex-start",
-                flexDirection: "column",
-                gap: 10,
-              }}
-            >
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <Music size="16" variant="Linear" /> Incoming call ringtone
-              </span>
-              <small
-                style={{
-                  color: "var(--text)",
-                  opacity: 0.72,
-                  lineHeight: 1.5,
-                }}
-              >
-                Server ringtone: {ringtoneLabel || "Server ringtone"}
-              </small>
-              <small
-                style={{
-                  color: "var(--text)",
-                  opacity: 0.72,
-                  lineHeight: 1.5,
-                }}
-              >
-                Active source:{" "}
-                {ringtoneUrl === DEFAULT_RINGTONE_URL
-                  ? "server default"
-                  : ringtoneUrl}
-              </small>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  className="settings-btn primary"
-                  type="button"
-                  onClick={() => {
-                    void useServerRingtone();
-                  }}
-                  disabled={ringtoneUploading}
-                >
-                  Download server ringtone
-                </button>
-                <button
-                  className="settings-btn"
-                  type="button"
-                  onClick={() => ringtoneFileInputRef.current?.click()}
-                  disabled={ringtoneUploading}
-                >
-                  {ringtoneUploading
-                    ? "Uploading..."
-                    : "Upload own ringtone"}
-                </button>
-                <button
-                  className="settings-btn"
-                  type="button"
-                  onClick={previewRingtone}
-                >
-                  Preview
-                </button>
-                <button
-                  className="settings-btn danger"
-                  type="button"
-                  onClick={resetCustomRingtone}
-                >
-                  Reset
-                </button>
-              </div>
-              <input
-                ref={ringtoneFileInputRef}
-                type="file"
-                accept="audio/*"
-                style={{ display: "none" }}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (!file) return;
-                  await handleRingtoneUpload(file);
-                }}
-              />
-            </div>
-
-            <div
-              className="settings-row"
-              style={{
-                alignItems: "flex-start",
-                flexDirection: "column",
-                gap: 10,
-              }}
-            >
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <CallCalling size="16" variant="Linear" /> Outgoing call tone
-              </span>
-              <small
-                style={{
-                  color: "var(--text)",
-                  opacity: 0.72,
-                  lineHeight: 1.5,
-                }}
-              >
-                Active source:{" "}
-                {dialToneUrl
-                  ? dialToneLabel || dialToneUrl
-                  : "Default dial tone"}
-              </small>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  className="settings-btn"
-                  type="button"
-                  onClick={() => dialToneFileInputRef.current?.click()}
-                  disabled={dialToneUploading}
-                >
-                  {dialToneUploading
-                    ? "Uploading..."
-                    : "Upload own outgoing tone"}
-                </button>
-                <button
-                  className="settings-btn"
-                  type="button"
-                  onClick={previewDialTone}
-                >
-                  Preview
-                </button>
-                <button
-                  className="settings-btn danger"
-                  type="button"
-                  onClick={resetCustomDialTone}
-                >
-                  Reset
-                </button>
-              </div>
-              <input
-                ref={dialToneFileInputRef}
-                type="file"
-                accept="audio/*"
-                style={{ display: "none" }}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (!file) return;
-                  await handleDialToneUpload(file);
-                }}
-              />
-            </div>
-
-            {/* ── AVTO-JAVOBGICH SECTION ── */}
-            <div
-              className="settings-row"
-              style={{
-                alignItems: "flex-start",
-                flexDirection: "column",
-                gap: 10,
-                borderTop: "1px solid rgba(255,255,255,0.08)",
-                paddingTop: 16,
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  width: "100%",
-                }}
-              >
-                <div>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
-                    <Call size="16" variant="Linear" /> Avto-javobgich (Kutish rejimi)
-                  </span>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      opacity: 0.72,
-                      marginTop: 2,
-                      lineHeight: 1.4,
-                    }}
-                  >
-                    Zarur ish bilan uzoqlashganingizda, kutayotgan do'stlaringizga Microsoft O'zbekcha Sardor ovozi bilan avto javob beradi
-                  </div>
-                </div>
-                {autoAnswerConfig?.enabled && (
-                  <span
-                    style={{
-                      fontSize: 11,
-                      background: "#22c55e",
-                      color: "#fff",
-                      padding: "2px 8px",
-                      borderRadius: 10,
-                      fontWeight: 700,
-                    }}
-                  >
-                    FAOL
-                  </span>
-                )}
-              </div>
-              <button
-                className="settings-btn primary"
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenAutoAnswer?.();
-                }}
-                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-              >
-                <Setting2 size="15" variant="Linear" /> Avto-javobgich sozlamalarini ochish
-              </button>
-            </div>
-          </>
-        )}
-
-        {settingsCategory === "design" && (
-          <>
-            {/* ── TELEGRAM-STYLE CHAT SETTINGS & THEMES ── */}
-            <div
-              className="settings-row"
-              style={{
-                alignItems: "flex-start",
-                flexDirection: "column",
-                gap: 14,
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  width: "100%",
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 14,
-                    fontWeight: 600,
-                    color: "var(--text-primary, #f8fafc)",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 8,
-                  }}
-                >
-                  <Colorfilter size="16" variant="Linear" /> Mavzular (Themes)
-                </span>
-                <span style={{ fontSize: 12, color: "var(--muted)" }}>
-                  Jonli ko'rinish
-                </span>
-              </div>
-
-              {/* 4 Telegram Theme Cards */}
-              <div className="tg-theme-cards-grid">
-                {TELEGRAM_THEMES.map((theme) => {
-                  const isSelected =
-                    themeBackgroundColor.toLowerCase() ===
-                    theme.backgroundColor.toLowerCase() &&
-                    themeLayoutColor.toLowerCase() ===
-                    theme.layoutColor.toLowerCase();
-                  return (
-                    <button
-                      key={theme.id}
-                      type="button"
-                      className={`tg-theme-card${isSelected ? " active" : ""}`}
-                      onClick={() => {
-                        setThemeBackgroundColor(theme.backgroundColor);
-                        setThemeLayoutColor(theme.layoutColor);
-                        setThemeTextColor(theme.textColor);
-                        setThemeInputColor(theme.inputColor);
-                        setThemeAccentColor(theme.accentColor);
-                        toast.success(`${theme.name} mavzusi tanlandi!`);
-                      }}
-                    >
-                      <div
-                        className="tg-theme-preview-box"
-                        style={{ background: theme.previewBg }}
-                      >
-                        <div
-                          className="tg-mini-bubble tg-mini-incoming"
-                          style={{ background: theme.previewIncoming }}
-                        />
-                        <div
-                          className="tg-mini-bubble tg-mini-outgoing"
-                          style={{ background: theme.previewOutgoing }}
-                        />
-                        <div className="tg-mini-radio" />
-                      </div>
-                      <span className="tg-theme-card-name">
-                        {theme.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Accent Color Swatches Row */}
-              <div style={{ width: "100%", marginTop: 4 }}>
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: "var(--muted)",
-                    marginBottom: 8,
-                  }}
-                >
-                  Aksent ranglari (Accent colors):
-                </div>
-                <div className="tg-accent-swatches-row">
-                  {TELEGRAM_ACCENTS.map((color) => (
-                    <button
-                      key={`accent-${color}`}
-                      type="button"
-                      className={`tg-accent-swatch${themeAccentColor.toLowerCase() === color.toLowerCase() ? " active" : ""}`}
-                      style={{ background: color }}
-                      onClick={() => setThemeAccentColor(color)}
-                      title={color}
-                    />
-                  ))}
-                  <label
-                    className="tg-accent-swatch"
-                    style={{
-                      background: themeAccentColor,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      cursor: "pointer",
-                    }}
-                    title="Boshqa rang tanlash"
-                  >
-                    <Colorfilter size={14} variant="Linear" color="#ffffff" />
-                    <input
-                      type="color"
-                      value={themeAccentColor}
-                      onChange={(e) =>
-                        setThemeAccentColor(
-                          normalizeHexColor(e.target.value, "#0088cc"),
-                        )
-                      }
-                      style={{
-                        opacity: 0,
-                        position: "absolute",
-                        inset: 0,
-                        pointerEvents: "none",
-                      }}
-                    />
-                  </label>
-                </div>
-              </div>
-
-              {/* Live Chat Example Box (Interactive Real-time Preview) */}
-              <div
-                className="tg-live-chat-preview"
-                style={{
-                  backgroundColor: themeBackgroundColor,
-                  backgroundImage: chatBackgroundImage
-                    ? `url(${chatBackgroundImage})`
-                    : "none",
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                }}
-              >
-                <div
-                  className="tg-preview-bubble tg-preview-incoming"
-                  style={{
-                    background: themeLayoutColor,
-                    color: themeTextColor,
-                  }}
-                >
-                  <span>Salom! Telegram dizayniga o'tdikmi?</span>
-                  <span
-                    className="tg-preview-time"
-                    style={{ color: themeTextColor }}
-                  >
-                    17:15
-                  </span>
-                </div>
-
-                <div
-                  className="tg-preview-bubble tg-preview-outgoing"
-                  style={{
-                    background: computeDarkBubbleMine(themeAccentColor, themeLayoutColor),
-                    color: themeTextColor,
-                  }}
-                >
-                  <span>
-                    Ha! Ranglar va fonlar real vaqtda jonli o'zgaryapti 🚀
-                  </span>
-                  <span
-                    className="tg-preview-time"
-                    style={{ color: "rgba(212, 212, 216, 0.75)" }}
-                  >
-                    17:16 ✓✓
-                  </span>
-                </div>
-              </div>
-
-              {/* Collapsible custom color adjustments */}
-              <details style={{ width: "100%", marginTop: 4 }}>
-                <summary
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 500,
-                    color: "var(--muted)",
-                    cursor: "pointer",
-                    userSelect: "none",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                  }}
-                >
-                  <Setting2 size={14} variant="Linear" />
-                  Boshqa ranglarni sozlash (Kengaytirilgan)...
-                </summary>
-                <div
-                  style={{
-                    marginTop: 10,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 10,
-                  }}
-                >
-                  <div className="settings-color-inline-pickers">
-                    <label className="settings-color-picker-wrap">
-                      <span>Panellar (Layout)</span>
-                      <input
-                        type="color"
-                        value={themeLayoutColor}
-                        onChange={(e) =>
-                          setThemeLayoutColor(
-                            normalizeHexColor(e.target.value, "#1e2c3a"),
-                          )
-                        }
-                      />
-                    </label>
-                    <label className="settings-color-picker-wrap">
-                      <span>Asosiy fon</span>
-                      <input
-                        type="color"
-                        value={themeBackgroundColor}
-                        onChange={(e) =>
-                          setThemeBackgroundColor(
-                            normalizeHexColor(e.target.value, "#17212b"),
-                          )
-                        }
-                      />
-                    </label>
-                    <label className="settings-color-picker-wrap">
-                      <span>Matn rangi</span>
-                      <input
-                        type="color"
-                        value={themeTextColor}
-                        onChange={(e) =>
-                          setThemeTextColor(
-                            normalizeHexColor(e.target.value, "#d4d4d8"),
-                          )
-                        }
-                      />
-                    </label>
-                    <label className="settings-color-picker-wrap">
-                      <span>Qidiruv/xabar maydoni</span>
-                      <input
-                        type="color"
-                        value={themeInputColor}
-                        onChange={(e) =>
-                          setThemeInputColor(
-                            normalizeHexColor(e.target.value, "#17212b"),
-                          )
-                        }
-                      />
-                    </label>
-                  </div>
-                </div>
-              </details>
-
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  className="settings-btn"
-                  type="button"
-                  onClick={() => {
-                    setThemeAccentColor("#0e7c66");
-                    setThemeLayoutColor("#1e2c3a");
-                    setThemeTextColor("#d4d4d8");
-                    setThemeBackgroundColor("#17212b");
-                    setThemeInputColor("#17212b");
-                    toast.success(
-                      "Theme ranglari default holatga qaytdi",
-                    );
-                  }}
-                >
-                  Reset theme colors
-                </button>
-                <input
-                  type="text"
-                  className="theme-profile-name-input"
-                  placeholder="Profile name (masalan: Night Ocean)"
-                  value={themeProfileName}
-                  onChange={(e) =>
-                    setThemeProfileName(e.target.value.slice(0, 60))
-                  }
-                />
-                <button
-                  className="settings-btn primary"
-                  type="button"
-                  onClick={saveCurrentThemeProfileLocally}
-                >
-                  Save local
-                </button>
-                <button
-                  className="settings-btn"
-                  type="button"
-                  onClick={exportThemeProfilesToFile}
-                >
-                  Export JSON
-                </button>
-                <button
-                  className="settings-btn"
-                  type="button"
-                  onClick={() =>
-                    themeProfileImportInputRef.current?.click()
-                  }
-                >
-                  Import JSON
-                </button>
-                <button
-                  className="settings-btn primary"
-                  type="button"
-                  onClick={shareCurrentThemeProfile}
-                  disabled={themeProfilesSharing}
-                >
-                  {themeProfilesSharing
-                    ? "Sharing..."
-                    : "Share community"}
-                </button>
-              </div>
-
-              <input
-                ref={themeProfileImportInputRef}
-                type="file"
-                accept="application/json,.json"
-                style={{ display: "none" }}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  await importThemeProfilesFromFile(file);
-                  e.currentTarget.value = "";
-                }}
-              />
-
-              {localThemeProfiles.length > 0 && (
-                <div className="theme-profile-list-wrap">
-                  <span className="settings-color-label">
-                    Saved local profiles ({localThemeProfiles.length})
-                  </span>
-                  <div className="theme-profile-list">
-                    {localThemeProfiles.slice(0, 20).map((profile) => (
-                      <div
-                        className="theme-profile-card"
-                        key={profile.id}
-                      >
-                        <div className="theme-profile-main">
-                          <strong>{profile.name}</strong>
-                          <small>
-                            {new Date(profile.createdAt).toLocaleString()}
-                          </small>
-                          <div className="theme-profile-swatches">
-                            {Object.values(profile.palette).map(
-                              (color, idx) => (
-                                <span
-                                  key={`${profile.id}-${idx}`}
-                                  style={{ background: color }}
-                                />
-                              ),
-                            )}
-                          </div>
-                        </div>
-                        <div className="theme-profile-actions">
-                          <button
-                            className="settings-btn"
-                            type="button"
-                            onClick={() => {
-                              applyThemePalette(profile.palette);
-                              toast.success(`Applied: ${profile.name}`);
-                            }}
-                          >
-                            Apply
-                          </button>
-                          <button
-                            className="settings-btn danger"
-                            type="button"
-                            onClick={() => {
-                              setLocalThemeProfiles((prev) =>
-                                prev.filter((p) => p.id !== profile.id),
-                              );
-                              toast.success("Profile o'chirildi");
-                            }}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="theme-profile-list-wrap">
-                <span className="settings-color-label">
-                  Community profiles{" "}
-                  {themeProfilesLoading
-                    ? "(loading...)"
-                    : `(${communityThemeProfiles.length})`}
-                </span>
-                <div className="theme-profile-list">
-                  {communityThemeProfiles.slice(0, 30).map((profile) => (
-                    <div className="theme-profile-card" key={profile.id}>
-                      <div className="theme-profile-main">
-                        <strong>{profile.name}</strong>
-                        <small>
-                          by {profile.author.displayName}
-                          {profile.author.username
-                            ? ` (@${profile.author.username})`
-                            : ""}
-                        </small>
-                        <div className="theme-profile-swatches">
-                          {[
-                            profile.accentColor,
-                            profile.layoutColor,
-                            profile.textColor,
-                            profile.backgroundColor,
-                            profile.inputColor,
-                          ].map((color, idx) => (
-                            <span
-                              key={`${profile.id}-c-${idx}`}
-                              style={{ background: color }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                      <div className="theme-profile-actions">
-                        <button
-                          className="settings-btn"
-                          type="button"
-                          onClick={() => {
-                            applyThemePalette({
-                              accentColor: profile.accentColor,
-                              layoutColor: profile.layoutColor,
-                              textColor: profile.textColor,
-                              backgroundColor: profile.backgroundColor,
-                              inputColor: profile.inputColor,
-                            });
-                            toast.success(
-                              `Applied community: ${profile.name}`,
-                            );
-                          }}
-                        >
-                          Apply
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  {!themeProfilesLoading &&
-                    communityThemeProfiles.length === 0 && (
-                      <small style={{ color: "var(--muted)" }}>
-                        Hozircha community profile yo'q.
-                      </small>
-                    )}
-                </div>
-              </div>
-
-              <small style={{ color: "var(--muted)", fontSize: 12 }}>
-                Ranglarni local saqlash, JSON import/export va community
-                share/apply qilish mumkin.
-              </small>
-            </div>
-
-            <div
-              className="settings-row"
-              style={{
-                alignItems: "flex-start",
-                flexDirection: "column",
-                gap: 8,
-              }}
-            >
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <ImageIcon size="16" variant="Linear" /> Chat background image
-              </span>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <label
-                  className="settings-btn primary"
-                  style={{ cursor: "pointer" }}
-                >
-                  Choose image
-                  <input
-                    type="file"
-                    accept="image/*"
-                    style={{ display: "none" }}
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      try {
-                        const rawDataUrl = await readFileAsDataUrl(file);
-                        const optimizedDataUrl =
-                          await compressImageDataUrl(rawDataUrl);
-                        setChatBackgroundImage(optimizedDataUrl);
-                        toast.success("Chat background updated");
-                      } catch {
-                        toast.error("Could not set background image");
-                      } finally {
-                        e.currentTarget.value = "";
-                      }
-                    }}
-                  />
-                </label>
-                <button
-                  className="settings-btn"
-                  disabled={!chatBackgroundImage}
-                  onClick={() => {
-                    setChatBackgroundImage("");
-                    toast.success("Chat background removed");
-                  }}
-                >
-                  Remove image
-                </button>
-              </div>
-              <small style={{ color: "var(--muted)", fontSize: 12 }}>
-                Rasm tanlansa chat oynasi fonida ko'rinadi.
-              </small>
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* App Lock */}
-      {settingsCategory === "security" && (
-        <div className="settings-section">
-          <h4 style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <Lock size="16" variant="Linear" /> App Passcode
-          </h4>
-          {appLockEnabled ? (
-            <div className="settings-row">
-              <span>Passcode is set</span>
-              <button
-                className="settings-btn danger"
-                onClick={handleRemovePasscode}
-              >
-                Remove
-              </button>
-            </div>
-          ) : (
-            <>
-              {!showSetPasscode ? (
-                <button
-                  className="settings-btn primary"
-                  onClick={() => setShowSetPasscode(true)}
-                >
-                  Set Passcode
-                </button>
-              ) : (
-                <div className="settings-passcode-form">
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={PASSCODE_MAX_LENGTH}
-                    placeholder="New passcode (min 4 digits)"
-                    value={newPasscode}
-                    onChange={(e) =>
-                      setNewPasscode(
-                        sanitizePasscodeInput(e.target.value),
-                      )
-                    }
-                  />
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={PASSCODE_MAX_LENGTH}
-                    placeholder="Confirm passcode"
-                    value={confirmPasscode}
-                    onChange={(e) =>
-                      setConfirmPasscode(
-                        sanitizePasscodeInput(e.target.value),
-                      )
-                    }
-                  />
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button
-                      className="settings-btn primary"
-                      onClick={handleSetPasscode}
-                    >
-                      Save
-                    </button>
-                    <button
-                      className="settings-btn"
-                      onClick={() => {
-                        setShowSetPasscode(false);
-                        setNewPasscode("");
-                        setConfirmPasscode("");
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-
-          {/* Auto-lock */}
-          {appLockEnabled && (
-            <>
-              <div className="settings-row" style={{ marginTop: 12 }}>
-                <span>⏱️ Auto-lock when idle</span>
-                <label className="toggle-switch">
-                  <input
-                    type="checkbox"
-                    checked={autoLockEnabled}
-                    onChange={() => {
-                      const next = !autoLockEnabled;
-                      setAutoLockEnabled(next);
-                      localStorage.setItem("auto_lock", String(next));
-                    }}
-                  />
-                  <span className="toggle-slider" />
-                </label>
-              </div>
-              {autoLockEnabled && (
-                <div className="settings-row">
-                  <span style={{ fontSize: 13, color: "var(--muted)" }}>
-                    Lock after (minutes)
-                  </span>
-                  <select
-                    value={autoLockMinutes}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value, 10);
-                      setAutoLockMinutes(val);
-                      localStorage.setItem(
-                        "auto_lock_minutes",
-                        String(val),
-                      );
-                    }}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: 8,
-                      border: "1px solid var(--line)",
-                      background: "var(--panel-hover)",
-                      color: "var(--text)",
-                      fontSize: 13,
-                    }}
-                  >
-                    <option value={1}>1 min</option>
-                    <option value={2}>2 min</option>
-                    <option value={5}>5 min</option>
-                    <option value={10}>10 min</option>
-                    <option value={15}>15 min</option>
-                    <option value={30}>30 min</option>
-                  </select>
-                </div>
-              )}
-            </>
-          )}
-        </div>
+          />
+        </Group>
       )}
 
-      {/* 2FA */}
-      <div className="settings-section">
-        {settingsCategory === "security" && (
-          <>
-            <h4 style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              <ShieldSecurity size="16" variant="Linear" /> Two-Factor Authentication (2FA)
-            </h4>
-            <div className="settings-row">
-              <span>Status</span>
-              {currentUser?.isTwoFAEnabled ? (
-                <span className="badge-on">Enabled</span>
-              ) : (
-                <span className="badge-off">Disabled</span>
-              )}
-            </div>
-            {!currentUser?.isTwoFAEnabled && (
-              <>
-                <button
-                  className="settings-btn primary"
-                  onClick={startTwoFASetup}
-                >
-                  Setup 2FA
-                </button>
-                {twoFAQrDataUrl && (
-                  <img
-                    src={twoFAQrDataUrl}
-                    alt="2FA QR"
-                    className="qr-image"
-                  />
-                )}
-                {twoFAQrDataUrl && (
-                  <div className="settings-passcode-form">
-                    <input
-                      type="text"
-                      placeholder="Authenticator code"
-                      value={twoFASetupCode}
-                      onChange={(e) => setTwoFASetupCode(e.target.value)}
-                    />
-                    <button
-                      className="settings-btn primary"
-                      onClick={enableTwoFA}
-                    >
-                      Enable 2FA
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-            {currentUser?.isTwoFAEnabled && (
-              <div className="settings-passcode-form">
-                <input
-                  type="text"
-                  placeholder="Enter 2FA code"
-                  value={twoFADisableCode}
-                  onChange={(e) => setTwoFADisableCode(e.target.value)}
-                />
-                <button
-                  className="settings-btn danger"
-                  onClick={disableTwoFA}
-                >
-                  Disable 2FA
-                </button>
-              </div>
-            )}
-          </>
+      <Group title="Messages">
+        <SwitchRow
+          label="Message send sound"
+          checked={sendSound}
+          onChange={() => {
+            setSendSound(!sendSound);
+            localStorage.setItem("send_sound", String(!sendSound));
+          }}
+        />
+        <SwitchRow
+          label="Smooth caret animation"
+          checked={smoothCaret}
+          onChange={() => {
+            setSmoothCaret(!smoothCaret);
+            localStorage.setItem("smooth_caret", String(!smoothCaret));
+          }}
+        />
+        <SwitchRow
+          label="Cursor blinking"
+          checked={cursorBlink}
+          onChange={() => {
+            setCursorBlink(!cursorBlink);
+            localStorage.setItem("cursor_blink", String(!cursorBlink));
+          }}
+        />
+        {isWails && (
+          <Row label="Notification corner">
+            <select
+              aria-label="Notification corner"
+              value={toastPosition}
+              onChange={async (e) => {
+                const next = e.target.value as "bottom-left" | "bottom-right";
+                setToastPositionState(next);
+                const ok = await SetToastPosition(next);
+                if (ok) toast.success("Notification corner saved");
+                else toast.error("Could not save corner");
+              }}
+            >
+              <option value="bottom-left">Bottom left</option>
+              <option value="bottom-right">Bottom right</option>
+            </select>
+          </Row>
         )}
+      </Group>
 
-        {/* ── NETWORK INFO ── */}
-        {settingsCategory === "general" && (
-          <>
-            <div
-              style={{
-                borderTop: "1px solid var(--border)",
-                marginTop: 18,
-                paddingTop: 14,
-              }}
-            >
-              <h4 style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <Global size="16" variant="Linear" /> Network
-              </h4>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  marginTop: 6,
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 13,
-                    color: "var(--muted)",
-                    minWidth: 0,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  Public IP:{" "}
-                  {ipLoading ? (
-                    <span style={{ color: "var(--muted)", fontStyle: "italic" }}>
-                      Tekshirilmoqda...
-                    </span>
-                  ) : publicIp ? (
-                    <strong
-                      style={{
-                        color: "var(--text)",
-                        fontFamily: "monospace",
-                      }}
-                    >
-                      {publicIp}
-                    </strong>
-                  ) : publicIpError ? (
-                    <span
-                      title={publicIpError}
-                      style={{ color: "#f59e0b", fontWeight: 500 }}
-                    >
-                      Aniqlanmadi
-                    </span>
-                  ) : (
-                    <strong style={{ color: "var(--text)" }}>—</strong>
-                  )}
-                </span>
-                <button
-                  className="settings-btn primary"
-                  onClick={() => {
-                    void fetchPublicIp();
-                    void fetchZeroTier();
-                  }}
-                  disabled={ipLoading || ztLoading}
-                  title="Qayta tekshirish"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                    minWidth: 36,
-                    padding: "4px 10px",
-                  }}
-                >
-                  {ipLoading || ztLoading ? "..." : <Refresh size="14" variant="Linear" />}
-                </button>
-              </div>
+      {isWails && <ActivityMonitorSection />}
+    </>
+  );
 
-              {/* ZeroTier in Network settings */}
-              <div
-                style={{
-                  marginTop: 12,
-                  padding: "10px 12px",
-                  background: "var(--bg-card, rgba(255,255,255,0.03))",
-                  borderRadius: 10,
-                  border: "1px solid var(--border, rgba(255,255,255,0.06))",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    marginBottom: 8,
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: "var(--text)",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <Global size="15" variant="Linear" /> ZeroTier IP(lar)
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      color:
-                        zerotierNetworks.length > 0
-                          ? "var(--success, #22c55e)"
-                          : "var(--muted)",
-                    }}
-                  >
-                    {zerotierNetworks.length > 0
-                      ? `${zerotierNetworks.length} ta tarmoq ulangan`
-                      : "Ulanmagan"}
-                  </span>
-                </div>
-                {zerotierNetworks.length > 0 ? (
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 6,
-                    }}
-                  >
-                    {zerotierNetworks.map((net) => (
-                      <div
-                        key={net.id || net.ip}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          background: "rgba(0,0,0,0.18)",
-                          padding: "6px 10px",
-                          borderRadius: 8,
-                          gap: 8,
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            minWidth: 0,
-                          }}
-                        >
-                          <span
-                            style={{
-                              fontSize: 12,
-                              fontWeight: 600,
-                              color: "#38bdf8",
-                            }}
-                          >
-                            {net.name || "ZeroTier"}{" "}
-                            <small
-                              style={{ opacity: 0.6, fontWeight: 400 }}
-                            >
-                              ({net.id})
-                            </small>
-                          </span>
-                          <code
-                            style={{
-                              fontSize: 13,
-                              color: "var(--text)",
-                              fontFamily: "monospace",
-                            }}
-                          >
-                            {net.ip || "IP kutilmoqda..."}
-                          </code>
-                        </div>
-                        {net.ip && (
-                          <button
-                            type="button"
-                            className="settings-btn"
-                            onClick={() => {
-                              navigator.clipboard.writeText(net.ip);
-                              toast.success(`${net.ip} nusxalandi!`);
-                            }}
-                            title="IP nusxalash"
-                            style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", fontSize: 12 }}
-                          >
-                            <Copy size="13" variant="Linear" /> Nusxa
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <span
-                    style={{
-                      fontSize: 12,
-                      color: "var(--muted)",
-                      fontStyle: "italic",
-                    }}
-                  >
-                    Hozirda faol ZeroTier tarmog'i topilmadi.
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* ── PROXY SETTINGS ── */}
-            {isWails && (
-              <div
-                style={{
-                  borderTop: "1px solid var(--border)",
-                  marginTop: 18,
-                  paddingTop: 14,
-                }}
-              >
-                <h4 style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                  <Shield size="16" variant="Linear" /> Proxy
-                </h4>
-                <div className="settings-row">
-                  <span>Enable Proxy</span>
-                  <label className="toggle-switch">
-                    <input
-                      type="checkbox"
-                      checked={proxyEnabled}
-                      onChange={() => setProxyEnabled(!proxyEnabled)}
-                    />
-                    <span className="toggle-slider" />
-                  </label>
-                </div>
-                {proxyEnabled && (
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 8,
-                      marginTop: 8,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 13,
-                          color: "var(--muted)",
-                          minWidth: 50,
-                        }}
-                      >
-                        Type:
-                      </span>
-                      <select
-                        value={proxyType}
-                        onChange={(e) => setProxyType(e.target.value)}
-                        style={{
-                          padding: "4px 8px",
-                          borderRadius: 6,
-                          background: "var(--surface-2)",
-                          color: "var(--text)",
-                          border: "1px solid var(--border)",
-                        }}
-                      >
-                        <option value="socks5">SOCKS5</option>
-                        <option value="http">HTTP</option>
-                        <option value="https">HTTPS</option>
-                      </select>
-                    </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 13,
-                          color: "var(--muted)",
-                          minWidth: 50,
-                        }}
-                      >
-                        Host:
-                      </span>
-                      <input
-                        type="text"
-                        placeholder="127.0.0.1 or proxy.example.com"
-                        value={proxyHost}
-                        onChange={(e) => setProxyHost(e.target.value)}
-                        style={{
-                          flex: 1,
-                          padding: "4px 8px",
-                          borderRadius: 6,
-                          background: "var(--surface-2)",
-                          color: "var(--text)",
-                          border: "1px solid var(--border)",
-                        }}
-                      />
-                    </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 13,
-                          color: "var(--muted)",
-                          minWidth: 50,
-                        }}
-                      >
-                        Port:
-                      </span>
-                      <input
-                        type="text"
-                        placeholder="1080"
-                        value={proxyPort}
-                        onChange={(e) =>
-                          setProxyPort(
-                            e.target.value.replace(/\D/g, "").slice(0, 5),
-                          )
-                        }
-                        style={{
-                          width: 80,
-                          padding: "4px 8px",
-                          borderRadius: 6,
-                          background: "var(--surface-2)",
-                          color: "var(--text)",
-                          border: "1px solid var(--border)",
-                        }}
-                      />
-                    </div>
-                    <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
-                      <button
-                        className="settings-btn primary"
-                        disabled={proxySaving || !proxyHost.trim()}
-                        onClick={async () => {
-                          setProxySaving(true);
-                          try {
-                            await SaveProxyConfig({
-                              enabled: proxyEnabled,
-                              type: proxyType,
-                              host: proxyHost.trim(),
-                              port: proxyPort.trim(),
-                            });
-                            toast.success(
-                              "Proxy saved. Restart app to apply.",
-                            );
-                          } catch {
-                            toast.error("Failed to save proxy config");
-                          } finally {
-                            setProxySaving(false);
-                          }
-                        }}
-                      >
-                        {proxySaving ? "Saving..." : "Save Proxy"}
-                      </button>
-                      <button
-                        className="settings-btn"
-                        disabled={proxySaving}
-                        onClick={async () => {
-                          setProxySaving(true);
-                          try {
-                            await SaveProxyConfig({
-                              enabled: proxyEnabled,
-                              type: proxyType,
-                              host: proxyHost.trim(),
-                              port: proxyPort.trim(),
-                            });
-                            toast.success(
-                              "Proxy config saved! Restarting app...",
-                            );
-                            setTimeout(async () => {
-                              try {
-                                await (window as any).go?.main?.App?.RestartApp?.();
-                              } catch { }
-                            }, 600);
-                          } catch {
-                            toast.error("Failed to save proxy config");
-                          } finally {
-                            setProxySaving(false);
-                          }
-                        }}
-                      >
-                        Save & Restart App
-                      </button>
-                    </div>
-                    <span
-                      style={{
-                        fontSize: 11,
-                        color: "var(--muted)",
-                        opacity: 0.7,
-                      }}
-                    >
-                      Proxy applies after app restart
-                    </span>
-                  </div>
-                )}
-                {!proxyEnabled && proxyHost && (
-                  <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                    <button
-                      className="settings-btn"
-                      onClick={async () => {
-                        setProxyHost("");
-                        setProxyPort("");
-                        await SaveProxyConfig({
-                          enabled: false,
-                          type: "socks5",
-                          host: "",
-                          port: "",
-                        });
-                        toast.success(
-                          "Proxy cleared. Restart app to apply.",
-                        );
-                      }}
-                    >
-                      Clear Proxy
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ── UPDATE SECTION ── */}
-            <div
-              style={{
-                borderTop: "1px solid var(--border)",
-                marginTop: 18,
-                paddingTop: 14,
-              }}
-            >
-              <h4 style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <RefreshCircle size="16" variant="Linear" /> Update
-              </h4>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  marginTop: 6,
-                }}
-              >
-                <span style={{ fontSize: 13, color: "var(--muted)" }}>
-                  Current version:{" "}
-                  <strong style={{ color: "var(--text)" }}>
-                    v{appVersion}
-                  </strong>
-                </span>
-                <button
-                  className="settings-btn primary"
-                  onClick={async () => {
-                    try {
-                      const result: any = await CheckForUpdate();
-                      void loadUpdateHistory();
-                      if (result.available) {
-                        setUpdateAvailable({
-                          newVersion: result.newVersion,
-                          notes: result.notes || "",
-                        });
-                        onClose();
-                      } else {
-                        toast.success("You are on the latest version!");
-                      }
-                    } catch {
-                      toast.error("Could not check for updates");
-                    }
-                  }}
-                >
-                  Check for updates
-                </button>
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  marginTop: 10,
-                }}
-              >
-                <label
-                  style={{
-                    fontSize: 13,
-                    color: "var(--muted)",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    cursor: "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={autoUpdateEnabled}
-                    onChange={(e) => {
-                      const val = e.target.checked;
-                      setAutoUpdateEnabled(val);
-                      localStorage.setItem(
-                        "auto_update",
-                        val ? "true" : "false",
-                      );
-                    }}
-                  />
-                  Auto-check for updates
-                </label>
-              </div>
-              <div style={{ marginTop: 8 }}>
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    cursor: "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={silentAutoUpdateEnabled}
-                    onChange={(e) => {
-                      const val = e.target.checked;
-                      setSilentAutoUpdateEnabled?.(val);
-                      localStorage.setItem(
-                        "silent_auto_update",
-                        val ? "true" : "false",
-                      );
-                    }}
-                  />
-                  Fonda (trayda yoki bo'sh vaqtda) avtomatik yangilash
-                </label>
-                <small
-                  style={{
-                    color: "var(--muted, #94a3b8)",
-                    marginLeft: 24,
-                    display: "block",
-                    marginTop: 2,
-                    fontSize: 11,
-                  }}
-                >
-                  Dastur trayda turganda yoki foydalanilmayotganda yangilanishni fonda avtomatik o'rnatadi.
-                </small>
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                  marginTop: 12,
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    gap: 10,
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <select
-                    value={selectedUpdateVersion}
-                    onChange={(e) =>
-                      setSelectedUpdateVersion(e.target.value)
-                    }
-                    disabled={
-                      isLoadingUpdateHistory ||
-                      updateHistory.length === 0 ||
-                      isUpdating
-                    }
-                    style={{ minWidth: 260, flex: "1 1 260px" }}
-                  >
-                    {updateHistory.length === 0 && (
-                      <option value="">No stored versions yet</option>
-                    )}
-                    {updateHistory.map((item) => (
-                      <option key={item.version} value={item.version}>
-                        {item.version}
-                        {item.isLatest ? " (latest)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    className="settings-btn primary"
-                    onClick={() => {
-                      if (!selectedUpdateVersion) {
-                        return;
-                      }
-                      void handleUpdateInstall(
-                        selectedUpdateVersion,
-                        true,
-                      );
-                    }}
-                    disabled={!selectedUpdateVersion || isUpdating}
-                  >
-                    Install selected version
-                  </button>
-                </div>
-                <span
-                  style={{
-                    fontSize: 11,
-                    color: "var(--muted)",
-                    opacity: 0.8,
-                  }}
-                >
-                  Choose a stored AWS build to rollback or repair.
-                </span>
-                {selectedUpdateHistoryItem ? (
-                  <span style={{ fontSize: 12, color: "var(--muted)" }}>
-                    {selectedUpdateHistoryItem.notes ||
-                      `Stored build ${selectedUpdateHistoryItem.version} is ready.`}
-                  </span>
-                ) : !isLoadingUpdateHistory ? (
-                  <span style={{ fontSize: 12, color: "var(--muted)" }}>
-                    No stored builds found yet.
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* ── MOBILE APP SECTION ── */}
-        {settingsCategory === "mobile" && (
-          <div style={{ padding: "6px 0", display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ textAlign: "center" }}>
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  width: 46,
-                  height: 46,
-                  borderRadius: "50%",
-                  background: "rgba(14, 124, 102, 0.15)",
-                  color: "var(--accent)",
-                  marginBottom: 8,
-                }}
-              >
-                <Mobile size={26} color="currentColor" variant="Bold" />
-              </div>
-              <h3 style={{ margin: "0 0 6px 0", fontSize: 17, fontWeight: 700 }}>Chat Mobile (Android)</h3>
-              <p style={{ margin: 0, fontSize: 12.5, color: "var(--muted)", maxWidth: 360, marginInline: "auto" }}>
-                Kamerangiz orqali QR kodni skanerlang yoki APK faylni to'g'ridan-to'g'ri yuklab oling.
-              </p>
-            </div>
-
-            {/* QR Card */}
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: 18,
-                background: "rgba(255, 255, 255, 0.03)",
-                border: "1px solid var(--border)",
-                borderRadius: 16,
-                margin: "0 auto",
-                maxWidth: 320,
-                width: "100%",
-                textAlign: "center",
-              }}
-            >
-              <div
-                style={{
-                  background: "#ffffff",
-                  padding: 12,
-                  borderRadius: 12,
-                  boxShadow: "0 6px 20px rgba(0, 0, 0, 0.25)",
-                  display: "inline-block",
-                  marginBottom: 12,
-                }}
-              >
-                {mobileQrUrl ? (
-                  <img
-                    src={mobileQrUrl}
-                    alt="Android Download QR Code"
-                    style={{ width: 180, height: 180, display: "block" }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      width: 180,
-                      height: 180,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      color: "#333",
-                      fontSize: 12,
-                    }}
-                  >
-                    QR kod tayyorlanmoqda...
-                  </div>
-                )}
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  fontSize: 11.5,
-                  color: "var(--muted)",
-                  marginBottom: 14,
-                }}
-              >
-                <ScanBarcode size={15} color="currentColor" />
-                <span>Kamerangizni QR kodga qarating</span>
-              </div>
-
-              {/* Action buttons */}
-              <div style={{ display: "flex", gap: 8, width: "100%" }}>
-                <button
-                  type="button"
-                  style={{
-                    flex: 1,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 6,
-                    padding: "8px 12px",
-                    borderRadius: 8,
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    background: "var(--accent)",
-                    color: "#ffffff",
-                    border: "none",
-                    cursor: "pointer",
-                    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.2)",
-                  }}
-                  onClick={() => {
-                    BrowserOpenURL(mobileApkUrl);
-                  }}
-                >
-                  <Android size={16} color="#ffffff" variant="Bold" />
-                  <span>APK Yuklab olish</span>
-                </button>
-
-                <button
-                  type="button"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 6,
-                    padding: "8px 12px",
-                    borderRadius: 8,
-                    fontSize: 12.5,
-                    fontWeight: 500,
-                    background: "rgba(255, 255, 255, 0.08)",
-                    color: "var(--text)",
-                    border: "1px solid var(--border)",
-                    cursor: "pointer",
-                  }}
-                  onClick={() => {
-                    navigator.clipboard.writeText(mobileApkUrl);
-                    toast.success("Yuklab olish havolasi nusxalandi!");
-                  }}
-                  title="Havolani nusxalash"
-                >
-                  <Copy size={16} color="currentColor" />
-                  <span>Nusxalash</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Instructions */}
-            <div
-              style={{
-                background: "rgba(255, 255, 255, 0.02)",
-                border: "1px solid var(--border)",
-                borderRadius: 12,
-                padding: "12px 16px",
-                fontSize: 12,
-                color: "var(--muted)",
-              }}
-            >
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600, color: "var(--text)", marginBottom: 6 }}>
-                <Mobile size="16" variant="Linear" /> O'rnatish yo'riqnomasi
-              </div>
-              <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
-                <li>Telefoningiz kamerasi orqali yuqoridagi QR kodni skanerlang;</li>
-                <li>Yuklab olingan <b>ChatMobile.apk</b> faylni oching;</li>
-                <li>"Noma'lum manbalardan o'rnatish" (Allow from this source) ni tasdiqlang;</li>
-                <li>O'rnatilgach ilovani oching va o'z hisobingizga kiring.</li>
-              </ol>
-            </div>
-          </div>
-        )}
-
-        {/* ── DEBUG SECTION ── */}
-        {settingsCategory === "developer" && developerUnlocked && (
-          <div
-            style={{
-              borderTop: "1px solid var(--border)",
-              marginTop: 18,
-              paddingTop: 14,
+  const calls = (
+    <>
+      <Group title="Avto-javobgich">
+        <Row
+          label={autoAnswerConfig?.enabled ? "Yoqilgan" : "O'chirilgan"}
+          hint="Siz band bo'lganda qo'ng'iroqqa o'zi javob beradi"
+        >
+          <button
+            type="button"
+            className="st-btn"
+            onClick={() => {
+              closeWindow();
+              onOpenAutoAnswer?.();
             }}
           >
-            <h4 style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              <Code size="16" variant="Linear" /> Debug
-            </h4>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                marginTop: 6,
-                flexWrap: "wrap",
-              }}
-            >
-              <button
-                className="settings-btn primary"
-                onClick={async () => {
-                  try {
-                    const ok = await OpenDevTools();
-                    if (!ok)
-                      toast(
-                        "DevTools faqat debug-build da mavjud (F12 / Ctrl+Shift+I).",
-                      );
-                  } catch {
-                    toast.error("DevTools ochib bo'lmadi.");
-                  }
-                }}
-              >
-                Open DevTools
-              </button>
-              <span style={{ fontSize: 12, color: "var(--muted)" }}>
-                Yoki: F12 / Ctrl+Shift+I / o'ng-klik → Inspect
-              </span>
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <button
-                className="settings-btn"
-                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-                onClick={async () => {
-                  const ok = await runLoopbackCallTest();
-                  if (ok)
-                    toast.success(
-                      "Loopback test ishladi — siz o'z ovozingizni eshitishingiz kerak. Console'da [Loopback] log'larni tekshiring.",
-                    );
-                  else
-                    toast.error(
-                      "Loopback test muvaffaqiyatsiz. Console'ni tekshiring.",
-                    );
-                }}
-              >
-                <Play size="14" variant="Linear" /> Run Loopback Call Test (E2E)
-              </button>
-              <div
-                style={{
-                  fontSize: 12,
-                  color: "var(--muted)",
-                  marginTop: 6,
-                }}
-              >
-                Mic → RNNoise → RTCPeerConnection → audio element. 5
-                soniya o'zingizni eshitsangiz audio-pipeline OK.
-              </div>
-            </div>
+            Sozlash
+          </button>
+        </Row>
+      </Group>
 
-            {/* ── ICE PROBE ── */}
-            <div
-              style={{
-                marginTop: 14,
-                paddingTop: 12,
-                borderTop: "1px dashed var(--border)",
-              }}
-            >
-              {/* P2P toggle */}
-              <div
-                style={{
-                  marginBottom: 10,
-                  padding: 10,
-                  background: "var(--surface-2)",
-                  borderRadius: 6,
-                }}
-              >
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    cursor: "pointer",
-                    fontSize: 13,
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    defaultChecked={(() => {
-                      try {
-                        return (
-                          localStorage.getItem("webrtc_force_relay") !==
-                          "true"
-                        );
-                      } catch {
-                        return true;
-                      }
-                    })()}
-                    onChange={(e) => {
-                      const preferP2P = e.target.checked;
-                      try {
-                        localStorage.setItem(
-                          "webrtc_force_relay",
-                          preferP2P ? "false" : "true",
-                        );
-                        toast.success(
-                          preferP2P
-                            ? "P2P afzal: keyingi callda direct ulanish sinaladi (past ms)"
-                            : "TURN-only: barcha calllar relay orqali (ishonchli, yuqori ms)",
-                        );
-                      } catch { }
-                    }}
-                  />
-                  <span>
-                    <strong>Prefer P2P (lower latency)</strong>
-                  </span>
-                </label>
-                <div
-                  style={{
-                    fontSize: 11,
-                    color: "var(--muted)",
-                    marginTop: 4,
-                    marginLeft: 24,
-                  }}
-                >
-                  Yoqilgan: ICE avval direct (host/srflx) sinaydi →
-                  ishlasa 30-100ms, ishlamasa avtomatik TURN'ga o'tadi.
-                  <br />
-                  O'chirilgan: faqat TURN (relay) — ishonchli lekin
-                  150-300ms.
-                </div>
-              </div>
-
-              <button
-                className="settings-btn"
-                disabled={iceProbing}
-                onClick={async () => {
-                  setIceProbing(true);
-                  try {
-                    const res = await probeAllIceServers();
-                    setIceProbeResults(res);
-                    localStorage.setItem(
-                      "ice_probe_at",
-                      String(Date.now()),
-                    );
-                    const okCount = res.filter((r) => r.ok).length;
-                    if (okCount === 0)
-                      toast.error("Hech qaysi server ishlamadi!");
-                    else
-                      toast.success(
-                        `${okCount}/${res.length} ICE server ishlaydi`,
-                      );
-                  } finally {
-                    setIceProbing(false);
-                  }
-                }}
-              >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <RefreshCircle size={14} variant="Linear" />
-                  {iceProbing
-                    ? "Probing..."
-                    : "Run ICE Probe (test STUN/TURN)"}
-                </span>
-              </button>
-              <div
-                style={{
-                  fontSize: 12,
-                  color: "var(--muted)",
-                  marginTop: 6,
-                }}
-              >
-                Har bir STUN/TURN serverni alohida sinaydi. Ishlaydiganlar
-                call paytida birinchi ishlatiladi.
-              </div>
-              {iceProbeResults.length > 0 && (
-                <div
-                  style={{
-                    marginTop: 10,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 4,
-                    fontFamily: "monospace",
-                    fontSize: 11,
-                  }}
-                >
-                  {iceProbeResults.map((r) => (
-                    <div
-                      key={r.url}
-                      style={{
-                        padding: "4px 8px",
-                        borderRadius: 4,
-                        background: r.ok
-                          ? "rgba(76,175,80,0.12)"
-                          : "rgba(244,67,54,0.12)",
-                        color: r.ok ? "#4caf50" : "#f44336",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        gap: 8,
-                      }}
-                    >
-                      <span
-                        style={{
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 6,
-                        }}
-                      >
-                        {r.ok ? (
-                          <TickCircle size="14" variant="Bold" color="#4caf50" />
-                        ) : (
-                          <CloseCircle size="14" variant="Bold" color="#f44336" />
-                        )}
-                        <span>{r.url}</span>
-                      </span>
-                      <span style={{ flexShrink: 0 }}>
-                        [{r.candidateTypes.join(",") || "none"}] {r.rttMs}
-                        ms
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        <div className="settings-developer-unlock-row">
+      <Group title="Incoming call ringtone">
+        <Row
+          label={ringtoneUrl === DEFAULT_RINGTONE_URL ? "Default ringtone" : ringtoneLabel || "Own ringtone"}
+        >
+          <button type="button" className="st-btn" onClick={previewRingtone}>
+            <Play size={15} variant="Linear" color="currentColor" /> Preview
+          </button>
+        </Row>
+        <div className="st-actions">
           <button
-            className="settings-btn"
             type="button"
-            onClick={handleDeveloperTap}
+            className="st-btn"
+            disabled={ringtoneUploading}
+            onClick={() => ringtoneFileInputRef.current?.click()}
           >
-            {developerUnlocked
-              ? "I am developer"
-              : `I am developer (${developerTapCount}/3)`}
+            {ringtoneUploading ? "Uploading..." : "Upload own"}
+          </button>
+          <button
+            type="button"
+            className="st-btn"
+            disabled={ringtoneUploading}
+            onClick={() => void useServerRingtone()}
+          >
+            Use server ringtone
+          </button>
+          <button type="button" className="st-btn quiet" onClick={resetCustomRingtone}>
+            Reset
           </button>
         </div>
-      </div>
+      </Group>
+      <input
+        ref={ringtoneFileInputRef}
+        type="file"
+        accept="audio/*"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) await handleRingtoneUpload(file);
+        }}
+      />
+
+      <Group title="Outgoing call tone">
+        <Row label={dialToneUrl ? dialToneLabel || "Own tone" : "Default dial tone"}>
+          <button type="button" className="st-btn" onClick={previewDialTone}>
+            <Play size={15} variant="Linear" color="currentColor" /> Preview
+          </button>
+        </Row>
+        <div className="st-actions">
+          <button
+            type="button"
+            className="st-btn"
+            disabled={dialToneUploading}
+            onClick={() => dialToneFileInputRef.current?.click()}
+          >
+            {dialToneUploading ? "Uploading..." : "Upload own"}
+          </button>
+          <button type="button" className="st-btn quiet" onClick={resetCustomDialTone}>
+            Reset
+          </button>
+        </div>
+      </Group>
+      <input
+        ref={dialToneFileInputRef}
+        type="file"
+        accept="audio/*"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) await handleDialToneUpload(file);
+        }}
+      />
     </>
+  );
+
+  const design = (
+    <>
+      <div
+        className="tg-live-chat-preview"
+        style={{
+          backgroundColor: themeBackgroundColor,
+          backgroundImage: chatBackgroundImage ? `url(${chatBackgroundImage})` : "none",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      >
+        <div
+          className="tg-preview-bubble tg-preview-outgoing"
+          style={{
+            background: computeDarkBubbleMine(themeAccentColor, themeLayoutColor),
+            color: themeTextColor,
+          }}
+        >
+          Bugun soat 8 da kiramizmi?
+          <span className="tg-preview-time">17:15</span>
+        </div>
+        <div
+          className="tg-preview-bubble tg-preview-incoming"
+          style={{ background: themeLayoutColor, color: themeTextColor }}
+        >
+          Ha, kelishdik
+          <span className="tg-preview-time">17:16</span>
+        </div>
+      </div>
+
+      <Group title="Mavzu">
+        <div className="st-pad">
+          <div className="tg-theme-cards-grid">
+            {TELEGRAM_THEMES.map((theme) => {
+              const isSelected =
+                themeBackgroundColor.toLowerCase() === theme.backgroundColor.toLowerCase() &&
+                themeLayoutColor.toLowerCase() === theme.layoutColor.toLowerCase();
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  className={`tg-theme-card${isSelected ? " active" : ""}`}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setThemeBackgroundColor(theme.backgroundColor);
+                    setThemeLayoutColor(theme.layoutColor);
+                    setThemeTextColor(theme.textColor);
+                    setThemeInputColor(theme.inputColor);
+                    setThemeAccentColor(theme.accentColor);
+                  }}
+                >
+                  <span className="tg-theme-preview-box" style={{ background: theme.previewBg }}>
+                    <span
+                      className="tg-mini-bubble tg-mini-outgoing"
+                      style={{ background: theme.previewOutgoing }}
+                    />
+                    <span
+                      className="tg-mini-bubble tg-mini-incoming"
+                      style={{ background: theme.previewIncoming }}
+                    />
+                  </span>
+                  <span className="tg-theme-card-name">{theme.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </Group>
+
+      <Group title="Ranglar">
+        <div className="st-pad tg-accent-swatches-row">
+          {TELEGRAM_ACCENTS.map((color) => (
+            <button
+              key={color}
+              type="button"
+              className={`tg-accent-swatch${themeAccentColor.toLowerCase() === color ? " active" : ""}`}
+              style={{ background: color }}
+              onClick={() => setThemeAccentColor(color)}
+              aria-label={`Accent ${color}`}
+              title={color}
+            />
+          ))}
+        </div>
+        <Row label="Boshqa aksent rang">
+          <input
+            type="color"
+            aria-label="Aksent rang"
+            value={themeAccentColor}
+            onChange={(e) => setThemeAccentColor(normalizeHexColor(e.target.value, "#0088cc"))}
+          />
+        </Row>
+        {colorPickers.map(([label, value, set, fallback]) => (
+          <Row key={label} label={label}>
+            <input
+              type="color"
+              aria-label={label}
+              value={value}
+              onChange={(e) => set(normalizeHexColor(e.target.value, fallback))}
+            />
+          </Row>
+        ))}
+        <div className="st-actions">
+          <button
+            type="button"
+            className="st-btn quiet"
+            onClick={() => {
+              setThemeAccentColor("#0e7c66");
+              setThemeLayoutColor("#1e2c3a");
+              setThemeTextColor("#d4d4d8");
+              setThemeBackgroundColor("#17212b");
+              setThemeInputColor("#17212b");
+              toast.success("Theme ranglari default holatga qaytdi");
+            }}
+          >
+            Reset theme colors
+          </button>
+        </div>
+      </Group>
+
+      <Group title="Chat background">
+        <Row label={chatBackgroundImage ? "Own image" : "No image"}>
+          {chatBackgroundImage && (
+            <button
+              type="button"
+              className="st-btn quiet"
+              onClick={() => {
+                setChatBackgroundImage("");
+                toast.success("Chat background removed");
+              }}
+            >
+              Remove
+            </button>
+          )}
+          <button
+            type="button"
+            className="st-btn"
+            onClick={() => backgroundInputRef.current?.click()}
+          >
+            Choose image
+          </button>
+        </Row>
+      </Group>
+      <input
+        ref={backgroundInputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          try {
+            setChatBackgroundImage(await compressImageDataUrl(await readFileAsDataUrl(file)));
+            toast.success("Chat background updated");
+          } catch {
+            toast.error("Could not set background image");
+          }
+        }}
+      />
+
+      <Group title="Saved themes">
+        <div className="st-actions">
+          <input
+            type="text"
+            placeholder="Nomi, masalan Night Ocean"
+            aria-label="Theme name"
+            value={themeProfileName}
+            onChange={(e) => setThemeProfileName(e.target.value.slice(0, 60))}
+          />
+          <button
+            type="button"
+            className="st-btn primary"
+            onClick={saveCurrentThemeProfileLocally}
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            className="st-btn"
+            onClick={() => void shareCurrentThemeProfile()}
+            disabled={themeProfilesSharing}
+          >
+            {themeProfilesSharing ? "Sharing..." : "Share with everyone"}
+          </button>
+        </div>
+        {localThemeProfiles.slice(0, 20).map((profile) => (
+          <Row
+            key={profile.id}
+            label={profile.name}
+            hint={<Swatches colors={Object.values(profile.palette)} />}
+          >
+            <button
+              type="button"
+              className="st-btn quiet"
+              onClick={() => {
+                setLocalThemeProfiles((prev) => prev.filter((p) => p.id !== profile.id));
+                toast.success("Profile o'chirildi");
+              }}
+            >
+              Delete
+            </button>
+            <button
+              type="button"
+              className="st-btn"
+              onClick={() => {
+                applyThemePalette(profile.palette);
+                toast.success(`Applied: ${profile.name}`);
+              }}
+            >
+              Apply
+            </button>
+          </Row>
+        ))}
+        <div className="st-actions">
+          <button type="button" className="st-btn quiet" onClick={exportThemeProfilesToFile}>
+            Export JSON
+          </button>
+          <button
+            type="button"
+            className="st-btn quiet"
+            onClick={() => themeProfileImportInputRef.current?.click()}
+          >
+            Import JSON
+          </button>
+        </div>
+      </Group>
+      <input
+        ref={themeProfileImportInputRef}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={async (e) => {
+          const input = e.currentTarget;
+          const file = input.files?.[0];
+          if (!file) return;
+          await importThemeProfilesFromFile(file);
+          input.value = "";
+        }}
+      />
+
+      <Group title="Community themes">
+        {communityThemeProfiles.slice(0, 30).map((profile) => {
+          const palette = {
+            accentColor: profile.accentColor,
+            layoutColor: profile.layoutColor,
+            textColor: profile.textColor,
+            backgroundColor: profile.backgroundColor,
+            inputColor: profile.inputColor,
+          };
+          return (
+            <Row
+              key={profile.id}
+              label={profile.name}
+              hint={
+                <>
+                  {profile.author.displayName}
+                  <Swatches colors={Object.values(palette)} />
+                </>
+              }
+            >
+              <button
+                type="button"
+                className="st-btn"
+                onClick={() => {
+                  applyThemePalette(palette);
+                  toast.success(`Applied community: ${profile.name}`);
+                }}
+              >
+                Apply
+              </button>
+            </Row>
+          );
+        })}
+        {communityThemeProfiles.length === 0 && (
+          <Row
+            label={
+              <span className="st-muted">
+                {themeProfilesLoading ? "Loading..." : "Hozircha hech kim mavzu ulashmagan"}
+              </span>
+            }
+          />
+        )}
+      </Group>
+    </>
+  );
+
+  const security = (
+    <>
+      <Group title="App passcode">
+        {appLockEnabled ? (
+          <>
+            <Row label="Passcode is set">
+              <button type="button" className="st-btn danger" onClick={handleRemovePasscode}>
+                Remove
+              </button>
+            </Row>
+            <SwitchRow
+              label="Auto-lock when idle"
+              checked={autoLockEnabled}
+              onChange={() => {
+                setAutoLockEnabled(!autoLockEnabled);
+                localStorage.setItem("auto_lock", String(!autoLockEnabled));
+              }}
+            />
+            {autoLockEnabled && (
+              <Row label="Lock after">
+                <select
+                  aria-label="Lock after"
+                  value={autoLockMinutes}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10);
+                    setAutoLockMinutes(val);
+                    localStorage.setItem("auto_lock_minutes", String(val));
+                  }}
+                >
+                  {[1, 2, 5, 10, 15, 30].map((m) => (
+                    <option key={m} value={m}>
+                      {m} min
+                    </option>
+                  ))}
+                </select>
+              </Row>
+            )}
+          </>
+        ) : showSetPasscode ? (
+          <form
+            className="st-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSetPasscode();
+            }}
+          >
+            <input
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              autoComplete="new-password"
+              maxLength={PASSCODE_MAX_LENGTH}
+              placeholder="New passcode (min 4 digits)"
+              value={newPasscode}
+              onChange={(e) => setNewPasscode(sanitizePasscodeInput(e.target.value))}
+            />
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="new-password"
+              maxLength={PASSCODE_MAX_LENGTH}
+              placeholder="Confirm passcode"
+              value={confirmPasscode}
+              onChange={(e) => setConfirmPasscode(sanitizePasscodeInput(e.target.value))}
+            />
+            <div className="st-form-actions">
+              <button
+                type="button"
+                className="st-btn quiet"
+                onClick={() => {
+                  setShowSetPasscode(false);
+                  setNewPasscode("");
+                  setConfirmPasscode("");
+                }}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="st-btn primary">
+                Save
+              </button>
+            </div>
+          </form>
+        ) : (
+          <Row label="No passcode" hint="Locks the app on this device">
+            <button
+              type="button"
+              className="st-btn primary"
+              onClick={() => setShowSetPasscode(true)}
+            >
+              Set passcode
+            </button>
+          </Row>
+        )}
+      </Group>
+
+      <Group title="Two-factor authentication">
+        {currentUser?.isTwoFAEnabled ? (
+          <>
+            <Row label="Enabled" hint="Sign-in asks for a code from your authenticator app" />
+            <form
+              className="st-form inline"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void disableTwoFA();
+              }}
+            >
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="Enter 2FA code"
+                value={twoFADisableCode}
+                onChange={(e) => setTwoFADisableCode(e.target.value)}
+              />
+              <button
+                type="submit"
+                className="st-btn danger"
+                disabled={!twoFADisableCode.trim()}
+              >
+                Disable 2FA
+              </button>
+            </form>
+          </>
+        ) : (
+          <>
+            <Row label="Disabled" hint="Ask for a code from an authenticator app at sign-in">
+              {!twoFAQrDataUrl && (
+                <button type="button" className="st-btn primary" onClick={startTwoFASetup}>
+                  Set up
+                </button>
+              )}
+            </Row>
+            {twoFAQrDataUrl && (
+              <form
+                className="st-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void enableTwoFA();
+                }}
+              >
+                <img src={twoFAQrDataUrl} alt="2FA QR" className="st-qr" />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="Authenticator code"
+                  value={twoFASetupCode}
+                  onChange={(e) => setTwoFASetupCode(e.target.value)}
+                />
+                <div className="st-form-actions">
+                  <button
+                    type="submit"
+                    className="st-btn primary"
+                    disabled={!twoFASetupCode.trim()}
+                  >
+                    Enable 2FA
+                  </button>
+                </div>
+              </form>
+            )}
+          </>
+        )}
+      </Group>
+    </>
+  );
+
+  const copyIp = (ip: string) => {
+    void navigator.clipboard.writeText(ip);
+    toast.success(`${ip} nusxalandi!`);
+  };
+
+  const network = (
+    <>
+      <Group title="IP addresses">
+        <Row
+          label="Public IP"
+          hint={
+            ipLoading ? "Tekshirilmoqda..." : publicIp || (publicIpError ? "Aniqlanmadi" : "—")
+          }
+        >
+          {publicIp && (
+            <button type="button" className="st-btn" onClick={() => copyIp(publicIp)}>
+              Copy
+            </button>
+          )}
+        </Row>
+        {zerotierNetworks.map((net) => (
+          <Row
+            key={net.id || net.ip}
+            label={net.name || "ZeroTier"}
+            hint={net.ip || "IP kutilmoqda..."}
+          >
+            {net.ip && (
+              <button
+                type="button"
+                className="st-btn"
+                title={net.id}
+                onClick={() => copyIp(net.ip)}
+              >
+                Copy
+              </button>
+            )}
+          </Row>
+        ))}
+        {zerotierNetworks.length === 0 && (
+          <Row label="ZeroTier" hint="Hozirda faol ZeroTier tarmog'i topilmadi" />
+        )}
+        <div className="st-actions">
+          <button
+            type="button"
+            className="st-btn quiet"
+            disabled={ipLoading || ztLoading}
+            onClick={() => {
+              void fetchPublicIp();
+              void fetchZeroTier();
+            }}
+          >
+            <Refresh size={15} variant="Linear" color="currentColor" /> Qayta tekshirish
+          </button>
+        </div>
+      </Group>
+
+      {isWails && (
+        <Group
+          title="Proxy"
+          note={proxyEnabled ? "Proxy applies after the app restarts." : undefined}
+        >
+          <SwitchRow
+            label="Use a proxy"
+            checked={proxyEnabled}
+            onChange={() => setProxyEnabled(!proxyEnabled)}
+          />
+          {proxyEnabled && (
+            <>
+              <Row label="Type">
+                <select
+                  aria-label="Proxy type"
+                  value={proxyType}
+                  onChange={(e) => setProxyType(e.target.value)}
+                >
+                  <option value="socks5">SOCKS5</option>
+                  <option value="http">HTTP</option>
+                  <option value="https">HTTPS</option>
+                </select>
+              </Row>
+              <Row label="Host">
+                <input
+                  type="text"
+                  aria-label="Proxy host"
+                  placeholder="127.0.0.1"
+                  value={proxyHost}
+                  onChange={(e) => setProxyHost(e.target.value)}
+                />
+              </Row>
+              <Row label="Port">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="Proxy port"
+                  placeholder="1080"
+                  value={proxyPort}
+                  onChange={(e) =>
+                    setProxyPort(e.target.value.replace(/\D/g, "").slice(0, 5))
+                  }
+                />
+              </Row>
+              <div className="st-actions">
+                <button
+                  type="button"
+                  className="st-btn primary"
+                  disabled={proxySaving || !proxyHost.trim()}
+                  onClick={async () => {
+                    if (!(await saveProxy("Proxy config saved! Restarting app..."))) return;
+                    setTimeout(() => {
+                      void (window as any).go?.main?.App?.RestartApp?.()?.catch?.(() => {});
+                    }, 600);
+                  }}
+                >
+                  Save and restart
+                </button>
+                <button
+                  type="button"
+                  className="st-btn"
+                  disabled={proxySaving || !proxyHost.trim()}
+                  onClick={() => void saveProxy("Proxy saved. Restart app to apply.")}
+                >
+                  {proxySaving ? "Saving..." : "Save"}
+                </button>
+              </div>
+            </>
+          )}
+          {!proxyEnabled && proxyHost && (
+            <Row label={`${proxyHost}${proxyPort ? `:${proxyPort}` : ""}`} hint="Saved proxy">
+              <button
+                type="button"
+                className="st-btn"
+                onClick={async () => {
+                  setProxyHost("");
+                  setProxyPort("");
+                  await SaveProxyConfig({ enabled: false, type: "socks5", host: "", port: "" });
+                  toast.success("Proxy cleared. Restart app to apply.");
+                }}
+              >
+                Clear
+              </button>
+            </Row>
+          )}
+        </Group>
+      )}
+    </>
+  );
+
+  const updates = (
+    <>
+      <Group>
+        <Row
+          label={
+            <button type="button" className="st-version" onClick={handleDeveloperTap}>
+              Version {appVersion}
+            </button>
+          }
+          hint={
+            !developerUnlocked && developerTapCount > 0
+              ? `Developer mode: ${developerTapCount}/3`
+              : undefined
+          }
+        >
+          <button
+            type="button"
+            className="st-btn primary"
+            onClick={async () => {
+              try {
+                const result: any = await CheckForUpdate();
+                void loadUpdateHistory();
+                if (result.available) {
+                  setUpdateAvailable({
+                    newVersion: result.newVersion,
+                    notes: result.notes || "",
+                  });
+                  closeWindow();
+                } else {
+                  toast.success("You are on the latest version!");
+                }
+              } catch {
+                toast.error("Could not check for updates");
+              }
+            }}
+          >
+            Check for updates
+          </button>
+        </Row>
+        <SwitchRow
+          label="Check automatically"
+          checked={autoUpdateEnabled}
+          onChange={() => {
+            setAutoUpdateEnabled(!autoUpdateEnabled);
+            localStorage.setItem("auto_update", String(!autoUpdateEnabled));
+          }}
+        />
+        <SwitchRow
+          label="Install in the background"
+          hint="Dastur trayda turganda yoki foydalanilmayotganda o'zi yangilanadi"
+          checked={silentAutoUpdateEnabled}
+          onChange={() => {
+            setSilentAutoUpdateEnabled?.(!silentAutoUpdateEnabled);
+            localStorage.setItem("silent_auto_update", String(!silentAutoUpdateEnabled));
+          }}
+        />
+      </Group>
+
+      <Group title="Install another version">
+        <div className="st-actions">
+          <select
+            aria-label="Version"
+            value={selectedUpdateVersion}
+            onChange={(e) => setSelectedUpdateVersion(e.target.value)}
+            disabled={isLoadingUpdateHistory || updateHistory.length === 0 || isUpdating}
+          >
+            {updateHistory.length === 0 && <option value="">No stored versions yet</option>}
+            {updateHistory.map((item) => (
+              <option key={item.version} value={item.version}>
+                {item.version}
+                {item.isLatest ? " (latest)" : ""}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="st-btn"
+            disabled={!selectedUpdateVersion || isUpdating}
+            onClick={() => void handleUpdateInstall(selectedUpdateVersion, true)}
+          >
+            Install
+          </button>
+        </div>
+        {selectedUpdateHistoryItem?.notes && (
+          <p className="st-pad st-muted">{selectedUpdateHistoryItem.notes}</p>
+        )}
+      </Group>
+    </>
+  );
+
+  const mobile = (
+    <>
+      <Group title="Chat Mobile (Android)">
+        <div className="st-mobile">
+          {mobileQrUrl ? (
+            <img src={mobileQrUrl} alt="Android download QR code" className="st-qr" />
+          ) : (
+            <div className="st-qr" />
+          )}
+          <ol>
+            <li>Telefon kamerasi bilan QR kodni skanerlang</li>
+            <li>Yuklab olingan faylni oching</li>
+            <li>"Noma'lum manbalardan o'rnatish"ga ruxsat bering</li>
+            <li>Ilovani ochib, hisobingizga kiring</li>
+          </ol>
+        </div>
+        <div className="st-actions">
+          <button
+            type="button"
+            className="st-btn primary"
+            onClick={() => BrowserOpenURL(mobileApkUrl)}
+          >
+            <Android size={16} color="currentColor" variant="Bold" /> APK yuklab olish
+          </button>
+          <button
+            type="button"
+            className="st-btn"
+            onClick={() => {
+              void navigator.clipboard.writeText(mobileApkUrl);
+              toast.success("Yuklab olish havolasi nusxalandi!");
+            }}
+          >
+            Havolani nusxalash
+          </button>
+        </div>
+      </Group>
+    </>
+  );
+
+  const developer = (
+    <>
+      <Group title="Debug">
+        <Row label="DevTools" hint="F12 yoki Ctrl+Shift+I">
+          <button
+            type="button"
+            className="st-btn"
+            onClick={async () => {
+              try {
+                if (!(await OpenDevTools()))
+                  toast("DevTools faqat debug-build da mavjud (F12 / Ctrl+Shift+I).");
+              } catch {
+                toast.error("DevTools ochib bo'lmadi.");
+              }
+            }}
+          >
+            Open
+          </button>
+        </Row>
+        <Row
+          label="Loopback call test"
+          hint="5 soniya o'zingizni eshitsangiz, mikrofon va ovoz yo'li ishlayapti"
+        >
+          <button
+            type="button"
+            className="st-btn"
+            onClick={async () => {
+              if (await runLoopbackCallTest())
+                toast.success("Loopback test ishladi: siz o'z ovozingizni eshitishingiz kerak.");
+              else toast.error("Loopback test muvaffaqiyatsiz. Console'ni tekshiring.");
+            }}
+          >
+            Run
+          </button>
+        </Row>
+      </Group>
+
+      <Group title="Connection">
+        <SwitchRow
+          label="Prefer P2P"
+          hint="Yoqilgan: avval to'g'ridan-to'g'ri ulanadi, bo'lmasa TURN. O'chirilgan: faqat TURN, kechikish kattaroq"
+          checked={preferP2P}
+          onChange={() => {
+            const next = !preferP2P;
+            setPreferP2P(next);
+            localStorage.setItem("webrtc_force_relay", next ? "false" : "true");
+            toast.success(
+              next
+                ? "Keyingi qo'ng'iroqda to'g'ridan-to'g'ri ulanish sinaladi"
+                : "Barcha qo'ng'iroqlar TURN orqali o'tadi",
+            );
+          }}
+        />
+        <Row
+          label="STUN/TURN servers"
+          hint="Har bir serverni sinaydi, ishlaydiganlari qo'ng'iroqda birinchi ishlatiladi"
+        >
+          <button
+            type="button"
+            className="st-btn"
+            disabled={iceProbing}
+            onClick={async () => {
+              setIceProbing(true);
+              try {
+                const res = await probeAllIceServers();
+                setIceProbeResults(res);
+                localStorage.setItem("ice_probe_at", String(Date.now()));
+                const okCount = res.filter((r) => r.ok).length;
+                if (okCount === 0) toast.error("Hech qaysi server ishlamadi!");
+                else toast.success(`${okCount}/${res.length} ICE server ishlaydi`);
+              } finally {
+                setIceProbing(false);
+              }
+            }}
+          >
+            {iceProbing ? "Testing..." : "Test"}
+          </button>
+        </Row>
+        {iceProbeResults.map((r, idx) => (
+          <div key={idx} className={`st-probe${r.ok ? " ok" : ""}`}>
+            {r.ok ? (
+              <TickCircle size={15} variant="Bold" color="currentColor" />
+            ) : (
+              <CloseCircle size={15} variant="Bold" color="currentColor" />
+            )}
+            <span title={r.error || r.url}>{r.url}</span>
+            <small>
+              {r.candidateTypes.join(", ") || "none"}, {r.rttMs} ms
+            </small>
+          </div>
+        ))}
+      </Group>
+    </>
+  );
+
+  const panes: Record<SettingsTab, React.ReactNode> = {
+    general,
+    design,
+    call: calls,
+    security,
+    network,
+    updates,
+    mobile,
+    developer,
+  };
+
+  const nav = (
+    <nav className="st-nav" aria-label="Settings sections">
+      {tabs.map(({ id, label, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          className={id === activeTab.id ? "active" : undefined}
+          aria-current={id === activeTab.id ? "page" : undefined}
+          onClick={(e) => {
+            setSettingsCategory(id);
+            e.currentTarget.scrollIntoView({ block: "nearest", inline: "center" });
+          }}
+        >
+          <Icon size={19} variant="Linear" color="currentColor" />
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+
+  // Keyed by section so each one opens scrolled to the top.
+  const body = (
+    <div className="st-body" key={activeTab.id}>
+      {panes[activeTab.id]}
+    </div>
   );
 
   if (isInline) {
@@ -2870,26 +1743,49 @@ export function SettingsModal(props: SettingsModalProps) {
         className="mobile-standalone-tab-view mobile-settings-view"
         ref={initPlatformSettings}
       >
-        {content}
+        <div className="mobile-tab-header">
+          <h3>Settings</h3>
+        </div>
+        {nav}
+        {body}
       </div>
     );
   }
 
   return (
-    <div
-      className="lightbox-overlay"
-      onClick={() => {
-        onClose();
-        setProxyLoaded(false);
-      }}
-    >
+    <div className="lightbox-overlay st-overlay" onClick={closeWindow}>
       <div
-        className="settings-dialog"
+        className="st-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Settings"
         onClick={(e) => e.stopPropagation()}
         ref={initPlatformSettings}
       >
-        {content}
+        <div className="st-side">
+          <h3>Settings</h3>
+          {nav}
+        </div>
+        <div className="st-main">
+          <header>
+            <h3>{activeTab.label}</h3>
+            <button type="button" className="st-close" onClick={closeWindow} aria-label="Close">
+              <CloseCircle size={21} variant="Linear" color="currentColor" />
+            </button>
+          </header>
+          {body}
+        </div>
       </div>
     </div>
+  );
+}
+
+function Swatches({ colors }: { colors: string[] }) {
+  return (
+    <span className="st-swatches">
+      {colors.map((color, idx) => (
+        <i key={idx} style={{ background: color }} />
+      ))}
+    </span>
   );
 }

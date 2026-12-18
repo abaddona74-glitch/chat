@@ -1,0 +1,52 @@
+/* ═══ DARK MODE ADDITIONS ═══ */
+
+.layout.dark .context-menu {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+.layout.dark .context-menu button {
+  color: var(--text);
+}
+
+.layout.dark .context-menu button:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.layout.dark .chat-header-avatar {
+  background: var(--accent);
+}
+
+/* Avatar images in sidebar */
+.user-avatar-img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.chat-header-avatar-img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.right-profile-avatar-img {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 8px;
+}
+
+.right-profile-username {
+  display: block;
+  font-size: 13px;
+  color: var(--accent);
+  margin-top: 2px;
+  margin-bottom: 4px;
+}

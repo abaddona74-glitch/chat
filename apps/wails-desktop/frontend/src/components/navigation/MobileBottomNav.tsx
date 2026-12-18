@@ -1,0 +1,53 @@
+import { MessageText, People, Setting2, User } from "iconsax-react";
+import { Dispatch, SetStateAction } from "react";
+import { MobileBottomTab } from "../../types";
+
+type MobileBottomNavProps = {
+  leftOpen: boolean;
+  isMobileChatOpen: boolean;
+  mobileBottomTab: MobileBottomTab;
+  setMobileBottomTab: Dispatch<SetStateAction<MobileBottomTab>>;
+};
+
+export function MobileBottomNav({
+  leftOpen,
+  isMobileChatOpen,
+  mobileBottomTab,
+  setMobileBottomTab,
+}: MobileBottomNavProps) {
+  return (
+    <nav
+      className={`mobile-bottom-nav${leftOpen || isMobileChatOpen ? " hidden" : ""}`}
+      aria-label="Mobile Navigation"
+    >
+      <button
+        className={`mobile-bottom-nav-btn${mobileBottomTab === "chats" ? " active" : ""}`}
+        onClick={() => setMobileBottomTab("chats")}
+      >
+        <MessageText size="22" variant={mobileBottomTab === "chats" ? "Bold" : "Linear"} color="currentColor" />
+        <span>Chats</span>
+      </button>
+      <button
+        className={`mobile-bottom-nav-btn${mobileBottomTab === "groups" ? " active" : ""}`}
+        onClick={() => setMobileBottomTab("groups")}
+      >
+        <People size="22" variant={mobileBottomTab === "groups" ? "Bold" : "Linear"} color="currentColor" />
+        <span>Groups</span>
+      </button>
+      <button
+        className={`mobile-bottom-nav-btn${mobileBottomTab === "settings" ? " active" : ""}`}
+        onClick={() => setMobileBottomTab("settings")}
+      >
+        <Setting2 size="22" variant={mobileBottomTab === "settings" ? "Bold" : "Linear"} color="currentColor" />
+        <span>Settings</span>
+      </button>
+      <button
+        className={`mobile-bottom-nav-btn${mobileBottomTab === "profile" ? " active" : ""}`}
+        onClick={() => setMobileBottomTab("profile")}
+      >
+        <User size="22" variant={mobileBottomTab === "profile" ? "Bold" : "Linear"} color="currentColor" />
+        <span>Profile</span>
+      </button>
+    </nav>
+  );
+}

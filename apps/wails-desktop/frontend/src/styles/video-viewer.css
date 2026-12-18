@@ -1,0 +1,252 @@
+/* ═══ VIDEO THUMBNAIL IN CHAT ═══ */
+.video-thumb {
+  position: relative;
+  display: block;
+  /* Portrait clips are limited by height, landscape ones by width. */
+  width: min(420px, calc(420px * var(--ratio)));
+  max-width: 100%;
+  aspect-ratio: var(--ratio);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: #000;
+  cursor: pointer;
+}
+.video-thumb video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.video-thumb .mp-play-circle {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.video-thumb-time {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 7px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.video-thumb:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+/* ═══ MEDIA VIEWER ═══ */
+.mv {
+  position: fixed;
+  inset: var(--titlebar-h) 0 0;
+  z-index: 9997;
+  background: rgba(0, 0, 0, 0.88);
+  color: #fff;
+  outline: none;
+  animation: fadeIn 0.15s ease;
+}
+.mv .mp-range {
+  --mp-fill: #fff;
+}
+.mv.pip {
+  visibility: hidden;
+  pointer-events: none;
+}
+.mv-stage {
+  position: absolute;
+  inset: 48px 16px 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+.mv-frame {
+  position: relative;
+  flex-shrink: 0;
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+  aspect-ratio: var(--ratio);
+  background: #000;
+}
+.mv-frame > :is(video, iframe, .mv-poster) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.mv-frame > video {
+  cursor: pointer;
+}
+.mv-poster {
+  object-fit: cover;
+  pointer-events: none;
+}
+.mv-center,
+.mv-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mv-center {
+  pointer-events: none;
+}
+.mv-error {
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: #111;
+  font-size: 14px;
+  text-align: center;
+}
+.mv-spinner {
+  width: 52px;
+  height: 52px;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  animation: mv-spin 0.8s linear infinite;
+}
+@keyframes mv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.mv-panel {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  width: min(480px, calc(100vw - 24px));
+  padding: 6px 12px 8px;
+  border-radius: 12px;
+  background: rgba(18, 18, 18, 0.92);
+  transform: translateX(-50%);
+}
+.mv-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mv-side {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+}
+.mv-side.end {
+  justify-content: flex-end;
+}
+.mv-side .mp-range.mp-volume {
+  flex: 0 0 76px;
+  width: 76px;
+}
+.mp-btn.mv-play {
+  width: 44px;
+  height: 44px;
+  color: #fff;
+}
+.mp-btn.mv-rate {
+  width: auto;
+  min-width: 40px;
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mv-time {
+  min-width: 42px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mv-time.end {
+  text-align: right;
+}
+.mv-info {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: calc(50vw - 270px);
+  font-size: 13px;
+}
+.mv-info > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mv-info strong {
+  font-weight: 600;
+}
+.mv-info span {
+  color: rgba(255, 255, 255, 0.7);
+}
+.mv-actions {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+}
+.mp-btn.mv-close {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+}
+.mv :is(.mv-close, .mv-actions .mp-btn) {
+  width: 38px;
+  height: 38px;
+}
+.mv :is(.mv-panel, .mv-info, .mv-actions, .mv-close) {
+  transition: opacity 0.25s ease;
+}
+/* Controls fade while a file plays, unless the pointer rests on them. */
+.mv.idle:not(:has(:is(.mv-panel, .mv-actions, .mv-close):hover)) {
+  cursor: none;
+}
+.mv.idle:not(:has(:is(.mv-panel, .mv-actions, .mv-close):hover))
+  :is(.mv-panel, .mv-info, .mv-actions, .mv-close) {
+  opacity: 0;
+}
+.mv.fullscreen {
+  background: #000;
+}
+.mv.fullscreen .mv-stage {
+  inset: 0;
+}
+/* An embed hides pointer moves from us, so its controls stay below it. */
+.mv.fullscreen:has(iframe) .mv-stage {
+  inset: 0 0 108px;
+}
+@media (max-width: 900px) {
+  .mv:not(.fullscreen) .mv-stage {
+    inset: calc(60px + env(safe-area-inset-top)) 0 calc(116px + env(safe-area-inset-bottom));
+  }
+  .mv-info {
+    inset: calc(10px + env(safe-area-inset-top)) 104px auto 14px;
+    max-width: none;
+  }
+  .mp-btn.mv-close {
+    top: calc(8px + env(safe-area-inset-top));
+  }
+  .mv-actions {
+    top: calc(8px + env(safe-area-inset-top));
+    right: 54px;
+    bottom: auto;
+  }
+  .mv-panel {
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mv {
+    animation: none;
+  }
+}

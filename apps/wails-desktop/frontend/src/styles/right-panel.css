@@ -1,0 +1,156 @@
+/* ═══ RIGHT PANEL ═══ */
+
+.right-panel {
+  position: fixed;
+  top: var(--titlebar-h);
+  right: 0;
+  bottom: 0;
+  width: 300px;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  transform: translateX(100%);
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: none;
+}
+
+.right-panel.open {
+  transform: translateX(0);
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
+}
+
+.right-section {
+  padding: 20px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.right-section:last-child {
+  border-bottom: none;
+}
+
+.right-profile {
+  text-align: center;
+  padding: 24px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.right-profile-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0 auto 12px;
+}
+
+.right-profile h3 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.right-profile small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.right-section h4 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 12px;
+}
+
+.right-section input {
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* ═══ INCOMING CALL ═══ */
+
+.incoming-call {
+  background: var(--danger-light);
+  border: 1px solid var(--danger);
+  border-radius: 14px;
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+  text-align: center;
+  margin-top: 8px;
+}
+
+.incoming-call p {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.incoming-call .call-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.incoming-call .call-buttons button {
+  flex: 1;
+  padding: 10px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--white);
+}
+
+.incoming-call .call-buttons .accept-btn {
+  background: #22c55e;
+}
+
+.incoming-call .call-buttons .decline-btn {
+  background: var(--danger);
+}
+
+/* ═══ LIVE RECORDING WAVEFORM ═══ */
+
+.waveform-live {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 4px;
+}
+
+.waveform-bar {
+  width: 3px;
+  min-height: 4px;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: height 0.08s ease;
+}
+
+/* ═══ VOICE WAVEFORM PLAYER ═══ */
+
+.voice-waveform-player {
+  display: flex;
+  align-items: center;
+  min-width: 200px;
+}
+
+.wave-canvas {
+  flex: 1;
+  height: 32px;
+  min-width: 120px;
+}
+
+.wave-time {
+  color: inherit;
+  opacity: 0.7;
+  min-width: 30px;
+  text-align: right;
+  flex-shrink: 0;
+}

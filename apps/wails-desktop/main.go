@@ -68,11 +68,11 @@ func main() {
 		MinWidth:         980,
 		MinHeight:        700,
 		DisableResize:    false,
-		Frameless:        false,
+		Frameless:        true, // title bar is drawn by the frontend (TitleBar.tsx)
 		StartHidden:      hasStartupMinimizedArg(),
 		HideWindowOnClose: true,
 		EnableDefaultContextMenu: true,
-		BackgroundColour: &options.RGBA{R: 240, G: 242, B: 245, A: 255},
+		BackgroundColour: &options.RGBA{R: 23, G: 33, B: 43, A: 255}, // dark theme --bg; shows as a 1px line under the page
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},

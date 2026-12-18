@@ -175,3 +175,21 @@ export type AutoAnswerConfig = {
   hangupAfterGreeting: boolean;
 };
 
+export type ChatMode = "user" | "group" | "saved";
+
+export type SidebarTab = "all" | "contacts" | "groups" | "unread";
+
+export type MobileBottomTab = "chats" | "groups" | "settings" | "profile";
+
+export type UploadResponse = {
+  url: string;
+  fileName: string;
+  fileMime: string;
+  fileSize: number;
+};
+
+export type PendingAttachment = {
+  id: string;
+  file: File;
+  previewUrl: string | null;
+};

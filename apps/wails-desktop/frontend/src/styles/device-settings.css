@@ -1,0 +1,206 @@
+/* ═══ DEVICE SETTINGS ═══ */
+
+.device-settings-dropdown {
+  position: absolute;
+  top: 50px;
+  right: 8px;
+  width: 320px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  padding: 16px;
+  z-index: 100000 !important;
+  animation: slideDown 0.15s ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.device-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.device-settings-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.device-settings-close:hover {
+  background: var(--panel-hover);
+}
+
+.btn-test-audio {
+  width: 100%;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--accent-light);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-test-audio:hover {
+  background: var(--accent);
+  color: var(--white);
+}
+
+/* ── VOLUME SLIDERS & RULER ── */
+
+input[type="range"].volume-slider {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+  cursor: pointer !important;
+  display: block;
+}
+
+input[type="range"].volume-slider::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+  border: none;
+  cursor: pointer;
+}
+
+input[type="range"].volume-slider:hover::-webkit-slider-runnable-track {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+input[type="range"].volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent, #ec4899);
+  cursor: pointer;
+  border: 2px solid #1e1e2d;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  margin-top: -5px; /* (6px - 16px)/2 = -5px perfectly centered */
+  transition: transform 0.1s ease;
+}
+
+input[type="range"].volume-slider:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+
+/* Audio Slider Ruler / Lineyka styling */
+.audio-ruler-wrap {
+  width: 100%;
+  padding: 0 8px;
+  box-sizing: border-box;
+  margin-top: 1px;
+  user-select: none;
+}
+
+.audio-ruler-track {
+  position: relative;
+  width: 100%;
+  height: 9px;
+}
+
+.ruler-mark {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  cursor: pointer;
+  transition: background 0.15s ease, height 0.15s ease;
+}
+
+.ruler-mark::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: -3px;
+  right: -3px;
+}
+
+.ruler-mark.mark-minor {
+  width: 1px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.ruler-mark.mark-medium {
+  width: 1px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.ruler-mark.mark-major {
+  width: 1.5px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.ruler-mark.mark-center {
+  width: 2px;
+  height: 9px;
+  background: var(--theme-accent, #38bdf8);
+}
+
+.ruler-mark:hover {
+  background: #ffffff !important;
+  height: 9px !important;
+}
+
+.audio-ruler-numbers {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  color: var(--muted, #94a3b8);
+  margin-top: 3px;
+  line-height: 1;
+}
+
+.audio-ruler-numbers span {
+  cursor: pointer;
+  transition: color 0.15s ease;
+  font-variant-numeric: tabular-nums;
+}
+
+.audio-ruler-numbers span:hover {
+  color: #ffffff;
+}
+
+.audio-ruler-numbers .center-badge {
+  color: var(--theme-accent, #38bdf8);
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.12);
+  transition: all 0.15s ease;
+}
+
+.audio-ruler-numbers .center-badge:hover {
+  background: rgba(56, 189, 248, 0.25);
+  color: #ffffff;
+}

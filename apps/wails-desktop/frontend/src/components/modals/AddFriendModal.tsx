@@ -2,17 +2,15 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import toast from "react-hot-toast";
 import {
   UserAdd,
-  SearchNormal1,
-  UserTick,
-  CloseCircle,
+  SearchNormal1, CloseCircle,
   TickCircle,
   Clock,
   Messages2,
-  DirectInbox,
+  DirectInbox
 } from "iconsax-react";
 import { api, API_URL } from "../../lib/api";
 import { PublicUser, FriendRequestItem, FriendshipStatus } from "../../types";
-import { getInitialLetter, hasUsableAvatar, formatLastSeen } from "../../utils/formatters";
+import { getInitialLetter, hasUsableAvatar } from "../../utils/formatters";
 
 interface SearchUserItem extends PublicUser {
   friendshipStatus?: FriendshipStatus;

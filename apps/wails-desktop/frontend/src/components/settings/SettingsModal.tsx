@@ -17,7 +17,8 @@ import {
   TickCircle,
 } from "iconsax-react";
 import { api, API_URL } from "../../lib/api";
-import { DEFAULT_RINGTONE_URL } from "../../lib/callSounds";
+import { DEFAULT_RINGTONE_URL, getRingtoneVolume, setRingtoneVolume } from "../../lib/callSounds";
+import { RangeBar } from "../media/MediaControls";
 import {
   PublicUser,
   LocalThemeProfile,
@@ -605,6 +606,7 @@ export function SettingsModal(props: SettingsModalProps) {
 
   // File input refs
   const ringtoneFileInputRef = useRef<HTMLInputElement>(null);
+  const [ringVolume, setRingVolume] = useState(getRingtoneVolume);
   const dialToneFileInputRef = useRef<HTMLInputElement>(null);
   const themeProfileImportInputRef = useRef<HTMLInputElement>(null);
   const backgroundInputRef = useRef<HTMLInputElement>(null);
@@ -808,6 +810,18 @@ export function SettingsModal(props: SettingsModalProps) {
           <button type="button" className="st-btn" onClick={previewRingtone}>
             <Play size={15} variant="Linear" color="currentColor" /> Preview
           </button>
+        </Row>
+        <Row label="Volume">
+          <RangeBar
+            className="st-volume"
+            label="Ringtone volume"
+            value={ringVolume}
+            onChange={(v) => {
+              setRingVolume(v);
+              setRingtoneVolume(v);
+            }}
+          />
+          <span className="st-volume-value">{Math.round(ringVolume * 100)}%</span>
         </Row>
         <div className="st-actions">
           <button

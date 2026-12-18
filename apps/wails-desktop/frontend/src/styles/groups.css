@@ -1,0 +1,298 @@
+/* ═══ SIDEBAR TABS (Contacts / Groups) ═══ */
+
+.sidebar-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.sidebar-tab {
+  flex: 1;
+  padding: 10px 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.sidebar-tab:hover {
+  color: var(--text);
+}
+
+.sidebar-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* ═══ GROUP AVATAR ═══ */
+
+.group-avatar {
+  background: linear-gradient(135deg, #667eea, #764ba2) !important;
+  color: #fff !important;
+  font-weight: 700;
+}
+
+/* ═══ GROUP SENDER NAME IN BUBBLE ═══ */
+
+.group-sender {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sender, var(--accent));
+  margin-bottom: 2px;
+}
+.layout.dark .group-sender {
+  color: color-mix(in srgb, var(--sender, var(--accent)) 55%, white);
+}
+.bubble.is-photo > .group-sender {
+  margin: 6px 11px;
+}
+.bubble.is-photo > .msg-reply-quote {
+  margin: 6px;
+}
+.msg-avatar {
+  flex: 0 0 34px;
+  align-self: flex-end;
+  margin-right: 8px;
+}
+.msg-avatar .gp-avatar {
+  display: block;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* ═══ SAVED MESSAGES SIDEBAR ENTRY ═══ */
+
+.saved-messages-entry {
+  border-bottom: 1px solid var(--line);
+}
+
+.saved-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+  color: #fff;
+}
+
+.saved-messages-entry .user-meta span {
+  font-weight: 600;
+}
+
+.saved-messages-entry .user-meta small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ═══ CREATE GROUP DIALOG ═══ */
+
+.create-group-dialog {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 24px;
+  width: 90%;
+  max-width: 400px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.3);
+  animation: fadeIn 0.15s ease;
+}
+
+.create-group-dialog h3 {
+  margin: 0;
+  font-size: 18px;
+  text-align: center;
+}
+
+.create-group-dialog input[type="text"] {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+  background: var(--bg);
+  color: var(--text);
+  outline: none;
+}
+
+.create-group-dialog input[type="text"]:focus {
+  border-color: var(--accent);
+}
+
+.update-dialog {
+  width: min(92vw, 560px);
+  max-width: 560px;
+  gap: 18px;
+}
+
+.update-dialog-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.update-dialog-header h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.update-dialog-header p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.update-dialog-notes {
+  font-size: 13px;
+}
+
+.update-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.update-dialog-primary-btn,
+.update-dialog-secondary-btn {
+  flex: 0 0 132px;
+  min-height: 58px;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.update-dialog-secondary-btn {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.update-dialog-secondary-btn:hover:not(:disabled) {
+  background: var(--panel-hover);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.update-dialog-secondary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.update-progress-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.update-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.update-progress-head strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.update-progress-track {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--panel-hover);
+  border: 1px solid var(--line);
+}
+
+.update-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--accent);
+  will-change: width;
+}
+
+.update-progress-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+@keyframes update-flow {
+  from {
+    background-position: 0% 50%;
+  }
+
+  to {
+    background-position: 200% 50%;
+  }
+}
+
+.group-member-select {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.group-member-select h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.group-member-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.group-member-checkbox:hover {
+  background: var(--hover, rgba(0, 0, 0, 0.04));
+}
+
+.group-member-checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.group-member-checkbox span {
+  font-size: 14px;
+  font-weight: 500;
+}

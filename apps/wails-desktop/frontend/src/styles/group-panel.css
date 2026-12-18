@@ -1,0 +1,142 @@
+/* ═══ GROUP PANEL ═══ */
+.gp-photo {
+  width: fit-content;
+  margin: 0 auto 12px;
+}
+.gp-photo .pf-avatar {
+  width: 92px;
+  height: 92px;
+  font-size: 36px;
+}
+.gp-photo .pf-photo-edit {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.gp-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.gp-name h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gp-name .hdr-ic {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  margin-right: -32px;
+}
+.right-call-btn {
+  font-size: 14px;
+}
+.layout.dark .context-menu .context-menu-danger {
+  color: #f2777c;
+}
+.gp-members {
+  margin: 0 -8px 16px;
+  padding: 0;
+  list-style: none;
+}
+.gp-members li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  transition: background 0.12s ease;
+}
+.gp-members li:hover {
+  background: var(--panel-hover);
+}
+.gp-member {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.gp-member:disabled {
+  cursor: default;
+}
+.gp-avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+}
+.gp-avatar > :is(img, i) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  color: #fff;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+}
+.gp-avatar.online::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: #22c55e;
+}
+.gp-text {
+  flex: 1;
+  min-width: 0;
+}
+.gp-text > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gp-text > span {
+  font-size: 14px;
+  font-weight: 500;
+}
+.gp-text > small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.gp-role {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.gp-more {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  margin-right: 4px;
+}
+/* Shown on hover where there is a mouse; always on touch screens. */
+@media (hover: hover) {
+  .gp-more {
+    opacity: 0;
+  }
+  .gp-members li:hover .gp-more,
+  .gp-more:focus-visible {
+    opacity: 1;
+  }
+}
+.layout :is(.gp-member, .pf-photo-edit):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

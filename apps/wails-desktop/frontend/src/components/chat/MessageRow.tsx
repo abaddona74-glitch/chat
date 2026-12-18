@@ -1,0 +1,243 @@
+import { memo, type CSSProperties, type ReactNode } from "react";
+import { Clock } from "iconsax-react";
+import type { GroupMessage, Message, PublicUser } from "../../types";
+import {
+  avatarTint,
+  formatReadReceiptTime,
+  getInitialLetter,
+  hasUsableAvatar,
+  normalizeFileUrl,
+} from "../../utils/formatters";
+import { ReadTicks, bubbleClass, renderMessage } from "../../utils/messageUtils";
+
+export type ChatMessage = Message | GroupMessage;
+
+export type VoiceQueueItem = { id: string; src: string; durationSec?: number | null };
+
+/** Callbacks shared by every row. Must keep the same identity between renders. */
+export type MessageRowActions = {
+  nameOf: (userId?: string) => string | undefined;
+  select: (messageId: string, range: boolean) => void;
+  openMenu: (message: ChatMessage, x: number, y: number) => void;
+  jumpTo: (messageId?: string | null) => void;
+  react: (messageId: string, emoji: string) => void;
+  openImage: (url: string) => void;
+  openMention: (userId: string) => void;
+  openProfile: (user: PublicUser) => void;
+  avatarFailed: (userId: string) => void;
+};
+
+type MessageRowProps = {
+  message: ChatMessage;
+  isGroup: boolean;
+  currentUserId: string;
+  sender?: PublicUser;
+  /** First and last message of a run by one sender (groups only). */
+  startsRun: boolean;
+  endsRun: boolean;
+  avatarBroken: boolean;
+  isSelectionMode: boolean;
+  isSelected: boolean;
+  reactions?: Record<string, string[]>;
+  voiceQueue?: VoiceQueueItem[];
+  actions: MessageRowActions;
+};
+
+const clock = (date: string) =>
+  new Date(date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+function seenByLines(message: GroupMessage, nameOf: MessageRowActions["nameOf"]): string {
+  const seen = (message.seenBy ?? []).filter((s) => s.userId !== message.senderId);
+  if (seen.length === 0) return "Hali hech kim ko'rmagan";
+  const lines = seen.map((s) => {
+    const name = s.user?.displayName || nameOf(s.userId) || "Guruh a'zosi";
+    return `• ${name}${s.seenAt ? ` (${formatReadReceiptTime(s.seenAt)})` : ""}`;
+  });
+  return `Ko'rganlar:\n${lines.join("\n")}`;
+}
+
+function replyPreview(reply: Partial<ChatMessage>): string {
+  if (reply.type === "FILE") return reply.fileName ? `Fayl: ${reply.fileName}` : "Fayl";
+  if (reply.type === "VOICE") return "Ovozli xabar";
+  if (reply.type === "LOCATION") return "Geolokatsiya";
+  return reply.text || "Xabar";
+}
+
+export const MessageRow = memo(function MessageRow({
+  message,
+  isGroup,
+  currentUserId,
+  sender,
+  startsRun,
+  endsRun,
+  avatarBroken,
+  isSelectionMode,
+  isSelected,
+  reactions,
+  voiceQueue,
+  actions,
+}: MessageRowProps) {
+  const isMine = message.senderId === currentUserId;
+  const groupMessage = isGroup ? (message as GroupMessage) : null;
+  const readAt = isGroup ? null : (message as Message).readAt;
+  const isRead = groupMessage ? (groupMessage.seenBy?.length ?? 0) > 0 : Boolean(readAt);
+  const senderName = sender?.displayName;
+
+  let timeTitle: string;
+  if (message.isPending) timeTitle = "Yuborilmoqda...";
+  else if (!isMine) timeTitle = `Qabul qilindi: ${clock(message.createdAt)}`;
+  else if (groupMessage) {
+    const seen = seenByLines(groupMessage, actions.nameOf);
+    timeTitle = seen.startsWith("Ko'rganlar")
+      ? seen
+      : `Yetkazildi: ${clock(message.createdAt)}\n${seen}`;
+  } else {
+    timeTitle = `Yetkazildi: ${clock(message.createdAt)}\n${
+      readAt ? `O'qildi: ${formatReadReceiptTime(readAt)}` : "Hali o'qilmagan"
+    }`;
+  }
+
+  let quote: ReactNode = null;
+  if (message.replyTo) {
+    const reply = message.replyTo;
+    const replySender =
+      reply.senderId === currentUserId
+        ? "Siz"
+        : (reply as Partial<GroupMessage>).sender?.displayName ||
+          actions.nameOf(reply.senderId) ||
+          (isGroup ? "Guruh a'zosi" : "Suhbatdosh");
+    quote = (
+      <div
+        className="msg-reply-quote"
+        onClick={(e) => {
+          e.stopPropagation();
+          actions.jumpTo(message.replyToId);
+        }}
+      >
+        <div className="msg-reply-quote-body">
+          <span className="msg-reply-quote-sender">{replySender}</span>
+          <span className="msg-reply-quote-text">{replyPreview(reply)}</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      id={`msg-${message.id}`}
+      className={`message-row${isGroup ? " in-group" : ""}${isMine ? " mine" : ""}${isSelectionMode ? " selectable" : ""}${isSelected ? " selected" : ""}`}
+      onClick={(e) => {
+        if (isSelectionMode) actions.select(message.id, e.shiftKey);
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        if (isSelectionMode) actions.select(message.id, false);
+        else actions.openMenu(message, e.clientX, e.clientY);
+      }}
+    >
+      {isSelectionMode && (
+        <label className="msg-checkbox" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            checked={isSelected}
+            onChange={(e) =>
+              actions.select(
+                message.id,
+                e.nativeEvent instanceof MouseEvent && e.nativeEvent.shiftKey,
+              )
+            }
+          />
+        </label>
+      )}
+      {isGroup && !isMine && (
+        <span className="msg-avatar">
+          {endsRun && (
+            <button
+              type="button"
+              className="gp-avatar"
+              aria-label={senderName ?? "Profile"}
+              onClick={() => {
+                if (!isSelectionMode && sender) actions.openProfile(sender);
+              }}
+            >
+              {hasUsableAvatar(sender?.avatarUrl) && !avatarBroken ? (
+                <img
+                  src={normalizeFileUrl(sender?.avatarUrl)}
+                  alt=""
+                  onError={() => actions.avatarFailed(message.senderId)}
+                />
+              ) : (
+                <i style={{ background: avatarTint(message.senderId) }}>
+                  {getInitialLetter(senderName ?? "?")}
+                </i>
+              )}
+            </button>
+          )}
+        </span>
+      )}
+      <article
+        className={isMine ? "message mine" : "message"}
+        title={groupMessage && isMine ? seenByLines(groupMessage, actions.nameOf) : undefined}
+      >
+        {!isGroup && quote}
+        <div className={bubbleClass(message as Message)}>
+          {isGroup && !isMine && startsRun && (
+            <small
+              className="group-sender"
+              style={{ "--sender": avatarTint(message.senderId) } as CSSProperties}
+            >
+              {senderName ?? "?"}
+            </small>
+          )}
+          {isGroup && quote}
+          {renderMessage(
+            message as Message,
+            actions.openImage,
+            isMine,
+            actions.openMention,
+            voiceQueue,
+            isMine ? "Siz" : senderName,
+          )}
+          <time title={timeTitle}>
+            {message.editedAt && (
+              <span className="msg-edited-tag" title={clock(message.editedAt)}>
+                tahrirlangan
+              </span>
+            )}
+            {clock(message.createdAt)}
+            {(message.isPending || isMine) && (
+              <span
+                className={`msg-check${isRead ? " read" : ""}`}
+                style={{ display: "inline-flex", alignItems: "center", cursor: "help" }}
+              >
+                {message.isPending ? (
+                  <Clock size="12" variant="Linear" />
+                ) : (
+                  <ReadTicks read={isRead} />
+                )}
+              </span>
+            )}
+          </time>
+        </div>
+        {reactions && Object.keys(reactions).length > 0 && (
+          <div className="msg-reactions-row">
+            {Object.entries(reactions).map(([emoji, userIds]) => (
+              <button
+                key={emoji}
+                type="button"
+                className={`msg-reaction-badge${userIds.includes(currentUserId) ? " active" : ""}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  actions.react(message.id, emoji);
+                }}
+              >
+                <span>{emoji}</span>
+                <span className="msg-reaction-count">{userIds.length}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </article>
+    </div>
+  );
+});

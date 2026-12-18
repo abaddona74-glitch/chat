@@ -1,0 +1,103 @@
+/* ═══ CHAT PANEL ═══ */
+
+.chat-panel {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.chat-header {
+  padding: 8px 14px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 100;
+}
+
+.burger-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+
+.burger-btn:hover {
+  background: var(--panel-hover);
+}
+
+.chat-header-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-header-info strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.chat-header-info p,
+.chat-header-info small {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  display: block;
+}
+
+.call-actions {
+  display: flex;
+}
+
+.call-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: 50px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--accent);
+  color: #ffffff !important;
+  border: none;
+  transition: all 0.15s;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.call-actions button svg {
+  color: #ffffff !important;
+  fill: #ffffff !important;
+  flex-shrink: 0;
+}
+
+.call-actions button:hover {
+  background: var(--accent-strong);
+  transform: translateY(-1px);
+}
+
+.call-actions button:active {
+  transform: scale(0.97);
+}
+
+.call-actions .end-call-btn {
+  background: var(--danger);
+}
+
+.call-actions .end-call-btn:hover {
+  background: #c0392b;
+}

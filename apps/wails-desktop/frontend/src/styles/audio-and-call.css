@@ -1,0 +1,334 @@
+/* ── AUDIO SETTINGS PANEL (cards + live meter) ── */
+.aud-panel { width: 330px; padding: 14px; }
+.aud-panel .device-settings-header { margin-bottom: 12px; }
+.aud-title { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.aud-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px 8px;
+  margin-bottom: 8px;
+}
+.aud-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+.aud-card-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
+.aud-pct { font-size: 12.5px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.aud-select {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+input[type="range"].volume-slider.aud-slider { margin-top: 6px !important; }
+input[type="range"].volume-slider.aud-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0,
+    var(--accent) var(--fill, 50%),
+    rgba(127, 127, 127, 0.28) var(--fill, 50%)
+  );
+}
+input[type="range"].volume-slider.aud-slider::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  background: #fff;
+  border: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.mic-meter { display: flex; gap: 3px; height: 8px; margin-top: 9px; }
+.mic-meter-bar {
+  flex: 1;
+  border-radius: 2px;
+  background: rgba(127, 127, 127, 0.22);
+  transition: background 0.06s linear;
+}
+.mic-meter-bar.on { background: #2fbf7a; }
+.mic-meter-bar.on.warm { background: #e0b23a; }
+.mic-meter-bar.on.hot { background: #ef5350; }
+.aud-nr {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-top: 2px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.aud-nr.on {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb, 14, 124, 102), 0.12);
+  color: var(--accent);
+}
+.aud-nr-text { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.aud-nr-title { font-size: 13px; font-weight: 500; color: var(--text); }
+.aud-nr-sub { font-size: 11.5px; color: var(--muted); }
+.aud-nr-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  box-sizing: border-box;
+}
+.btn-test-audio.aud-test { margin-top: 10px; border-radius: 10px; }
+
+/* ── CALL: outgoing mic indicator (source + speaking wave) ── */
+.mic-send {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.12);
+  color: var(--muted);
+  font-size: 11.5px;
+  max-width: 260px;
+  transition: background 0.2s, color 0.2s;
+}
+.mic-send.speaking {
+  background: rgba(47, 191, 122, 0.16);
+  color: #2fbf7a;
+}
+.mic-send.muted {
+  background: rgba(244, 63, 94, 0.14);
+  color: #f43f5e;
+}
+.mic-send-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.mic-send-wave span {
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.18);
+  transform-origin: center;
+  transition: transform 0.08s linear;
+}
+.mic-send.muted .mic-send-wave span { transform: scaleY(0.18) !important; opacity: 0.5; }
+.mic-send-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.mic-send.muted .mic-send-label { color: inherit; }
+.mic-send-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+/* ── CALL: speaker-focus stage (variant A) ── */
+.call-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 8px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.call-stage-avatar {
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 600;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.call-stage-focus {
+  border-radius: 50%;
+  padding: 3px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
+  transition: box-shadow 0.2s ease;
+}
+.call-stage.speaking .call-stage-focus {
+  box-shadow: 0 0 0 3px #2fbf7a, 0 0 18px rgba(47, 191, 122, 0.35);
+}
+.call-stage-name {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.call-stage-wave {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 16px;
+}
+.call-stage-wave span {
+  width: 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background 0.2s ease;
+}
+.call-stage.speaking .call-stage-wave span {
+  background: #2fbf7a;
+  animation: call-stage-wave 0.9s ease-in-out infinite;
+}
+.call-stage.speaking .call-stage-wave span:nth-child(2) { animation-delay: 0.15s; }
+.call-stage.speaking .call-stage-wave span:nth-child(3) { animation-delay: 0.3s; }
+.call-stage.speaking .call-stage-wave span:nth-child(4) { animation-delay: 0.45s; }
+.call-stage.speaking .call-stage-wave span:nth-child(5) { animation-delay: 0.6s; }
+@keyframes call-stage-wave {
+  0%, 100% { height: 4px; }
+  50% { height: 16px; }
+}
+.call-stage-status {
+  font-size: 12px;
+  color: var(--muted, var(--text-muted));
+}
+.call-stage-status.tone-ok { color: #2fbf7a; }
+.call-stage-status.tone-warn { color: #f59e0b; }
+.call-stage-status.tone-err { color: #f43f5e; }
+.call-stage-others {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.call-stage-more {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.call-stats-details {
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.15);
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.call-stats-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+.call-stats-details > summary::-webkit-details-marker { display: none; }
+.call-stats-details > summary > span:last-child { margin-left: auto; font-family: monospace; }
+.call-stats-details[open] > summary { margin-bottom: 6px; }
+.call-stats-summary-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Round call controls */
+/* Minimized call strip: spans the chat column, so it can never cover the sidebar. */
+.call-strip-area {
+  position: fixed;
+  top: calc(84px + var(--titlebar-h));
+  right: 8px;
+  z-index: 150;
+  display: flex;
+  justify-content: center;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.call-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 5px 18px;
+  border: 1px solid var(--border, var(--line));
+  border-radius: 10px;
+  background: var(--bg-card, var(--bg, #1b2636));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.call-strip > * {
+  flex-shrink: 0;
+}
+.call-strip > .call-strip-status {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 770px) {
+  .call-strip-net {
+    display: none;
+  }
+}
+@container (max-width: 611px) {
+  .call-strip {
+    gap: 8px;
+    padding: 5px 10px;
+  }
+  .call-strip-label {
+    display: none;
+  }
+}
+@container (max-width: 520px) {
+  .call-strip {
+    gap: 6px;
+  }
+  .call-strip-count,
+  .call-strip > .mic-send,
+  .call-strip > svg:first-child {
+    display: none;
+  }
+}
+@container (max-width: 350px) {
+  .call-strip {
+    gap: 3px;
+    padding: 5px 5px;
+  }
+}
+.in-call-overlay .call-overlay-action-bar {
+  justify-content: center;
+  gap: 10px;
+}
+.in-call-overlay .call-ctrl-btn {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.in-call-overlay .call-ctrl-btn .call-ctrl-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.in-call-overlay .call-ctrl-btn.end-call {
+  flex-basis: 60px;
+  width: 60px;
+  border-radius: 22px;
+}

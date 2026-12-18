@@ -8,6 +8,7 @@ import { API_URL } from "./api";
 
 const RINGTONE_SOURCE_KEY = "ringtone_source_url";
 const RINGTONE_LABEL_KEY = "ringtone_source_label";
+const RINGTONE_VOLUME_KEY = "ringtone_volume";
 const DIAL_TONE_SOURCE_KEY = "dialtone_source_url";
 const DIAL_TONE_LABEL_KEY = "dialtone_source_label";
 
@@ -17,9 +18,10 @@ const DEFAULT_DIAL_TONE_LABEL = "Default dial tone";
 let audioCtx: AudioContext | null = null;
 let ringtoneInterval: ReturnType<typeof setInterval> | null = null;
 let ringtoneAudio: HTMLAudioElement | null = null;
+// The dial tone loops through the same element; only the ringtone follows the volume setting.
+let isRingtoneAudio = false;
 let dialToneInterval: ReturnType<typeof setInterval> | null = null;
 let activeOscillator: OscillatorNode | null = null;
-let activeGain: GainNode | null = null;
 
 function getAudioContext(): AudioContext {
   if (!audioCtx) {
@@ -98,36 +100,59 @@ function getStoredRingtoneUrl() {
   }
 }
 
+export function getRingtoneVolume(): number {
+  try {
+    const stored = parseFloat(localStorage.getItem(RINGTONE_VOLUME_KEY) ?? "1");
+    return Number.isFinite(stored) ? Math.min(1, Math.max(0, stored)) : 1;
+  } catch {
+    return 1;
+  }
+}
+
+/** Saves the volume (0 to 1) and applies it to a ringtone that is already playing. */
+export function setRingtoneVolume(volume: number) {
+  try {
+    localStorage.setItem(RINGTONE_VOLUME_KEY, String(volume));
+  } catch {
+    // ignore storage failures
+  }
+  if (ringtoneAudio && isRingtoneAudio) ringtoneAudio.volume = volume;
+}
+
 function playClassicRingtone() {
   stopRingtone();
 
   const playRing = () => {
-    playToneOnce(440, 480, 0.4, 0.2);
-    setTimeout(() => playToneOnce(440, 480, 0.4, 0.2), 500);
+    playToneOnce(440, 480, 0.4, 0.2 * getRingtoneVolume());
+    setTimeout(() => playToneOnce(440, 480, 0.4, 0.2 * getRingtoneVolume()), 500);
   };
 
   playRing();
   ringtoneInterval = setInterval(playRing, 3000);
 }
 
-function playLoopingAudio(sourceUrl: string, fallback: () => void) {
+function playLoopingAudio(sourceUrl: string, fallback: () => void, isRingtone = false) {
   stopClassicRingtone();
   stopLoopingAudio();
 
   const audio = new Audio(sourceUrl);
   audio.loop = true;
   audio.preload = "auto";
-  audio.volume = 1;
+  audio.volume = isRingtone ? getRingtoneVolume() : 1;
   ringtoneAudio = audio;
+  isRingtoneAudio = isRingtone;
 
   void audio.play().catch(() => {
+    // Stopping the sound while it is still loading also rejects play(). Starting the fallback
+    // then would leave it ringing after the call was answered.
+    if (ringtoneAudio !== audio) return;
     ringtoneAudio = null;
     fallback();
   });
 }
 
 function playAudioRingtone(sourceUrl: string) {
-  playLoopingAudio(sourceUrl, playClassicRingtone);
+  playLoopingAudio(sourceUrl, playClassicRingtone, true);
 }
 
 function playDialTonePattern() {
@@ -155,7 +180,6 @@ function playDialTonePattern() {
     gain.gain.linearRampToValueAtTime(0, now + 1.0);
 
     activeOscillator = osc;
-    activeGain = gain;
   };
 
   playBeep();
@@ -277,7 +301,6 @@ export function stopDialTone() {
     }
     activeOscillator = null;
   }
-  activeGain = null;
 }
 
 export function playEndCallSound() {

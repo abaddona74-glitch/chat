@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Clock, Flash, Setting2, Timer1 } from "iconsax-react";
 
 interface ScheduleModalProps {

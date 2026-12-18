@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Play, CloseCircle, RotateLeft, ScanBarcode } from "iconsax-react";
 
 export interface InspectedElement {

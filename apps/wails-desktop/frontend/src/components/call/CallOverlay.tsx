@@ -10,22 +10,20 @@ import {
   CallSlash,
   CloseCircle,
   Microphone,
-  MicrophoneSlash,
-  Video,
-  VideoSlash,
-  Screenmirroring,
+  MicrophoneSlash, Screenmirroring,
   Warning2,
   Maximize4,
   DocumentText,
   VolumeHigh,
   RecordCircle,
-  Subtitle,
+  Subtitle
 } from "iconsax-react";
 import { MicSendIndicator } from "./MicSendIndicator";
+import { isWailsRuntime } from "../../platform/bridge";
 import { CallStage } from "./CallStage";
 import { ScreenRatePicker } from "./ScreenRatePicker";
 import type { ScreenRate } from "../../lib/screenShare";
-import { CallStatus, Group, PublicUser } from "../../types";
+import { CallStatus, PublicUser } from "../../types";
 import {
   formatCallDuration,
   getInitialLetter,
@@ -62,6 +60,9 @@ export interface CallEventLog {
   msg: string;
   level: "info" | "warn" | "ok" | "err";
 }
+
+/** Keeps the draggable call window below the desktop title bar (34px). */
+const MIN_WIDGET_Y = isWailsRuntime ? 44 : 10;
 
 function formatCountdown(sec: number | null | undefined): string {
   if (sec == null) return "";
@@ -245,7 +246,7 @@ export function CallOverlay({
           const maxY = Math.max(10, window.innerHeight - 200);
           return {
             x: Math.max(10, Math.min(maxX, parsed.x)),
-            y: Math.max(10, Math.min(maxY, parsed.y)),
+            y: Math.max(MIN_WIDGET_Y, Math.min(maxY, parsed.y)),
           };
         }
       }
@@ -286,7 +287,7 @@ export function CallOverlay({
       const maxY = Math.max(10, window.innerHeight - currentHeight - 10);
 
       const nextX = Math.max(10, Math.min(maxX, dragStartRef.current.widgetX + dx));
-      const nextY = Math.max(10, Math.min(maxY, dragStartRef.current.widgetY + dy));
+      const nextY = Math.max(MIN_WIDGET_Y, Math.min(maxY, dragStartRef.current.widgetY + dy));
 
       setWidgetPos({ x: nextX, y: nextY });
     };
@@ -317,7 +318,7 @@ export function CallOverlay({
         const maxY = Math.max(10, window.innerHeight - 200);
         return {
           x: Math.max(10, Math.min(maxX, prev.x)),
-          y: Math.max(10, Math.min(maxY, prev.y)),
+          y: Math.max(MIN_WIDGET_Y, Math.min(maxY, prev.y)),
         };
       });
     };
@@ -383,29 +384,13 @@ export function CallOverlay({
 
   return (
     <>
-      {/* Minimized call strip - centered, not blocking edges */}
+      {/* Minimized call strip: centred over the chat, drops details when the chat is narrow */}
       {callMinimized && (
         <div
-          style={{
-            position: "fixed",
-            top: 84,
-            left: isMobileViewport
-              ? "50%"
-              : `calc(${sidebarWidth}px + 4px + (100vw - ${sidebarWidth}px - 4px) / 2)`,
-            transform: "translateX(-50%)",
-            background: "var(--bg-card, var(--bg, #1b2636))",
-            padding: "5px 18px",
-            borderRadius: "10px",
-            border: "1px solid var(--border, var(--line))",
-            zIndex: 150,
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            boxShadow: "0 6px 18px rgba(0,0,0,0.4)",
-            whiteSpace: "nowrap",
-            maxWidth: "calc(100vw - 24px)",
-          }}
+          className="call-strip-area"
+          style={{ left: isMobileViewport ? 8 : sidebarWidth + 12 }}
         >
+        <div className="call-strip">
           <Call size={16} color="var(--primary, #38bdf8)" variant="Linear" />
           <span
             style={{
@@ -428,6 +413,7 @@ export function CallOverlay({
           </span>
           {isCallFailed ? (
             <span
+              className="call-strip-status"
               style={{
                 fontSize: 11,
                 color: "#f44336",
@@ -438,6 +424,7 @@ export function CallOverlay({
             </span>
           ) : isCallDegraded ? (
             <span
+              className="call-strip-status"
               style={{
                 fontSize: 11,
                 color: "#ff9800",
@@ -449,6 +436,7 @@ export function CallOverlay({
             </span>
           ) : (
             <span
+              className="call-strip-net"
               style={{
                 fontSize: 11,
                 color: "var(--text-muted)",
@@ -468,7 +456,7 @@ export function CallOverlay({
             />
           )}
           {callGroupId && groupCallParticipants.length > 0 && (
-            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+            <span className="call-strip-count" style={{ fontSize: 11, color: "var(--text-muted)" }}>
               {groupCallParticipants.length} kishi
               {groupCallParticipants.some((p) => p.speaking) && " • 🎤"}
             </span>
@@ -515,7 +503,7 @@ export function CallOverlay({
             ) : (
               <Microphone size="14" variant="Linear" color="currentColor" />
             )}
-            {callMicMuted ? "Unmute" : "Mute"}
+            <span className="call-strip-label">{callMicMuted ? "Unmute" : "Mute"}</span>
           </button>
           {toggleCallRecording && (
             <button
@@ -553,7 +541,7 @@ export function CallOverlay({
               />
               {isRecordingCall
                 ? formatCallDuration(callRecordDurationSec || 0)
-                : "REC"}
+                : <span className="call-strip-label">REC</span>}
             </button>
           )}
           {setCaptionsEnabled && (
@@ -586,7 +574,7 @@ export function CallOverlay({
                 variant={captionsEnabled ? "Bold" : "Linear"}
                 color={captionsEnabled ? "#60a5fa" : "currentColor"}
               />
-              CC
+              <span className="call-strip-label">CC</span>
             </button>
           )}
           <button
@@ -611,6 +599,7 @@ export function CallOverlay({
             <CallSlash size="14" variant="Bold" color="#fff" />
             End
           </button>
+        </div>
         </div>
       )}
 
@@ -1607,7 +1596,7 @@ export function CallOverlay({
         <div
           style={{
             position: "fixed",
-            top: 0,
+            top: "var(--titlebar-h)",
             left: 0,
             right: 0,
             zIndex: 100000,
@@ -1663,7 +1652,7 @@ export function CallOverlay({
         <div
           style={{
             position: "fixed",
-            inset: 0,
+            inset: "var(--titlebar-h) 0 0",
             zIndex: 99999,
             background: "#000",
             display: "flex",
@@ -1736,7 +1725,7 @@ export function CallOverlay({
           <div
             style={{
               position: "fixed",
-              inset: 0,
+              inset: "var(--titlebar-h) 0 0",
               zIndex: 99999,
               background: "#000",
               display: "flex",

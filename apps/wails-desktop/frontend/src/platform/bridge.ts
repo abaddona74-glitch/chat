@@ -27,15 +27,6 @@ export const isNativeMobileRuntime = Capacitor.isNativePlatform();
 
 const MOBILE_UPDATE_LAST_SEEN_KEY = "mobile_update_last_seen_version";
 
-function getStorageValue(key: string): string | null {
-  try {
-    if (typeof window === "undefined") return null;
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
 function setStorageValue(key: string, value: string) {
   try {
     if (typeof window === "undefined") return;
@@ -715,6 +706,7 @@ export async function RestartActivityMonitor(): Promise<{ status: ActivityMonito
  */
 export function SetWindowFullscreen(on: boolean, element: HTMLElement | null): void {
   if (isWailsRuntime) {
+    document.documentElement.classList.toggle("window-fullscreen", on);
     if (on) WailsRuntime.WindowFullscreen();
     else WailsRuntime.WindowUnfullscreen();
     return;

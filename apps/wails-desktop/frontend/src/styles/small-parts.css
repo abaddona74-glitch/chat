@@ -1,0 +1,107 @@
+/* ═══ CLICKABLE AVATAR IMAGES ═══ */
+img.clickable {
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+img.clickable:hover {
+  opacity: 0.85;
+  transform: scale(1.03);
+}
+
+.lightbox-copy {
+  position: absolute;
+  top: 20px;
+  right: 80px;
+  font-size: 24px;
+  color: white;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 10px;
+  z-index: 10001;
+}
+
+.lightbox-copy:hover {
+  color: #ccc;
+}
+
+/* ═══ MODAL CANCEL BUTTONS (VIBRANT RED) ═══ */
+.btn-cancel,
+.create-group-dialog button:not(.btn-primary),
+.forward-close-btn,
+.sel-cancel {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border: 1px solid #ef4444 !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.btn-cancel:hover,
+.create-group-dialog button:not(.btn-primary):hover,
+.forward-close-btn:hover,
+.sel-cancel:hover {
+  background: #b91c1c !important;
+  border-color: #f87171 !important;
+  transform: translateY(-1px);
+}
+
+/* ═══ REACTION STYLES ═══ */
+.reaction-emoji-btn:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+  transform: scale(1.25) !important;
+}
+
+.msg-reactions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 2px;
+}
+.msg-reaction-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.msg-reaction-badge.active {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.25);
+}
+.msg-reaction-count {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.msg-reaction-badge:hover {
+  transform: scale(1.08);
+}
+
+/* ═══ PULSE ANIMATION FOR ACCEPT CALL ═══ */
+@keyframes callAcceptPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7);
+  }
+
+  70% {
+    box-shadow: 0 0 0 10px rgba(22, 163, 74, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+  }
+}
+
+.btn-call-header-accept {
+  animation: callAcceptPulse 1.5s infinite ease-in-out;
+}

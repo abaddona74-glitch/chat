@@ -1,0 +1,256 @@
+/* ═══ DARK MODE ═══ */
+
+.layout.dark {
+  --bg: var(--custom-dark-bg, #17212b);
+  --panel: var(--custom-dark-panel, #1e2c3a);
+  --panel-hover: var(--custom-dark-panel-hover, #263849);
+  --line: var(--custom-dark-line, #2b3d4f);
+  --text: var(--custom-dark-text, #d4d4d8);
+  --muted: var(--custom-dark-muted, #94a3b8);
+  --input-bg: var(--custom-dark-input-bg, var(--bg));
+  --accent: var(--custom-accent, #0e7c66);
+  --accent-light: var(--custom-accent-light, rgba(14, 124, 102, 0.15));
+  --accent-strong: var(--custom-accent-strong, #0a9e7e);
+  --danger: #e74c3c;
+  --danger-light: rgba(231, 76, 60, 0.15);
+  --white: #ffffff;
+  --bubble-mine: var(--custom-dark-bubble-mine, #2b5278);
+  --bubble-mine-text: var(--custom-dark-mine-text, #d4d4d8);
+  --bubble-theirs: var(--custom-dark-bubble-theirs, #263849);
+  --bubble-theirs-text: var(--custom-dark-text, #d4d4d8);
+  --hover: rgba(255, 255, 255, 0.04);
+  --text-muted: var(--custom-dark-muted, #94a3b8);
+  --bg-card: var(--custom-dark-panel, #1b2636);
+  --surface: var(--custom-dark-panel, #1e2c3a);
+  --surface-2: var(--custom-dark-panel-hover, #263849);
+  --border: var(--custom-dark-line, #2b3d4f);
+  --primary: var(--custom-accent, #0e7c66);
+  --accent-hover: var(--custom-accent-strong, #0a9e7e);
+  --accent-rgb: 14, 124, 102;
+  --success: #22c55e;
+  --text-primary: var(--custom-dark-text, #d4d4d8);
+  --text-secondary: var(--custom-dark-muted, #94a3b8);
+}
+
+.layout.dark .auth-page {
+  background: linear-gradient(135deg, rgba(14, 124, 102, 0.1) 0%, transparent 60%), var(--bg);
+}
+
+.layout.dark .auth-card {
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.3);
+}
+
+.layout.dark .session-loader-ring {
+  border-color: rgba(255, 255, 255, 0.18);
+  border-top-color: var(--accent-strong);
+}
+
+.layout.dark .session-loader-core {
+  color: #d9fff5;
+  background: rgba(14, 124, 102, 0.26);
+  box-shadow: inset 0 0 0 1px rgba(14, 124, 102, 0.5);
+}
+
+.layout.dark .lightbox-overlay {
+  background: rgba(0, 0, 0, 0.92);
+}
+
+.layout.dark input:not([type="range"]),
+.layout.dark select,
+.layout.dark textarea {
+  background: var(--bg);
+  color: var(--text);
+  border-color: var(--line);
+}
+
+.layout.dark input[type="range"],
+.layout.dark input[type="range"].volume-slider,
+input[type="range"].volume-slider {
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  height: 20px !important;
+  outline: none !important;
+}
+
+.layout.dark .toggle-slider {
+  background: #4a5568;
+}
+
+/* ── Dark mode: body & global text ── */
+.layout.dark,
+.layout.dark body {
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* ── Dark mode: chat header, profile, sidebar ── */
+.layout.dark .chat-header,
+.layout.dark .composer,
+.layout.dark .right-panel,
+.layout.dark .left-panel,
+.layout.dark .chat-list-panel{
+  background: var(--panel);
+  color: var(--text);
+}
+
+.layout.dark .chat-header-info strong,
+.layout.dark .user-meta>span,
+.layout.dark .user-meta .user-display-name,
+.layout.dark .right-profile h3,
+.layout.dark .right-section h4 {
+  color: var(--text);
+}
+
+.layout.dark .chat-header-info p,
+.layout.dark .chat-header-info small,
+.layout.dark .user-meta small,
+.layout.dark .right-profile small {
+  color: var(--muted);
+}
+
+.layout.dark .user-item {
+  background: var(--panel);
+  border-bottom-color: var(--line);
+}
+
+.layout.dark .user-item:hover {
+  background: var(--panel-hover);
+}
+
+.layout.dark .user-item.active {
+  background: var(--accent-light);
+}
+
+.layout.dark .sidebar-tab {
+  color: var(--muted);
+}
+
+.layout.dark .sidebar-tab:hover {
+  color: var(--text);
+}
+
+/* ── Dark mode: burger button ── */
+.layout.dark .burger-btn {
+  color: var(--text);
+}
+
+.layout.dark .burger-btn:hover {
+  background: var(--panel-hover);
+}
+
+/* ── Dark mode: info toggle ── */
+
+/* ── Dark mode: messages ── */
+.layout.dark .message .bubble {
+  background: var(--bubble-theirs);
+  color: var(--bubble-theirs-text);
+}
+
+.layout.dark .message.mine .bubble {
+  background: var(--bubble-mine);
+  color: var(--bubble-mine-text);
+}
+
+.layout.dark .message time {
+  color: var(--muted);
+}
+
+.layout.dark .typing {
+  background: var(--bubble-theirs);
+  color: var(--muted);
+}
+
+/* ── Dark mode: composer ── */
+.layout.dark .composer-row textarea {
+  color: var(--text);
+}
+
+.layout.dark .chat-search-input {
+  background: var(--input-bg);
+}
+
+.layout.dark .attach-btn {
+  color: var(--muted);
+}
+
+.layout.dark .attach-btn:hover {
+  color: var(--accent);
+  background: var(--panel-hover);
+}
+
+.layout.dark .attach-menu {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+.layout.dark .attach-menu button {
+  color: var(--text);
+}
+
+.layout.dark .attach-menu button:hover {
+  background: var(--panel-hover);
+}
+
+/* ── Dark mode: right panel ── */
+.layout.dark .right-section {
+  border-bottom-color: var(--line);
+}
+
+/* ── Dark mode: settings modal rows ── */
+
+/* ── Dark mode: device settings ── */
+.layout.dark .device-settings-dropdown {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.layout.dark .device-settings-close {
+  color: var(--text);
+}
+
+/* ── Dark mode: selection bar ── */
+.layout.dark .selection-bar {
+  background: var(--panel);
+  border-top-color: var(--line);
+}
+
+/* ── Dark mode: forward modal ── */
+.layout.dark .forward-modal {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.layout.dark .forward-modal h3 {
+  color: var(--text);
+}
+
+.layout.dark .forward-user-item {
+  color: var(--text);
+}
+
+.layout.dark .forward-close-btn {
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+/* ── Dark mode: group dialog ── */
+.layout.dark .create-group-dialog {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.layout.dark .create-group-dialog input[type="text"] {
+  background: var(--bg);
+  color: var(--text);
+  border-color: var(--line);
+}
+
+.layout.dark .group-member-checkbox span {
+  color: var(--text);
+}
+
+/* Scrollbar visuals are managed by the auto-hide block near top of file. */

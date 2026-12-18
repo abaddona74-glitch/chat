@@ -1,0 +1,140 @@
+/* ═══ SIDE MENU ═══ */
+.left-panel {
+  width: min(300px, 86vw);
+  border-right: 0;
+  visibility: hidden;
+  transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1), visibility 0s 0.22s;
+}
+.left-panel.open {
+  visibility: visible;
+  transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1), visibility 0s;
+}
+.menu-profile,
+.menu-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.menu-profile {
+  flex-shrink: 0;
+  width: auto;
+  gap: 14px;
+  margin: 12px 8px 4px;
+  padding: 10px 12px;
+}
+.menu-profile:hover,
+.menu-row:hover {
+  background: var(--panel-hover);
+}
+.menu-profile:focus-visible,
+.menu-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.menu-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--accent);
+  color: #fff;
+  font-size: 21px;
+  font-weight: 600;
+}
+.menu-profile-text {
+  flex: 1;
+  min-width: 0;
+}
+.menu-profile-text strong,
+.menu-profile-text small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-profile-text strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.menu-profile-text small {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.menu-profile > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.menu-rows {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 8px;
+  overflow-y: auto;
+}
+.menu-rows hr {
+  height: 1px;
+  margin: 8px 12px;
+  border: 0;
+  background: var(--line);
+}
+.menu-row {
+  gap: 18px;
+  min-height: 46px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.menu-row > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.menu-row:hover > svg {
+  color: var(--text);
+}
+.menu-row-label {
+  flex: 1;
+  min-width: 0;
+}
+.menu-badge {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+.menu-footer {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 8px 8px max(10px, env(safe-area-inset-bottom, 0px));
+}
+.menu-footer .menu-row {
+  flex: 1;
+  width: auto;
+}
+.menu-row.danger,
+.menu-row.danger > svg,
+.menu-row.danger:hover > svg {
+  color: #f2777c;
+}
+.menu-footer small {
+  padding: 0 14px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

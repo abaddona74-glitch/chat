@@ -1,0 +1,133 @@
+import { Dispatch, SetStateAction, useState, useCallback } from "react";
+import { api } from "../lib/api";
+import { MessageType, PendingAttachment, UploadResponse } from "../types";
+
+type AttachmentsOptions = {
+  setSelectedFile: Dispatch<SetStateAction<File | null>>;
+  setVoiceBlob: Dispatch<SetStateAction<Blob | null>>;
+  setVoiceDurationSec: Dispatch<SetStateAction<number | null>>;
+  setLocationLat: Dispatch<SetStateAction<string>>;
+  setLocationLng: Dispatch<SetStateAction<string>>;
+  setLocationAccuracy: Dispatch<SetStateAction<number | null>>;
+  setMessageType: Dispatch<SetStateAction<MessageType>>;
+  messageType: MessageType;
+  setUploadProgress: Dispatch<SetStateAction<number>>;
+};
+
+/** Files queued in the composer. */
+export function useAttachments({
+  setSelectedFile,
+  setVoiceBlob,
+  setVoiceDurationSec,
+  setLocationLat,
+  setLocationLng,
+  setLocationAccuracy,
+  setMessageType,
+  messageType,
+  setUploadProgress,
+}: AttachmentsOptions) {
+  const [pendingAttachments, setPendingAttachments] = useState<
+    PendingAttachment[]
+  >([]);
+  const [composerDragActive, setComposerDragActive] = useState(false);
+
+  const queueComposerFiles = useCallback((files: File[]) => {
+    const validFiles = files.filter((file) => file.size > 0);
+    if (validFiles.length === 0) {
+      return;
+    }
+
+    setPendingAttachments((prev) => {
+      const next = [...prev];
+      validFiles.forEach((file, index) => {
+        next.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${index}`,
+          file,
+          previewUrl: file.type.startsWith("image/")
+            ? URL.createObjectURL(file)
+            : null,
+        });
+      });
+      return next;
+    });
+
+    setSelectedFile(null);
+    setVoiceBlob(null);
+    setVoiceDurationSec(null);
+    setLocationLat("");
+    setLocationLng("");
+    setLocationAccuracy(null);
+    setMessageType("FILE");
+  }, []);
+
+  const removePendingAttachment = (attachmentId: string) => {
+    setPendingAttachments((prev) => {
+      const target = prev.find((item) => item.id === attachmentId);
+      if (target?.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      const next = prev.filter((item) => item.id !== attachmentId);
+      if (next.length === 0 && messageType === "FILE") {
+        setMessageType("TEXT");
+      }
+      return next;
+    });
+  };
+
+  const clearPendingAttachments = () => {
+    setPendingAttachments((prev) => {
+      prev.forEach((item) => {
+        if (item.previewUrl) {
+          URL.revokeObjectURL(item.previewUrl);
+        }
+      });
+      return [];
+    });
+  };
+
+  const handleComposerDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    if (event.dataTransfer?.types?.includes("Files")) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+      setComposerDragActive(true);
+    }
+  };
+
+  const handleComposerDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setComposerDragActive(false);
+    const files = Array.from(event.dataTransfer.files ?? []);
+    if (files.length > 0) {
+      queueComposerFiles(files);
+    }
+  };
+
+  const uploadFile = async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    setUploadProgress(0);
+    const response = await api.post<UploadResponse>("/upload", formData, {
+      onUploadProgress: (progressEvent) => {
+        if (progressEvent.total) {
+          setUploadProgress(
+            Math.round((progressEvent.loaded * 100) / progressEvent.total),
+          );
+        }
+      },
+    });
+    setUploadProgress(0);
+    return response.data;
+  };
+
+  return {
+    pendingAttachments,
+    queueComposerFiles,
+    removePendingAttachment,
+    clearPendingAttachments,
+    handleComposerDragOver,
+    handleComposerDrop,
+    composerDragActive,
+    setComposerDragActive,
+    uploadFile,
+  };
+}

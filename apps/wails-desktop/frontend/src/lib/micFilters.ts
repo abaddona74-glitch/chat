@@ -105,3 +105,5 @@ export function createMicChain(ctx: BaseAudioContext, rnnoise: AudioWorkletNode)
     },
   };
 }
+
+export const RNNOISE_WORKLET_PUBLIC_URL = "/rnnoise.worklet.js";

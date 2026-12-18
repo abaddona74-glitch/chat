@@ -6,11 +6,9 @@ import {
   normalizeFileUrl,
 } from "./formatters";
 import {
-  URL_REGEX,
-  MENTION_REGEX,
-  requestInlineLinkOpen,
+  URL_REGEX, requestInlineLinkOpen
 } from "./linkUtils";
-import { BrowserOpenURL, OpenMiniBrowser } from "../platform/bridge";
+import { OpenMiniBrowser } from "../platform/bridge";
 import { FileMessageBubble } from "../components/media/FileMessageBubble";
 import { LinkPreview } from "../components/media/LinkPreview";
 import { VideoMessagePlayer } from "../components/media/VideoMessagePlayer";

@@ -1,0 +1,97 @@
+import { Flash } from "iconsax-react";
+import { PublicUser, AutoAnswerConfig, Group, ChatMode } from "../../types";
+import { formatLastSeen } from "../../utils/formatters";
+
+type ChatHeaderInfoProps = {
+  selectedUserId: string;
+  currentUser: PublicUser;
+  setRightOpen: (open: boolean) => void;
+  rightOpen: boolean;
+  chatMode: ChatMode;
+  activeUser: PublicUser | null;
+  autoAnswerConfig: AutoAnswerConfig;
+  activeGroup: Group | null;
+};
+
+export function ChatHeaderInfo({
+  selectedUserId,
+  currentUser,
+  setRightOpen,
+  rightOpen,
+  chatMode,
+  activeUser,
+  autoAnswerConfig,
+  activeGroup,
+}: ChatHeaderInfoProps) {
+  return (
+    <div
+      className="chat-header-info"
+      onClick={() =>
+        selectedUserId !== currentUser.id && setRightOpen(!rightOpen)
+      }
+      style={{ cursor: "pointer" }}
+    >
+      {chatMode === "user" ? (
+        selectedUserId === currentUser.id ? (
+          <>
+            <strong>Saved Messages</strong>
+            <p>your notes &amp; saved content</p>
+          </>
+        ) : (
+          <>
+            <strong style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span>{activeUser?.displayName ?? "Select a contact"}</span>
+              {activeUser && autoAnswerConfig.selectedUserIds.includes(activeUser.id) && (
+                <span
+                  title="Bu do'stingiz avto-javobgichda kutilmoqda"
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 600,
+                    padding: "1px 6px",
+                    borderRadius: 8,
+                    background: autoAnswerConfig.enabled
+                      ? "rgba(34, 197, 94, 0.2)"
+                      : "rgba(255, 255, 255, 0.1)",
+                    color: autoAnswerConfig.enabled
+                      ? "#22c55e"
+                      : "var(--text-muted)",
+                    border: `1px solid ${autoAnswerConfig.enabled
+                      ? "#22c55e"
+                      : "rgba(255, 255, 255, 0.2)"
+                      }`,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 3,
+                  }}
+                >
+                  <Flash size={10} variant="Linear" /> Kutilmoqda
+                </span>
+              )}
+            </strong>
+            <p>
+              {activeUser?.isOnline ? (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#22c55e" }}>
+                  <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#22c55e", display: "inline-block" }} />
+                  online{activeUser.statusText ? ` • ${activeUser.statusText}` : ""}
+                </span>
+              ) : activeUser ? (
+                formatLastSeen(activeUser.lastSeenAt)
+              ) : (
+                ""
+              )}
+            </p>
+          </>
+        )
+      ) : (
+        <>
+          <strong>{activeGroup?.name ?? "Select a group"}</strong>
+          <p>
+            {activeGroup
+              ? `${activeGroup._count?.members ?? activeGroup.members?.length ?? 0} a'zo`
+              : ""}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

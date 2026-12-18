@@ -1,0 +1,128 @@
+/* ═══ LAYOUT ═══ */
+
+.layout {
+  height: calc(100vh - var(--titlebar-h));
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ═════ SIDEBAR OVERLAY ═════ */
+
+.sidebar-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 90;
+  animation: fadeIn 0.15s ease;
+}
+
+/* ═══ LEFT PANEL ═══ */
+
+.left-panel {
+  position: fixed;
+  top: var(--titlebar-h);
+  left: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+  z-index: 100;
+  transform: translateX(-100%);
+  box-shadow: none;
+}
+
+.left-panel.open {
+  transform: translateX(0);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
+}
+
+/* ═══ SIDEBAR BOTTOM / THEME TOGGLE ═══ */
+
+.user-list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.user-list h3 {
+  padding: 12px 16px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.user-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.user-item:hover {
+  background: var(--panel-hover);
+}
+
+.user-item.active {
+  background: var(--accent-light);
+}
+
+.user-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.user-avatar .online-dot {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  width: 12px;
+  height: 12px;
+  background: #22c55e;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+}
+
+.user-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.user-meta>span:not(.discord-activity-badge):not(.user-name-row),
+.user-meta .user-display-name {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.user-meta small {
+  color: var(--muted);
+}

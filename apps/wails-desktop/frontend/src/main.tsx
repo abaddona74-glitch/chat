@@ -5,6 +5,8 @@ import App from "./App";
 import "./styles.css";
 import * as WailsApp from "../wailsjs/go/main/App";
 import { Quit } from "../wailsjs/runtime/runtime";
+import { TitleBar } from "./components/window/TitleBar";
+import { isWailsRuntime } from "./platform/bridge";
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -158,12 +160,14 @@ async function bootstrap() {
     return;
   }
 
+  if (isWailsRuntime) document.documentElement.classList.add("has-titlebar");
   root.render(
     <React.StrictMode>
+      {isWailsRuntime && <TitleBar />}
       <ErrorBoundary>
         <App />
       </ErrorBoundary>
-      <Toaster position="top-center" toastOptions={{ duration: 3500, style: { background: "#1e293b", color: "#f8fafc", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 10px 25px rgba(0,0,0,0.5)" } }} />
+      <Toaster position="top-center" containerStyle={{ top: "calc(16px + var(--titlebar-h))" }} toastOptions={{ duration: 3500, style: { background: "#1e293b", color: "#f8fafc", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 10px 25px rgba(0,0,0,0.5)" } }} />
     </React.StrictMode>
   );
 }

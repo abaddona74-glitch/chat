@@ -1,0 +1,286 @@
+/* ═══ FLOATING INCOMING CALL OVERLAY ═══ */
+
+.floating-call-overlay {
+  position: fixed;
+  top: var(--titlebar-h);
+  left: 0;
+  right: 0;
+  z-index: 10000;
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
+  pointer-events: none;
+  animation: floatCallSlideDown 0.3s ease;
+}
+
+@keyframes floatCallSlideDown {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.floating-call-card {
+  pointer-events: all;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.4);
+  min-width: 340px;
+  max-width: 440px;
+}
+
+.floating-call-pulse {
+  font-size: 24px;
+  animation: floatPulse 1.5s infinite;
+}
+
+@keyframes floatPulse {
+
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes pulse {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.floating-call-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.floating-call-title {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.floating-call-name {
+  color: #22c55e;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.floating-call-btns {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.floating-accept-btn,
+.floating-decline-btn {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 20px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s, box-shadow 0.15s;
+  color: #fff;
+}
+
+.floating-accept-btn {
+  background: #22c55e;
+  box-shadow: 0 2px 12px rgba(34, 197, 94, 0.4);
+}
+
+.floating-decline-btn {
+  background: #ef4444;
+  box-shadow: 0 2px 12px rgba(239, 68, 68, 0.4);
+}
+
+.floating-accept-btn:hover,
+.floating-decline-btn:hover {
+  transform: scale(1.12);
+}
+
+/* ═══ CALL OVERLAY ACTION BUTTONS ═══ */
+
+.call-overlay-action-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.call-ctrl-btn {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  padding: 7px 4px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  outline: none;
+  background: var(--panel-hover, rgba(255, 255, 255, 0.06));
+  color: var(--text);
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+  position: relative;
+  overflow: hidden;
+}
+
+.call-ctrl-btn:hover {
+  transform: translateY(-1.5px);
+  filter: brightness(1.08);
+}
+
+.call-ctrl-btn:active {
+  transform: scale(0.96);
+}
+
+.call-ctrl-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.call-ctrl-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  text-align: center;
+}
+
+/* Default / Neutral state */
+.call-ctrl-btn.default {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
+.call-ctrl-btn.default:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+:root:not(.dark) .call-ctrl-btn.default {
+  background: #f1f3f5;
+  border-color: rgba(0, 0, 0, 0.08);
+  color: #1f2937;
+}
+
+:root:not(.dark) .call-ctrl-btn.default:hover {
+  background: #e9ecef;
+  border-color: rgba(0, 0, 0, 0.14);
+}
+
+/* Muted (Mic off) state */
+.call-ctrl-btn.muted {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.38);
+  color: #ef4444;
+}
+
+.call-ctrl-btn.muted:hover {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+/* Recording active state */
+.call-ctrl-btn.recording {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #ef4444;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
+}
+
+.call-ctrl-btn.recording .call-ctrl-icon-wrap {
+  animation: floatPulse 1.4s infinite ease-in-out;
+}
+
+.call-ctrl-btn.recording:hover {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(239, 68, 68, 0.6);
+}
+
+/* Captions / CC active state */
+.call-ctrl-btn.active-blue {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(14, 165, 233, 0.45);
+  color: #38bdf8;
+  box-shadow: 0 0 12px rgba(14, 165, 233, 0.2);
+}
+
+.call-ctrl-btn.active-blue:hover {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: rgba(14, 165, 233, 0.6);
+}
+
+/* Screen sharing active state */
+.call-ctrl-btn.active-green {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #10b981;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
+}
+
+.call-ctrl-btn.active-green:hover {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(16, 185, 129, 0.6);
+}
+
+/* End call button (Primary danger action) */
+.call-ctrl-btn.end-call {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
+}
+
+.call-ctrl-btn.end-call:hover {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.55);
+}
+
+.call-ctrl-btn.end-call .call-ctrl-label {
+  color: #ffffff;
+}

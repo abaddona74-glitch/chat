@@ -1,10 +1,12 @@
-import { MutableRefObject, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import type { ChangeEvent, Dispatch, FormEvent, MutableRefObject, SetStateAction } from "react";
 import toast from "react-hot-toast";
-import { User, Camera, Trash, LogoutCurve, CloseCircle } from "iconsax-react";
+import { Camera, CloseCircle, LogoutCurve } from "iconsax-react";
 import { Socket } from "socket.io-client";
 import { api, API_URL } from "../../lib/api";
 import { PublicUser } from "../../types";
 import { getInitialLetter, hasUsableAvatar } from "../../utils/formatters";
+import { Group } from "../settings/SettingsParts";
 
 interface MyProfileModalProps {
   isOpen: boolean;
@@ -14,10 +16,18 @@ interface MyProfileModalProps {
   socketRef: MutableRefObject<Socket | null>;
   setLightboxUrl: (url: string | null) => void;
   brokenAvatarIds: Record<string, true>;
-  setBrokenAvatarIds: React.Dispatch<React.SetStateAction<Record<string, true>>>;
+  setBrokenAvatarIds: Dispatch<SetStateAction<Record<string, true>>>;
   isInline?: boolean;
   onLogout?: () => void;
 }
+
+const STATUS_PRESETS = [
+  { emoji: "🎮", text: "Dota 2 o'ynamoqda" },
+  { emoji: "🎮", text: "CS2 o'ynamoqda" },
+  { emoji: "💻", text: "VS Code da ishlamoqda" },
+  { emoji: "🎧", text: "Musiqa tinglamoqda" },
+  { emoji: "😴", text: "Uxlamoqda" },
+];
 
 export function MyProfileModal({
   isOpen,
@@ -31,352 +41,270 @@ export function MyProfileModal({
   isInline = false,
   onLogout,
 }: MyProfileModalProps) {
-  const [editDisplayName, setEditDisplayName] = useState("");
-  const [editUsername, setEditUsername] = useState("");
-  const [editStatusText, setEditStatusText] = useState("");
-  const [editStatusEmoji, setEditStatusEmoji] = useState("");
-  const [profileSaving, setProfileSaving] = useState(false);
+  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [statusText, setStatusText] = useState("");
+  const [statusEmoji, setStatusEmoji] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  // Filled when the window opens, not on every user update: a new photo
+  // must not wipe text that hasn't been saved yet.
+  useEffect(() => {
+    if (!currentUser || !isOpen) return;
+    setName(currentUser.displayName ?? "");
+    setUsername(currentUser.username ?? "");
+    setStatusText(currentUser.statusText ?? "");
+    setStatusEmoji(currentUser.statusEmoji ?? "");
+  }, [currentUser?.id, isOpen]);
 
   useEffect(() => {
-    if (currentUser && isOpen) {
-      setEditDisplayName(currentUser.displayName ?? "");
-      setEditUsername(currentUser.username ?? "");
-      setEditStatusText(currentUser.statusText ?? "");
-      setEditStatusEmoji(currentUser.statusEmoji ?? "");
-    }
-  }, [currentUser, isOpen]);
+    if (!isOpen || isInline) return;
+    const onKey = (e: KeyboardEvent) => {
+      // A photo opened from here closes on its own.
+      if (e.key === "Escape" && !document.querySelector(".lightbox-image")) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, isInline, onClose]);
 
   if (!isOpen || !currentUser) return null;
 
-  const content = (
-    <>
-      <div className={isInline ? "mobile-tab-header" : "settings-header"}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <User size="22" variant="Bold" color="currentColor" />
-          <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Profile</h3>
-        </div>
-        {isInline && onLogout ? (
-          <button
-            type="button"
-            className="mobile-header-logout-btn"
-            title="Hisobdan chiqish"
-            onClick={() => {
-              if (window.confirm("Haqiqatan ham hisobdan chiqmoqchimisiz?")) {
-                onClose();
-                onLogout();
-              }
-            }}
-            style={{
-              background: "none",
-              border: "none",
-              color: "#f87171",
-              cursor: "pointer",
-              padding: "4px 8px",
-              display: "flex",
-              alignItems: "center",
-              gap: 4,
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            <LogoutCurve size="18" variant="Linear" color="#f87171" />
-            <span>Chiqish</span>
-          </button>
-        ) : !isInline ? (
-          <button
-            className="settings-close"
-            onClick={onClose}
-            aria-label="Close"
-            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
-          >
-            <CloseCircle size="20" variant="Linear" color="currentColor" />
-          </button>
-        ) : null}
-      </div>
+  const newStatusText = statusText.trim() || null;
+  const newStatusEmoji = statusEmoji.trim() || null;
+  const statusChanged =
+    newStatusText !== (currentUser.statusText || null) ||
+    newStatusEmoji !== (currentUser.statusEmoji || null);
+  const nameChanged = name.trim() !== currentUser.displayName;
+  const usernameChanged = username !== (currentUser.username ?? "");
+  const canSave =
+    !saving && Boolean(name.trim()) && (statusChanged || nameChanged || usernameChanged);
 
-      <div className={isInline ? "mobile-tab-body" : "my-profile-body"}>
-        <div className="my-profile-avatar-section">
-          <div className="my-profile-avatar-wrapper">
-            {hasUsableAvatar(currentUser.avatarUrl) && !brokenAvatarIds[currentUser.id] ? (
-              <img
-                src={`${API_URL}${currentUser.avatarUrl}`}
-                alt="Avatar"
-                className="my-profile-avatar-img clickable"
-                onClick={() => setLightboxUrl(`${API_URL}${currentUser.avatarUrl}`)}
-                onError={() =>
-                  setBrokenAvatarIds((prev) => ({
-                    ...prev,
-                    [currentUser.id]: true,
-                  }))
-                }
-              />
+  const avatarUrl =
+    hasUsableAvatar(currentUser.avatarUrl) && !brokenAvatarIds[currentUser.id]
+      ? `${API_URL}${currentUser.avatarUrl}`
+      : null;
+
+  const changePhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const formData = new FormData();
+    formData.append("file", file);
+    setUploading(true);
+    try {
+      const uploaded = await api.post<{ url: string }>("/upload", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const res = await api.put<{ user: PublicUser }>("/auth/profile", {
+        avatarUrl: uploaded.data.url,
+      });
+      setBrokenAvatarIds(({ [currentUser.id]: _fixed, ...rest }) => rest);
+      setCurrentUser({ ...currentUser, ...res.data.user });
+      toast.success("Profile photo updated!");
+    } catch {
+      toast.error("Failed to upload photo");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!canSave) return;
+    if (statusChanged && !socketRef.current?.connected) {
+      toast.error("Serverga ulanish yo'q, birozdan keyin urinib ko'ring");
+      return;
+    }
+    setSaving(true);
+    try {
+      let next = currentUser;
+      if (nameChanged || usernameChanged) {
+        const res = await api.put<{ user: PublicUser }>("/auth/profile", {
+          ...(nameChanged && { displayName: name.trim() }),
+          ...(usernameChanged && { username: username || null }),
+        });
+        next = { ...next, ...res.data.user };
+      }
+      if (statusChanged) {
+        // Goes over the socket so friends see it straight away.
+        const status = { statusText: newStatusText, statusEmoji: newStatusEmoji };
+        socketRef.current?.emit("status:update", status);
+        next = { ...next, ...status };
+      }
+      setCurrentUser(next);
+      toast.success("Profile updated!");
+      if (!isInline) onClose();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? "An error occurred");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const logout = () => {
+    if (!window.confirm("Haqiqatan ham hisobdan chiqmoqchimisiz?")) return;
+    onClose();
+    onLogout?.();
+  };
+
+  const form = (
+    <form className="pf-form" onSubmit={save}>
+      <div className="pf-body">
+        <div className="pf-hero">
+          <div className="pf-photo">
+            {avatarUrl ? (
+              <button
+                type="button"
+                className="pf-avatar"
+                onClick={() => setLightboxUrl(avatarUrl)}
+                aria-label="Open photo"
+              >
+                <img
+                  src={avatarUrl}
+                  alt=""
+                  onError={() =>
+                    setBrokenAvatarIds((prev) => ({ ...prev, [currentUser.id]: true }))
+                  }
+                />
+              </button>
             ) : (
-              <div className="my-profile-avatar-placeholder">
-                {getInitialLetter(currentUser.displayName)}
-              </div>
+              <div className="pf-avatar">{getInitialLetter(currentUser.displayName)}</div>
             )}
-            <label className="my-profile-avatar-edit" title="Change photo" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-              <Camera size="16" variant="Linear" color="#ffffff" />
+            <label className={`pf-photo-edit${uploading ? " busy" : ""}`} title="Change photo">
+              <Camera size={17} variant="Linear" color="currentColor" />
               <input
                 type="file"
                 accept="image/*"
-                style={{ display: "none" }}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const formData = new FormData();
-                  formData.append("file", file);
-                  try {
-                    const uploadRes = await api.post<{ url: string }>(
-                      "/upload",
-                      formData,
-                      {
-                        headers: { "Content-Type": "multipart/form-data" },
-                      },
-                    );
-                    const avatarUrl = uploadRes.data.url;
-                    const profileRes = await api.put<{ user: PublicUser }>(
-                      "/auth/profile",
-                      { avatarUrl },
-                    );
-                    setCurrentUser(profileRes.data.user);
-                    toast.success("Profile photo updated!");
-                  } catch {
-                    toast.error("Failed to upload photo");
-                  }
-                }}
+                aria-label="Change photo"
+                disabled={uploading}
+                onChange={changePhoto}
               />
             </label>
           </div>
+          <strong>{name.trim() || currentUser.displayName}</strong>
+          <span>{uploading ? "Rasm yuklanmoqda..." : currentUser.email}</span>
         </div>
 
-        <div className="my-profile-form">
-          <div className="my-profile-field">
-            <label>Name</label>
+        <Group
+          title="Account"
+          note="Username orqali sizni topishadi: lotin harflari, raqam va _"
+        >
+          <label className="st-row">
+            <span className="st-row-text">Name</span>
             <input
               type="text"
-              value={editDisplayName}
-              onChange={(e) => setEditDisplayName(e.target.value)}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
               placeholder="Display name"
               maxLength={40}
             />
-          </div>
-          <div className="my-profile-field">
-            <label>Status</label>
-            <div style={{ display: "flex", gap: 8 }}>
+          </label>
+          <label className="st-row">
+            <span className="st-row-text">Username</span>
+            <span className="pf-username">
+              <i>@</i>
               <input
                 type="text"
-                value={editStatusEmoji}
-                onChange={(e) => setEditStatusEmoji(e.target.value)}
-                placeholder="🎯"
-                maxLength={4}
-                style={{ width: 50, textAlign: "center", fontSize: 20 }}
-              />
-              <input
-                type="text"
-                value={editStatusText}
-                onChange={(e) => setEditStatusText(e.target.value)}
-                placeholder="What are you up to?"
-                maxLength={100}
-                style={{ flex: 1 }}
-              />
-            </div>
-            {(currentUser.statusEmoji || currentUser.statusText) && (
-              <small style={{ color: "var(--text-muted)", marginTop: 4 }}>
-                Current: {currentUser.statusEmoji} {currentUser.statusText}
-              </small>
-            )}
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
-              {[
-                { emoji: "🎮", text: "Dota 2 o'ynamoqda" },
-                { emoji: "🎮", text: "CS2 o'ynamoqda" },
-                { emoji: "💻", text: "VS Code da ishlamoqda" },
-                { emoji: "🎧", text: "Musiqa tinglamoqda" },
-                { emoji: "😴", text: "Uxlamoqda" },
-              ].map((preset) => (
-                <button
-                  key={preset.text}
-                  type="button"
-                  onClick={() => {
-                    setEditStatusEmoji(preset.emoji);
-                    setEditStatusText(preset.text);
-                  }}
-                  style={{
-                    fontSize: 11,
-                    padding: "3px 8px",
-                    borderRadius: 12,
-                    background: "rgba(255, 255, 255, 0.08)",
-                    border: "1px solid rgba(255, 255, 255, 0.12)",
-                    color: "var(--text)",
-                    cursor: "pointer",
-                  }}
-                >
-                  {preset.emoji} {preset.text}
-                </button>
-              ))}
-              {(editStatusText || editStatusEmoji) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditStatusEmoji("");
-                    setEditStatusText("");
-                  }}
-                  style={{
-                    fontSize: 11,
-                    padding: "3px 8px",
-                    borderRadius: 12,
-                    background: "rgba(239, 68, 68, 0.15)",
-                    border: "1px solid rgba(239, 68, 68, 0.3)",
-                    color: "#f87171",
-                    cursor: "pointer",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                  }}
-                >
-                  <Trash size="12" variant="Linear" /> Tozalash
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="my-profile-field">
-            <label>Username</label>
-            <div className="username-input-wrapper">
-              <span className="username-at">@</span>
-              <input
-                type="text"
-                value={editUsername}
-                onChange={(e) =>
-                  setEditUsername(
-                    e.target.value.replace(/[^a-zA-Z0-9_]/g, ""),
-                  )
-                }
+                value={username}
+                onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))}
                 placeholder="username"
                 maxLength={30}
+                autoCapitalize="none"
+                spellCheck={false}
               />
-            </div>
-            {currentUser.username && (
-              <small className="username-preview">
-                @{currentUser.username}
-              </small>
-            )}
-          </div>
-          <div className="my-profile-field">
-            <label>Email</label>
+            </span>
+          </label>
+        </Group>
+
+        <Group title="Status">
+          <div className="pf-status">
             <input
               type="text"
-              value={currentUser.email}
-              disabled
-              className="profile-disabled-input"
+              className="pf-emoji"
+              value={statusEmoji}
+              onChange={(e) => setStatusEmoji(e.target.value)}
+              placeholder="🎯"
+              aria-label="Status emoji"
+              maxLength={4}
             />
-          </div>
-          <button
-            className="settings-btn primary"
-            disabled={profileSaving}
-            onClick={async () => {
-              setProfileSaving(true);
-              try {
-                const data: Record<string, string | null> = {};
-                if (
-                  editDisplayName.trim() &&
-                  editDisplayName !== currentUser.displayName
-                )
-                  data.displayName = editDisplayName.trim();
-                if (editUsername !== (currentUser.username ?? ""))
-                  data.username = editUsername || null;
-
-                // Update status via socket (real-time broadcast)
-                const newStatusText = editStatusText.trim() || null;
-                const newStatusEmoji = editStatusEmoji.trim() || null;
-                const statusChanged =
-                  newStatusText !== (currentUser.statusText ?? null) ||
-                  newStatusEmoji !== (currentUser.statusEmoji ?? null);
-                if (statusChanged && socketRef.current) {
-                  socketRef.current.emit("status:update", {
-                    statusText: newStatusText,
-                    statusEmoji: newStatusEmoji,
-                  });
-                }
-
-                if (Object.keys(data).length === 0 && !statusChanged) {
-                  toast("No changes");
-                  setProfileSaving(false);
-                  return;
-                }
-                if (Object.keys(data).length > 0) {
-                  const res = await api.put<{ user: PublicUser }>(
-                    "/auth/profile",
-                    data,
-                  );
-                  setCurrentUser(res.data.user);
-                }
-                toast.success("Profile updated!");
-                if (!isInline) {
-                  onClose();
-                }
-              } catch (err: any) {
-                toast.error(
-                  err?.response?.data?.message ?? "An error occurred",
-                );
-              } finally {
-                setProfileSaving(false);
-              }
-            }}
-          >
-            {profileSaving ? "Saving..." : "Save Changes"}
-          </button>
-
-          {onLogout && (
-            <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--line, rgba(255, 255, 255, 0.08))" }}>
+            <input
+              type="text"
+              value={statusText}
+              onChange={(e) => setStatusText(e.target.value)}
+              placeholder="What are you up to?"
+              aria-label="Status text"
+              maxLength={100}
+            />
+            {(statusText || statusEmoji) && (
               <button
                 type="button"
-                className="settings-btn danger profile-logout-btn"
+                className="st-btn quiet"
                 onClick={() => {
-                  if (window.confirm("Haqiqatan ham hisobdan chiqmoqchimisiz?")) {
-                    onClose();
-                    onLogout();
-                  }
-                }}
-                style={{
-                  width: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 8,
-                  padding: "11px 16px",
-                  borderRadius: 10,
-                  fontSize: 14,
-                  fontWeight: 600,
-                  background: "rgba(239, 68, 68, 0.12)",
-                  border: "1px solid rgba(239, 68, 68, 0.3)",
-                  color: "#f87171",
-                  cursor: "pointer",
-                  transition: "all 0.15s ease",
-                  boxSizing: "border-box",
+                  setStatusEmoji("");
+                  setStatusText("");
                 }}
               >
-                <LogoutCurve size="18" variant="Linear" color="#f87171" />
-                <span>Hisobdan chiqish (Logout)</span>
+                Tozalash
               </button>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+          <div className="pf-presets">
+            {STATUS_PRESETS.map((preset) => (
+              <button
+                key={preset.text}
+                type="button"
+                className={preset.text === statusText ? "active" : undefined}
+                onClick={() => {
+                  setStatusEmoji(preset.emoji);
+                  setStatusText(preset.text);
+                }}
+              >
+                {preset.emoji} {preset.text}
+              </button>
+            ))}
+          </div>
+        </Group>
       </div>
-    </>
+
+      <footer className="pf-footer">
+        {onLogout && (
+          <button type="button" className="st-btn danger" onClick={logout}>
+            <LogoutCurve size={17} variant="Linear" color="currentColor" />
+            Log out
+          </button>
+        )}
+        <button type="submit" className="st-btn primary" disabled={!canSave}>
+          {saving ? "Saving..." : "Save"}
+        </button>
+      </footer>
+    </form>
   );
 
   if (isInline) {
     return (
-      <div className="mobile-standalone-tab-view mobile-profile-view">
-        {content}
+      <div className="mobile-standalone-tab-view">
+        <div className="mobile-tab-header">
+          <h3>Profile</h3>
+        </div>
+        {form}
       </div>
     );
   }
 
   return (
-    <div className="lightbox-overlay" onClick={onClose}>
-      <div className="my-profile-dialog" onClick={(e) => e.stopPropagation()}>
-        {content}
+    <div className="lightbox-overlay st-overlay" onClick={onClose}>
+      <div
+        className="pf-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Profile"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button type="button" className="st-close" onClick={onClose} aria-label="Close">
+          <CloseCircle size={21} variant="Linear" color="currentColor" />
+        </button>
+        {form}
       </div>
     </div>
   );

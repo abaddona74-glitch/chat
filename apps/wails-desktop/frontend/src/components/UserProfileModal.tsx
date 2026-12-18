@@ -1,13 +1,16 @@
-import React from "react";
+import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
-import { User, CloseCircle, Global, Copy, Message } from "iconsax-react";
+import { Call, CloseCircle, Copy, Message } from "iconsax-react";
 import { PublicUser, ZeroTierNetwork } from "../types";
+import { Group, Row } from "./settings/SettingsParts";
 
 export interface UserProfileModalProps {
   user: PublicUser | null;
   onClose: () => void;
   apiUrl: string;
   onSendMessage: (user: PublicUser) => void;
+  /** Left out when a call can't be started (own profile, already in a call). */
+  onCall?: (user: PublicUser) => void;
   onOpenLightbox?: (url: string) => void;
   brokenAvatars: Record<string, boolean>;
   onAvatarError: (userId: string) => void;
@@ -17,11 +20,34 @@ export interface UserProfileModalProps {
   myZeroTierNetworks?: ZeroTierNetwork[];
 }
 
-export const UserProfileModal: React.FC<UserProfileModalProps> = ({
+const same = (a?: string | null, b?: string | null) =>
+  Boolean(a && b && a.toLowerCase() === b.toLowerCase());
+
+function CopyButton({ text }: { text: string }) {
+  return (
+    <button
+      type="button"
+      className="st-btn quiet"
+      title="Nusxalash"
+      aria-label={`${text} nusxalash`}
+      onClick={() =>
+        navigator.clipboard.writeText(text).then(
+          () => toast.success(`${text} nusxalandi!`),
+          () => toast.error("Nusxalab bo'lmadi"),
+        )
+      }
+    >
+      <Copy size={17} variant="Linear" color="currentColor" />
+    </button>
+  );
+}
+
+export function UserProfileModal({
   user,
   onClose,
   apiUrl,
   onSendMessage,
+  onCall,
   onOpenLightbox,
   brokenAvatars,
   onAvatarError,
@@ -29,144 +55,125 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   getInitialLetter,
   formatLastSeen,
   myZeroTierNetworks = [],
-}) => {
+}: UserProfileModalProps) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // A photo opened from here closes on its own.
+      if (e.key === "Escape" && !document.querySelector(".lightbox-image")) onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   if (!user) return null;
 
+  const avatarUrl =
+    hasUsableAvatar(user.avatarUrl) && !brokenAvatars[user.id]
+      ? `${apiUrl}${user.avatarUrl}`
+      : null;
+  const networks = user.zerotierNetworks ?? [];
+
   return (
-    <div className="lightbox-overlay" onClick={onClose}>
-      <div className="user-profile-popup" onClick={(e) => e.stopPropagation()}>
-        <div className="settings-header">
-          <h3 style={{ display: "flex", alignItems: "center", gap: 6, margin: 0 }}>
-            <User size={18} variant="Linear" /> Profile
-          </h3>
-          <button className="settings-close" onClick={onClose} aria-label="Close">
-            <CloseCircle size={20} variant="Linear" />
-          </button>
-        </div>
-        <div className="user-profile-popup-body">
-          {hasUsableAvatar(user.avatarUrl) && !brokenAvatars[user.id] ? (
-            <img
-              src={`${apiUrl}${user.avatarUrl}`}
-              alt="Avatar"
-              className="user-profile-popup-avatar-img clickable"
-              onClick={() => onOpenLightbox?.(`${apiUrl}${user.avatarUrl}`)}
-              onError={() => onAvatarError(user.id)}
-            />
-          ) : (
-            <div className="user-profile-popup-avatar">
-              {getInitialLetter(user.displayName)}
-            </div>
-          )}
-          <h3 className="user-profile-popup-name">{user.displayName}</h3>
-          {user.username && (
-            <span className="user-profile-popup-username">
-              @{user.username}
-            </span>
-          )}
-          <small className="user-profile-popup-status">
-            {user.isOnline ? (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#22c55e" }}>
-                <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22c55e", display: "inline-block" }} />
-                Online
-              </span>
+    <div className="lightbox-overlay st-overlay" onClick={onClose}>
+      <div
+        className="pf-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={user.displayName}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button type="button" className="st-close" onClick={onClose} aria-label="Close">
+          <CloseCircle size={21} variant="Linear" color="currentColor" />
+        </button>
+        <div className="pf-body">
+          <div className="pf-hero">
+            {avatarUrl ? (
+              <button
+                type="button"
+                className="pf-avatar"
+                onClick={() => onOpenLightbox?.(avatarUrl)}
+                aria-label="Open photo"
+              >
+                <img src={avatarUrl} alt="" onError={() => onAvatarError(user.id)} />
+              </button>
             ) : (
-              formatLastSeen(user.lastSeenAt)
+              <div className="pf-avatar">{getInitialLetter(user.displayName)}</div>
             )}
-          </small>
+            <strong>{user.displayName}</strong>
+            <span className={user.isOnline ? "online" : undefined}>
+              {user.isOnline ? "Online" : formatLastSeen(user.lastSeenAt)}
+            </span>
+            {(user.statusText || user.statusEmoji) && (
+              <p>
+                {user.statusEmoji} {user.statusText}
+              </p>
+            )}
+          </div>
 
-          {/* Status message/quote if any */}
-          {user.statusText && (
-            <div className="user-profile-status-text">
-              {user.statusEmoji && <span className="status-emoji">{user.statusEmoji} </span>}
-              <span>"{user.statusText}"</span>
-            </div>
-          )}
-
-          {/* ZeroTier Network section */}
-          {user.zerotierNetworks && user.zerotierNetworks.length > 0 && (
-            <div className="user-profile-zerotier-box">
-              <div className="user-profile-zerotier-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <Global size={15} variant="Linear" />
-                <span>ZeroTier IP</span>
-              </div>
-              <div className="user-profile-zerotier-list">
-                {user.zerotierNetworks.map((net) => {
-                  const matchingMyNet = myZeroTierNetworks.find(
-                    (myNet) =>
-                      (myNet.id && net.id && myNet.id.toLowerCase() === net.id.toLowerCase()) ||
-                      (myNet.name && net.name && myNet.name.toLowerCase() === net.name.toLowerCase())
-                  );
-                  const isSameNetwork = Boolean(matchingMyNet);
-                  const networkDisplayName =
-                    net.name && net.name !== net.id
-                      ? net.name
-                      : matchingMyNet?.name && matchingMyNet.name !== matchingMyNet.id
-                        ? matchingMyNet.name
-                        : net.name || net.id || "ZeroTier";
-
-                  return (
-                    <div
-                      key={net.id || net.ip}
-                      onClick={() => {
-                        if (net.ip) {
-                          navigator.clipboard.writeText(net.ip);
-                          toast.success(`${net.ip} nusxalandi!`);
-                        }
-                      }}
-                      className={`user-profile-zt-item ${isSameNetwork ? "same-network" : "diff-network"}`}
-                      style={{ cursor: net.ip ? "pointer" : "default" }}
-                      title={net.ip ? "IP manzilni nusxalash uchun bosing" : undefined}
-                    >
-                      <div className="user-profile-zt-info" style={{ width: "100%" }}>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 4 }}>
-                          <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: isSameNetwork ? "#4ade80" : "var(--text)" }}>
-                            <span
-                              style={{
-                                width: 7,
-                                height: 7,
-                                borderRadius: "50%",
-                                background: isSameNetwork ? "#22c55e" : "rgba(255, 255, 255, 0.35)",
-                                display: "inline-block",
-                                flexShrink: 0,
-                              }}
-                            />
-                            {networkDisplayName}
-                          </span>
-                          <span style={{ fontSize: 11, opacity: 0.7 }}>
-                            {isSameNetwork ? "Bir xil tarmoq" : "Boshqa tarmoq"}
-                          </span>
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                          <code className="user-profile-zt-ip">{net.ip || "IP kutilmoqda..."}</code>
-                          {net.ip && (
-                            <span style={{ display: "inline-flex", opacity: 0.65 }}>
-                              <Copy size={13} variant="Linear" />
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="user-profile-popup-actions">
+          <div className="pf-actions">
             <button
-              className="action-btn"
+              type="button"
+              className="st-btn primary"
               onClick={() => {
                 onSendMessage(user);
                 onClose();
               }}
             >
-              <Message size={16} variant="Linear" style={{ verticalAlign: "middle", marginRight: 6 }} />
-              Send message
+              <Message size={18} variant="Linear" color="currentColor" />
+              Message
             </button>
+            {onCall && (
+              <button
+                type="button"
+                className="st-btn"
+                onClick={() => {
+                  onCall(user);
+                  onClose();
+                }}
+              >
+                <Call size={18} variant="Linear" color="currentColor" />
+                Call
+              </button>
+            )}
           </div>
+
+          {user.username && (
+            <Group>
+              <Row label={`@${user.username}`} hint="Username">
+                <CopyButton text={`@${user.username}`} />
+              </Row>
+            </Group>
+          )}
+
+          {networks.length > 0 && (
+            <Group title="ZeroTier">
+              {networks.map((net) => {
+                const mine = myZeroTierNetworks.find(
+                  (my) => same(my.id, net.id) || same(my.name, net.name),
+                );
+                // Some clients only report the id; our own list may know the name.
+                const named = [net, mine].find((n) => n?.name && n.name !== n.id);
+                return (
+                  <Row
+                    key={net.id || net.ip}
+                    label={net.ip || "IP kutilmoqda..."}
+                    hint={
+                      <span className={`st-status${mine ? " ok" : ""}`}>
+                        {named?.name || net.id || "ZeroTier"},{" "}
+                        {mine ? "bir xil tarmoq" : "boshqa tarmoq"}
+                      </span>
+                    }
+                  >
+                    {net.ip && <CopyButton text={net.ip} />}
+                  </Row>
+                );
+              })}
+            </Group>
+          )}
         </div>
       </div>
     </div>
   );
-};
-
+}

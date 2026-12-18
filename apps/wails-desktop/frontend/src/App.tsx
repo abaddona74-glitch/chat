@@ -9973,6 +9973,17 @@ function App() {
             if (isMobileViewport) setIsMobileChatOpen(true);
             setSidebarTab("contacts");
           }}
+          onCall={
+            callStatus === "idle" && profileViewUser.id !== currentUser.id
+              ? (u) => {
+                  setChatMode("user");
+                  setSelectedUserId(u.id);
+                  setSelectedGroupId("");
+                  if (isMobileViewport) setIsMobileChatOpen(true);
+                  void startCall(u.id);
+                }
+              : undefined
+          }
           onOpenLightbox={(url) => setLightboxUrl(url)}
           brokenAvatars={brokenAvatarIds}
           onAvatarError={(uid) =>

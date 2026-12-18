@@ -1,15 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PublicUser } from "../../types";
-import { getInitialLetter, normalizeFileUrl } from "../../utils/formatters";
-
-const TINTS = ["#5b5bd6", "#3b82f6", "#d9467b", "#0f766e", "#d97706", "#7c3aed", "#0891b2"];
-
-function tintFor(id?: string): string {
-  if (!id) return TINTS[0];
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
-  return TINTS[Math.abs(h) % TINTS.length];
-}
+import { avatarTint, getInitialLetter, normalizeFileUrl } from "../../utils/formatters";
 
 /** Polls a MediaStream's level and reports whether someone is talking on it. */
 function useStreamSpeaking(getStream?: () => MediaStream | null): boolean {
@@ -101,7 +92,7 @@ function StageAvatar({
     return <img className={`call-stage-avatar ${className ?? ""}`} src={src} alt="" style={style} onError={onError} />;
   }
   return (
-    <div className={`call-stage-avatar ${className ?? ""}`} style={{ ...style, background: tintFor(user?.id) }}>
+    <div className={`call-stage-avatar ${className ?? ""}`} style={{ ...style, background: avatarTint(user?.id) }}>
       {getInitialLetter(user?.displayName)}
     </div>
   );

@@ -1,5 +1,5 @@
 import React, { useRef } from "react";
-import { Call, Setting2, Global, Refresh, Copy, Edit2, Camera, Trash } from "iconsax-react";
+import { Call, CloseCircle, Refresh2, Copy, Edit2, Camera, Trash } from "iconsax-react";
 import toast from "react-hot-toast";
 import { API_URL } from "../../lib/api";
 import {
@@ -8,8 +8,10 @@ import {
   GroupRole,
   CallStatus,
   ZeroTierNetwork,
+  AutoAnswerConfig,
 } from "../../types";
 import {
+  avatarTint,
   formatLastSeen,
   getInitialLetter,
   hasUsableAvatar,
@@ -18,6 +20,8 @@ import {
 
 export interface RightPanelProps {
   isOpen: boolean;
+  /** Sits in the layout beside the chat instead of sliding over it. */
+  docked: boolean;
   onClose: () => void;
   chatMode: "user" | "group" | "saved";
   activeUser: PublicUser | null;
@@ -43,7 +47,9 @@ export interface RightPanelProps {
     role: "ADMIN" | "MEMBER",
   ) => Promise<void>;
   kickGroupMember: (userId: string) => Promise<void>;
-  setShowSettings: (val: boolean) => void;
+  onCall: () => void;
+  autoAnswerConfig: AutoAnswerConfig;
+  onToggleAutoAnswer: (user: PublicUser) => void;
   callStatus: CallStatus;
   incomingCall: any;
   acceptCall: () => void;
@@ -55,6 +61,7 @@ export interface RightPanelProps {
 export function RightPanel(props: RightPanelProps) {
   const {
     isOpen,
+    docked,
     onClose,
     chatMode,
     activeUser,
@@ -75,7 +82,9 @@ export function RightPanel(props: RightPanelProps) {
     handleGroupAvatarChange,
     updateGroupMemberRole,
     kickGroupMember,
-    setShowSettings,
+    onCall,
+    autoAnswerConfig,
+    onToggleAutoAnswer,
     callStatus,
     incomingCall,
     acceptCall,
@@ -84,17 +93,29 @@ export function RightPanel(props: RightPanelProps) {
     onRefreshZeroTier,
   } = props;
 
+  const isFriendChat = chatMode === "user" && activeUser && activeUser.id !== currentUser?.id;
+  const answersEveryone = autoAnswerConfig.enabled && autoAnswerConfig.mode === "all";
+  const answersActive =
+    answersEveryone ||
+    (autoAnswerConfig.enabled &&
+      Boolean(activeUser && autoAnswerConfig.selectedUserIds.includes(activeUser.id)));
+
   const groupAvatarInputRef = useRef<HTMLInputElement>(null);
 
   return (
     <>
-      {isOpen && (
+      {isOpen && !docked && (
         <div
           className="sidebar-overlay right"
           onClick={onClose}
         />
       )}
-      <aside className={`right-panel${isOpen ? " open" : ""}`}>
+      <aside className={`right-panel${isOpen ? " open" : ""}`} aria-label="Profile">
+        {isOpen && !docked && (
+          <button type="button" className="hdr-ic right-panel-close" onClick={onClose} aria-label="Close profile">
+            <CloseCircle size={20} color="currentColor" variant="Linear" />
+          </button>
+        )}
         {chatMode === "user" && activeUser && (
           <div className="right-profile">
             {hasUsableAvatar(activeUser.avatarUrl) &&
@@ -114,7 +135,7 @@ export function RightPanel(props: RightPanelProps) {
                 }
               />
             ) : (
-              <div className="right-profile-avatar">
+              <div className="right-profile-avatar" style={{ background: avatarTint(activeUser.id) }}>
                 {getInitialLetter(activeUser.displayName)}
               </div>
             )}
@@ -151,216 +172,104 @@ export function RightPanel(props: RightPanelProps) {
           </div>
         )}
 
-        {/* ── ZEROTIER NETWORK INFO (DO'STINGIZNING ZEROTIER IP MANZILI) ── */}
-        {chatMode === "user" && activeUser && (
+        {isFriendChat && (
+          <button
+            type="button"
+            className="right-call-btn"
+            onClick={onCall}
+            disabled={callStatus !== "idle"}
+          >
+            <Call size={18} color="currentColor" variant="Linear" />
+            Call
+          </button>
+        )}
+
+        {/* ── ZEROTIER IP ── */}
+        {isFriendChat && (
           <div className="right-section">
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 8,
-              }}
-            >
-              <h4 style={{ margin: 0, display: "flex", alignItems: "center", gap: 6 }}>
-                <Global size={15} color="currentColor" variant="Linear" /> ZeroTier IP
-              </h4>
+            <div className="right-section-head">
+              <h4>ZeroTier IP</h4>
               {onRefreshZeroTier && (
                 <button
                   type="button"
-                  className="settings-btn"
-                  style={{ padding: "4px 6px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                  className="hdr-ic"
                   onClick={onRefreshZeroTier}
                   title="ZeroTier IP yangilash"
+                  aria-label="ZeroTier IP yangilash"
                 >
-                  <Refresh size={13} color="currentColor" variant="Linear" />
+                  <Refresh2 size={16} color="currentColor" variant="Linear" />
                 </button>
               )}
             </div>
             {activeUser.zerotierNetworks && activeUser.zerotierNetworks.length > 0 ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {activeUser.zerotierNetworks.map((net) => {
-                  const matchingMyNet = (myZeroTierNetworks || []).find(
-                    (myNet) =>
-                      (myNet.id &&
-                        net.id &&
-                        myNet.id.toLowerCase() === net.id.toLowerCase()) ||
-                      (myNet.name &&
-                        net.name &&
-                        myNet.name.toLowerCase() === net.name.toLowerCase()),
-                  );
-                  const isSameNetwork = Boolean(matchingMyNet);
-                  const networkDisplayName =
-                    net.name && net.name !== net.id
-                      ? net.name
-                      : matchingMyNet?.name && matchingMyNet.name !== matchingMyNet.id
-                        ? matchingMyNet.name
-                        : net.name || net.id || "ZeroTier";
+              activeUser.zerotierNetworks.map((net) => {
+                const matchingMyNet = (myZeroTierNetworks || []).find(
+                  (myNet) =>
+                    (myNet.id &&
+                      net.id &&
+                      myNet.id.toLowerCase() === net.id.toLowerCase()) ||
+                    (myNet.name &&
+                      net.name &&
+                      myNet.name.toLowerCase() === net.name.toLowerCase()),
+                );
+                const networkDisplayName =
+                  net.name && net.name !== net.id
+                    ? net.name
+                    : matchingMyNet?.name && matchingMyNet.name !== matchingMyNet.id
+                      ? matchingMyNet.name
+                      : net.name || net.id || "ZeroTier";
 
-                  return (
-                    <div
-                      key={net.id || net.ip}
-                      onClick={() => {
-                        if (net.ip) {
-                          navigator.clipboard.writeText(net.ip);
-                          toast.success(`${net.ip} nusxalandi!`);
-                        }
-                      }}
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 6,
-                        background: isSameNetwork
-                          ? "rgba(34, 197, 94, 0.12)"
-                          : "rgba(255, 255, 255, 0.04)",
-                        border: isSameNetwork
-                          ? "1px solid rgba(34, 197, 94, 0.35)"
-                          : "1px solid rgba(255, 255, 255, 0.08)",
-                        borderRadius: 10,
-                        padding: "10px 12px",
-                        cursor: net.ip ? "pointer" : "default",
-                        transition: "all 0.16s ease",
-                      }}
-                      onMouseEnter={(e) => {
-                        if (net.ip) {
-                          e.currentTarget.style.transform = "translateY(-1px)";
-                          e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.25)";
-                          e.currentTarget.style.borderColor = isSameNetwork
-                            ? "#22c55e"
-                            : "rgba(255, 255, 255, 0.2)";
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        if (net.ip) {
-                          e.currentTarget.style.transform = "none";
-                          e.currentTarget.style.boxShadow = "none";
-                          e.currentTarget.style.borderColor = isSameNetwork
-                            ? "rgba(34, 197, 94, 0.35)"
-                            : "rgba(255, 255, 255, 0.08)";
-                        }
-                      }}
-                      title={net.ip ? "IP manzilni nusxalash uchun bosing" : undefined}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 6,
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 7,
-                            minWidth: 0,
-                            flex: 1,
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: 7,
-                              height: 7,
-                              borderRadius: "50%",
-                              background: isSameNetwork ? "#22c55e" : "rgba(255, 255, 255, 0.35)",
-                              display: "inline-block",
-                              flexShrink: 0,
-                            }}
-                          />
-                          <strong
-                            style={{
-                              fontSize: 13,
-                              fontWeight: 600,
-                              color: isSameNetwork ? "#4ade80" : "var(--text)",
-                              whiteSpace: "nowrap",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                            }}
-                          >
-                            {networkDisplayName}
-                          </strong>
-                        </div>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            color: isSameNetwork ? "#4ade80" : "var(--muted)",
-                            opacity: 0.8,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {isSameNetwork ? "Bir xil tarmoq" : "Boshqa tarmoq"}
-                        </span>
-                      </div>
-
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 6,
-                          background: "rgba(0,0,0,0.22)",
-                          padding: "5px 8px",
-                          borderRadius: 6,
-                        }}
-                      >
-                        <code
-                          style={{
-                            fontSize: 13,
-                            fontFamily: "monospace",
-                            color: "#38bdf8",
-                            fontWeight: 600,
-                            letterSpacing: 0.3,
-                          }}
-                        >
-                          {net.ip || "IP kutilmoqda..."}
-                        </code>
-                        {net.ip && (
-                          <span
-                            style={{
-                              fontSize: 12,
-                              opacity: 0.65,
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 4,
-                            }}
-                            title="Nusxalash"
-                          >
-                            <Copy size={13} color="currentColor" variant="Linear" />
-                          </span>
-                        )}
-                      </div>
-
-                      {net.id && net.id !== networkDisplayName && (
-                        <span
-                          style={{
-                            fontSize: 10,
-                            opacity: 0.45,
-                            fontFamily: "monospace",
-                            letterSpacing: 0.5,
-                          }}
-                        >
-                          ID: {net.id}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                return (
+                  <button
+                    type="button"
+                    key={net.id || net.ip}
+                    className="zt-row"
+                    disabled={!net.ip}
+                    title={net.id ? `ID: ${net.id}` : undefined}
+                    aria-label={net.ip ? `${net.ip} nusxalash` : undefined}
+                    onClick={() => {
+                      navigator.clipboard.writeText(net.ip ?? "");
+                      toast.success(`${net.ip} nusxalandi!`);
+                    }}
+                  >
+                    <span className="zt-text">
+                      <code>{net.ip || "IP kutilmoqda..."}</code>
+                      <small className={matchingMyNet ? "same" : undefined}>
+                        {networkDisplayName}, {matchingMyNet ? "bir xil tarmoq" : "boshqa tarmoq"}
+                      </small>
+                    </span>
+                    {net.ip && <Copy size={17} color="currentColor" variant="Linear" />}
+                  </button>
+                );
+              })
             ) : (
-              <div
-                style={{
-                  fontSize: 12,
-                  color: "var(--muted)",
-                  background: "rgba(0,0,0,0.18)",
-                  padding: "8px 10px",
-                  borderRadius: 8,
-                  lineHeight: 1.4,
-                }}
-              >
+              <p className="right-note">
                 ZeroTier IP aniqlanmagan yoki do'stingiz hali ZeroTier tarmog'iga ulanmagan.
-              </div>
+              </p>
             )}
+          </div>
+        )}
+
+        {isFriendChat && (
+          <div className="right-section">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={answersActive}
+              className="right-switch"
+              data-auto-answer-trigger
+              onClick={() => onToggleAutoAnswer(activeUser)}
+            >
+              <span>
+                <strong>Avto-javob</strong>
+                <small>
+                  {answersEveryone
+                    ? "Barcha qo'ng'iroqlarga yoqilgan"
+                    : `${activeUser.displayName} qo'ng'iroq qilsa`}
+                </small>
+              </span>
+              <i />
+            </button>
           </div>
         )}
 
@@ -488,6 +397,7 @@ export function RightPanel(props: RightPanelProps) {
                       <div
                         className="user-avatar"
                         style={{
+                          background: avatarTint(m.userId),
                           width: 32,
                           height: 32,
                           fontSize: 13,
@@ -546,28 +456,6 @@ export function RightPanel(props: RightPanelProps) {
             </div>
           </>
         )}
-
-        <div className="right-section">
-          <h4>Security</h4>
-          <div className="security-row">
-            <span>Two-Factor Auth</span>
-            {currentUser?.isTwoFAEnabled ? (
-              <span className="badge-on">Enabled</span>
-            ) : (
-              <span className="badge-off">Disabled</span>
-            )}
-          </div>
-          <button
-            className="action-btn"
-            onClick={() => {
-              setShowSettings(true);
-              onClose();
-            }}
-          >
-            <Setting2 size={16} color="currentColor" variant="Linear" style={{ verticalAlign: "middle", marginRight: 6 }} />
-            Open Settings
-          </button>
-        </div>
 
         {callStatus === "ringing" && incomingCall && (
           <div className="right-section">

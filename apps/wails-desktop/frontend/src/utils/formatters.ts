@@ -193,7 +193,6 @@ export function formatLastSeen(lastSeenAt?: string | null): string {
   const time = seenAt.toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit",
   });
 
   if (dayDiff < 0) {
@@ -204,6 +203,36 @@ export function formatLastSeen(lastSeenAt?: string | null): string {
     numeric: "auto",
   }).format(-dayDiff, "day");
   return `${relativeDay} ${time}`;
+}
+
+/** Heading shown above the first message of each day; null when the day hasn't changed. */
+export function daySeparatorLabel(current: string, previous?: string | null): string | null {
+  const d = new Date(current);
+  if (Number.isNaN(d.getTime())) return null;
+  if (previous && new Date(previous).toDateString() === d.toDateString()) return null;
+  const now = new Date();
+  const days = Math.round(
+    (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() -
+      new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) /
+      86400000,
+  );
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days > 1 && days < 7) return d.toLocaleDateString("en", { weekday: "long" });
+  return d.toLocaleDateString("en", {
+    day: "numeric",
+    month: "long",
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
+}
+
+const AVATAR_TINTS = ["#1c7fc0", "#b0563f", "#2d8a6a", "#7a5fd0", "#b8437a", "#4f5bd5", "#0e7490"];
+
+/** Stable avatar colour for people without a photo. */
+export function avatarTint(id?: string | null): string {
+  let h = 0;
+  for (const ch of id ?? "") h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return AVATAR_TINTS[Math.abs(h) % AVATAR_TINTS.length];
 }
 
 export function formatReadReceiptTime(dateString?: string | null): string {

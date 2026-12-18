@@ -57,6 +57,37 @@ export function parseCallLogMessage(text?: string | null): CallLogInfo | null {
   return null;
 }
 
+/** Bubble class: calls and photos have their own look. */
+export function bubbleClass(message: Message): string {
+  if (message.type === "TEXT") {
+    const call = parseCallLogMessage(message.text);
+    return call ? `bubble is-call${call.isMissed ? " missed" : ""}` : "bubble";
+  }
+  if (message.type === "FILE" && !isVideoFile(message) && !isMusicFile(message) && isImageFile(message)) {
+    return "bubble is-photo";
+  }
+  return "bubble";
+}
+
+/** One tick when sent, two when read. */
+export function ReadTicks({ read }: { read: boolean }) {
+  return (
+    <svg
+      width={read ? 15 : 11}
+      height="10"
+      viewBox={read ? "0 0 15 10" : "0 0 11 10"}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={read ? "M1 5.5 4 8.5 10 1.5M7 8.2l.4.3L13.5 1.5" : "M1 5.5 4 8.5 10 1.5"} />
+    </svg>
+  );
+}
+
 export function buildMessagePreview(message: Message) {
   if (message.type === "TEXT") {
     const raw = message.text ?? "";
@@ -291,7 +322,7 @@ export function renderMessage(
           ) : (
             <Call size={16} color="currentColor" variant="Linear" className="call-log-icon" />
           )}
-          <span className="call-log-text">{callLog.label}</span>
+          <span className="call-log-text">{callLog.label.replace(" • ", ", ")}</span>
         </div>
       );
     }

@@ -1,5 +1,6 @@
 import {
   FormEvent,
+  Fragment,
   MutableRefObject,
   useCallback,
   useEffect,
@@ -24,6 +25,8 @@ import {
   Clock,
   TickCircle,
   SearchNormal1,
+  SidebarRight,
+  Archive,
   Call,
   CallSlash,
   Video,
@@ -165,6 +168,8 @@ import {
   formatCallLogDuration,
   normalizeLegacyCallLogText,
   formatLastSeen,
+  daySeparatorLabel,
+  avatarTint,
   formatReadReceiptTime,
   readAxiosMessage,
   getAxiosStatus,
@@ -187,6 +192,8 @@ import {
   parseMarkdownFormatting,
   renderTextWithLinks,
   renderMessage,
+  bubbleClass,
+  ReadTicks,
 } from "./utils/messageUtils";
 import {
   GlobalMusicController,
@@ -359,7 +366,7 @@ function App() {
   const hasSocketConnectedOnceRef = useRef(false);
 
   const [leftOpen, setLeftOpen] = useState(false);
-  const [rightOpen, setRightOpen] = useState(false);
+  const [rightOpen, setRightOpenState] = useState(false);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
 
   // ── SCHEDULED / DELAY SEND & CONTEXT MENU ──
@@ -925,6 +932,28 @@ function App() {
   const autoAnswerTimerRef = useRef<number | null>(null);
   const isAutoAnsweringRef = useRef(false);
 
+  // ── PROFILE PANEL: sits beside the chat when there is room, otherwise slides over it ──
+  const [canDockPanel, setCanDockPanel] = useState(false);
+  const setRightOpen = (open: boolean) => {
+    setRightOpenState(open);
+    if (canDockPanel) {
+      try {
+        localStorage.setItem("chat_profile_panel", open ? "1" : "0");
+      } catch { }
+    }
+  };
+  useEffect(() => {
+    if (!canDockPanel) {
+      setRightOpenState(false);
+      return;
+    }
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem("chat_profile_panel");
+    } catch { }
+    setRightOpenState(saved !== "0");
+  }, [canDockPanel]);
+
   const updateAutoAnswerConfig = useCallback((next: AutoAnswerConfig) => {
     setAutoAnswerConfig(next);
     autoAnswerConfigRef.current = next;
@@ -997,6 +1026,14 @@ function App() {
   const [sidebarWidth, setSidebarWidth] = useState<number>(() =>
     parseInt(localStorage.getItem("sidebar_width") ?? "340", 10),
   );
+  useEffect(() => {
+    // 300px panel + 4px handle, leaving at least 420px for the chat.
+    const check = () =>
+      setCanDockPanel(window.innerWidth > 768 && window.innerWidth - sidebarWidth - 304 >= 420);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, [sidebarWidth]);
   const sidebarDragging = useRef(false);
 
   const socketRef = useRef<Socket | null>(null);
@@ -6174,7 +6211,7 @@ function App() {
   const syncComposerHeight = useCallback(() => {
     const ta = textareaRef.current;
     if (!ta) return;
-    const minHeight = 40;
+    const minHeight = 46;
     const maxHeight = 120;
     ta.style.height = `${minHeight}px`;
     const nextHeight = Math.min(
@@ -9664,10 +9701,39 @@ function App() {
     );
   }
 
+  const hasPanelTarget =
+    chatMode === "user" ? Boolean(activeUser && activeUser.id !== currentUser.id) : Boolean(activeGroup);
+  const panelOpen = rightOpen && hasPanelTarget;
+  const panelDocked = panelOpen && canDockPanel;
+
+  // Per-person auto-answer switch in the profile panel.
+  const toggleAutoAnswerFor = (user: PublicUser) => {
+    const cfg = autoAnswerConfig;
+    if (cfg.enabled && cfg.mode === "all") {
+      // Everyone is covered; one person can only be changed in the full settings.
+      setAutoAnswerAnchor(null);
+      setShowDeviceSettings(false);
+      setIsAutoAnswerModalOpen(true);
+      return;
+    }
+    if (cfg.enabled && cfg.selectedUserIds.includes(user.id)) {
+      const rest = cfg.selectedUserIds.filter((id) => id !== user.id);
+      updateAutoAnswerConfig({ ...cfg, selectedUserIds: rest, enabled: rest.length > 0 });
+      return;
+    }
+    // Turning it on from "off" must not switch on people picked earlier: it opens the mic.
+    updateAutoAnswerConfig({
+      ...cfg,
+      enabled: true,
+      mode: "selected",
+      selectedUserIds: cfg.enabled ? [...cfg.selectedUserIds, user.id] : [user.id],
+    });
+  };
+
   return (
     <div
-      className={`layout dark${isMobileChatOpen ? " mobile-chat-open" : ""}${isMobileViewport ? ` mobile-tab-${mobileBottomTab}` : ""}`}
-      style={{ gridTemplateColumns: `${sidebarWidth}px 4px 1fr` }}
+      className={`layout dark${panelDocked ? " right-docked" : ""}${isMobileChatOpen ? " mobile-chat-open" : ""}${isMobileViewport ? ` mobile-tab-${mobileBottomTab}` : ""}`}
+      style={{ gridTemplateColumns: `${sidebarWidth}px 4px minmax(0, 1fr)${panelDocked ? " 300px" : ""}` }}
     >
       {/* ── GLOBAL MUSIC CONTROLLER BAR ── */}
       <GlobalMusicController />
@@ -9981,10 +10047,11 @@ function App() {
             )}
           </button>
           <div className="chat-search-wrapper">
+            <SearchNormal1 size="16" variant="Linear" color="currentColor" className="chat-search-icon" />
             <input
               type="text"
               className="chat-search-input"
-              placeholder="Search..."
+              placeholder="Search"
               value={chatSearch}
               onChange={(e) => setChatSearch(e.target.value)}
             />
@@ -10009,7 +10076,7 @@ function App() {
               width="19"
               height="19"
               fill="none"
-              stroke="#ffffff"
+              stroke="currentColor"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -10060,8 +10127,9 @@ function App() {
             className="archived-toggle"
             onClick={() => setShowArchived(!showArchived)}
           >
-            📦{" "}
-            {showArchived ? "Hide archive" : `Archived (${archivedChats.size})`}
+            <Archive size="18" variant="Linear" color="currentColor" />
+            <span>{showArchived ? "Hide archive" : "Archived"}</span>
+            {!showArchived && <span className="archived-count">{archivedChats.size}</span>}
           </button>
         )}
 
@@ -10156,7 +10224,7 @@ function App() {
                       {item.user.isOnline && <span className="online-dot" />}
                     </div>
                   ) : (
-                    <div className="user-avatar">
+                    <div className="user-avatar" style={{ background: avatarTint(item.user.id) }}>
                       {getInitialLetter(item.user.displayName)}
                       {item.user.isOnline && <span className="online-dot" />}
                     </div>
@@ -10321,7 +10389,7 @@ function App() {
                     {user.isOnline && <span className="online-dot" />}
                   </div>
                 ) : (
-                  <div className="user-avatar">
+                  <div className="user-avatar" style={{ background: avatarTint(user.id) }}>
                     {getInitialLetter(user.displayName)}
                     {user.isOnline && <span className="online-dot" />}
                   </div>
@@ -10484,7 +10552,7 @@ function App() {
                       {item.user.isOnline && <span className="online-dot" />}
                     </div>
                   ) : (
-                    <div className="user-avatar">
+                    <div className="user-avatar" style={{ background: avatarTint(item.user.id) }}>
                       {getInitialLetter(item.user.displayName)}
                       {item.user.isOnline && <span className="online-dot" />}
                     </div>
@@ -10720,6 +10788,7 @@ function App() {
             ) : (
               <div
                 className="chat-header-avatar"
+                style={{ background: avatarTint(activeUser.id) }}
                 onClick={() => setRightOpen(!rightOpen)}
                 title="View profile"
               >
@@ -10883,18 +10952,21 @@ function App() {
               chatMode === "user" &&
               selectedUserId !== currentUser.id && (
                 <button
-                  className="header-call-btn"
+                  className="hdr-ic"
                   disabled={!activeUser}
                   onClick={() => startCall()}
+                  title="Call"
+                  aria-label="Call"
                 >
-                  <Call size={16} color="#ffffff" variant="Bold" />
-                  <span>Call</span>
+                  <Call size={20} color="currentColor" variant="Linear" />
                 </button>
               )
             )}
             {callStatus === "idle" && chatMode === "group" && activeGroup && (
               <button
-                className="header-call-btn"
+                className={joinableActiveGroupUserIds.length > 0 ? "header-call-btn" : "hdr-ic"}
+                title={joinableActiveGroupUserIds.length > 0 ? "Join" : "Group Call"}
+                aria-label={joinableActiveGroupUserIds.length > 0 ? "Join" : "Group Call"}
                 onClick={async () => {
                   if (!socketRef.current || !selectedGroupId) return;
                   try {
@@ -10961,8 +11033,8 @@ function App() {
                   }
                 }}
               >
-                <Call size={16} color="#ffffff" variant="Bold" />
-                <span>{joinableActiveGroupUserIds.length > 0 ? "Join" : "Group Call"}</span>
+                <Call size={20} color="currentColor" variant="Linear" />
+                {joinableActiveGroupUserIds.length > 0 && <span>Join</span>}
               </button>
             )}
             {callStatus !== "idle" && (
@@ -10977,7 +11049,7 @@ function App() {
             )}
             <button
               ref={deviceSettingsBtnRef}
-              className="device-settings-btn"
+              className="hdr-ic"
               onClick={() => {
                 if (!showDeviceSettings) {
                   void enumerateAudioDevices();
@@ -10988,10 +11060,10 @@ function App() {
               title="Ovoz sozlamalari (Audio Settings)"
               style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              <VolumeHigh size="19" variant="Linear" color="currentColor" />
+              <Setting4 size="20" variant="Linear" color="currentColor" />
             </button>
             <button
-              className="device-settings-btn"
+              className="hdr-ic"
               data-auto-answer-trigger
               onClick={(e) => {
                 // Open from the same corner as the audio panel (header top-right).
@@ -11018,30 +11090,21 @@ function App() {
                   } ovozi)`
                   : "Avto-javobgich (Kutish rejimi)"
               }
-              style={{
-                position: "relative",
-                background: autoAnswerConfig.enabled
-                  ? "rgba(34, 197, 94, 0.2)"
-                  : undefined,
-                borderColor: autoAnswerConfig.enabled ? "#22c55e" : undefined,
-              }}
             >
-              🤖
-              {autoAnswerConfig.enabled && (
-                <span
-                  style={{
-                    position: "absolute",
-                    top: 2,
-                    right: 2,
-                    width: 7,
-                    height: 7,
-                    borderRadius: "50%",
-                    background: "#22c55e",
-                    boxShadow: "0 0 6px #22c55e",
-                  }}
-                />
-              )}
+              <Flash size="20" variant="Linear" color="currentColor" />
+              {autoAnswerConfig.enabled && <span className="hdr-ic-dot" />}
             </button>
+            {hasPanelTarget && !isMobileViewport && (
+              <button
+                className={`hdr-ic${rightOpen ? " on" : ""}`}
+                onClick={() => setRightOpen(!rightOpen)}
+                title="Profile"
+                aria-label="Profile"
+                aria-pressed={rightOpen}
+              >
+                <SidebarRight size="20" variant="Linear" color="currentColor" />
+              </button>
+            )}
           </div>
           {showDeviceSettings && (
             <div className="device-settings-dropdown aud-panel" ref={deviceSettingsRef}>
@@ -11281,11 +11344,13 @@ function App() {
                     }));
                   return messages.map((message, idx) => {
                     const isMine = message.senderId === currentUser.id;
+                    const dayLabel = daySeparatorLabel(message.createdAt, messages[idx - 1]?.createdAt);
                     return (
+                      <Fragment key={message.id}>
+                      {dayLabel && <div className="day-separator">{dayLabel}</div>}
                       <div
                         id={`msg-${message.id}`}
-                        key={message.id}
-                        className={`message-row${isSelectionMode ? " selectable" : ""}${selectedMessageIds.has(message.id) ? " selected" : ""}`}
+                        className={`message-row${isMine ? " mine" : ""}${isSelectionMode ? " selectable" : ""}${selectedMessageIds.has(message.id) ? " selected" : ""}`}
                         onClick={(e) => {
                           if (isSelectionMode) {
                             if (
@@ -11416,7 +11481,7 @@ function App() {
                               </div>
                             </div>
                           )}
-                          <div className="bubble">
+                          <div className={bubbleClass(message)}>
                             {renderMessage(
                               message,
                               setLightboxUrl,
@@ -11424,6 +11489,50 @@ function App() {
                               handleMentionClick,
                               userVoiceQueue,
                             )}
+                          <time
+                            title={
+                              message.isPending
+                                ? "Yuborilmoqda..."
+                                : isMine
+                                  ? message.readAt
+                                    ? `Yetkazildi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\nO'qildi: ${formatReadReceiptTime(message.readAt)}`
+                                    : `Yetkazildi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\nHali o'qilmagan`
+                                  : `Qabul qilindi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                            }
+                          >
+                            {message.editedAt && (
+                              <span
+                                className="msg-edited-tag"
+                                title={new Date(message.editedAt).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              >
+                                tahrirlangan
+                              </span>
+                            )}
+                            {new Date(message.createdAt).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                            <span
+                              className={`msg-check${message.readAt ? " read" : ""}${!isMine && message.seenAt ? " seen" : ""}`}
+                              title={
+                                isMine
+                                  ? message.readAt
+                                    ? `O'qilgan vaqti: ${formatReadReceiptTime(message.readAt)}`
+                                    : "Hali o'qilmagan"
+                                  : undefined
+                              }
+                              style={{ display: "inline-flex", alignItems: "center", gap: 2, cursor: isMine ? "help" : "default" }}
+                            >
+                              {message.isPending ? (
+                                <Clock size="12" variant="Linear" />
+                              ) : isMine ? (
+                                <ReadTicks read={Boolean(message.readAt)} />
+                              ) : null}
+                            </span>
+                          </time>
                           </div>
                           {messageReactions[message.id] &&
                             Object.keys(messageReactions[message.id]).length > 0 && (
@@ -11484,62 +11593,9 @@ function App() {
                                 )}
                               </div>
                             )}
-                          <time
-                            title={
-                              message.isPending
-                                ? "Yuborilmoqda..."
-                                : isMine
-                                  ? message.readAt
-                                    ? `Yetkazildi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\nO'qildi: ${formatReadReceiptTime(message.readAt)}`
-                                    : `Yetkazildi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\nHali o'qilmagan`
-                                  : `Qabul qilindi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-                            }
-                          >
-                            {message.editedAt && (
-                              <span
-                                className="msg-edited-tag"
-                                title={new Date(message.editedAt).toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                              >
-                                tahrirlangan
-                              </span>
-                            )}
-                            {new Date(message.createdAt).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                            <span
-                              className={`msg-check${message.readAt ? " read" : ""}${!isMine && message.seenAt ? " seen" : ""}`}
-                              title={
-                                isMine
-                                  ? message.readAt
-                                    ? `O'qilgan vaqti: ${formatReadReceiptTime(message.readAt)}`
-                                    : "Hali o'qilmagan"
-                                  : undefined
-                              }
-                              style={{ display: "inline-flex", alignItems: "center", gap: 2, cursor: isMine ? "help" : "default" }}
-                            >
-                              {message.isPending ? (
-                                <Clock size="12" variant="Linear" />
-                              ) : isMine ? (
-                                message.readAt ? (
-                                  "✓✓"
-                                ) : (
-                                  "✓"
-                                )
-                              ) : message.seenAt ? (
-                                "👁✓"
-                              ) : message.readAt ? (
-                                "✓✓"
-                              ) : (
-                                "✓"
-                              )}
-                            </span>
-                          </time>
                         </article>
                       </div>
+                      </Fragment>
                     );
                   });
                 })()}
@@ -11577,11 +11633,13 @@ function App() {
                     }));
                   return groupMessages.map((message, idx) => {
                     const isMine = message.senderId === currentUser.id;
+                    const dayLabel = daySeparatorLabel(message.createdAt, groupMessages[idx - 1]?.createdAt);
                     return (
+                      <Fragment key={message.id}>
+                      {dayLabel && <div className="day-separator">{dayLabel}</div>}
                       <div
                         id={`msg-${message.id}`}
-                        key={message.id}
-                        className={`message-row${isSelectionMode ? " selectable" : ""}${selectedMessageIds.has(message.id) ? " selected" : ""}`}
+                        className={`message-row${isMine ? " mine" : ""}${isSelectionMode ? " selectable" : ""}${selectedMessageIds.has(message.id) ? " selected" : ""}`}
                         onClick={(e) => {
                           if (isSelectionMode) {
                             if (
@@ -11734,7 +11792,7 @@ function App() {
                               </div>
                             </div>
                           )}
-                          <div className="bubble">
+                          <div className={bubbleClass(message as unknown as Message)}>
                             {renderMessage(
                               message as unknown as Message,
                               setLightboxUrl,
@@ -11742,6 +11800,61 @@ function App() {
                               handleMentionClick,
                               groupVoiceQueue,
                             )}
+                          <time
+                            title={(() => {
+                              if (!isMine) {
+                                return `Qabul qilindi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+                              }
+                              const seenEntries = (message.seenBy ?? [])
+                                .filter((seen) => seen.userId !== message.senderId);
+                              if (seenEntries.length === 0) {
+                                return `Yetkazildi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\nHali hech kim ko'rmagan`;
+                              }
+                              const formatted = seenEntries.map((seen) => {
+                                const name =
+                                  seen.user?.displayName ||
+                                  users.find((u) => u.id === seen.userId)?.displayName ||
+                                  "Guruh a'zosi";
+                                const timeStr = seen.seenAt ? ` (${formatReadReceiptTime(seen.seenAt)})` : "";
+                                return `• ${name}${timeStr}`;
+                              });
+                              return `Ko'rganlar:\n${formatted.join("\n")}`;
+                            })()}
+                          >
+                            {message.editedAt && (
+                              <span
+                                className="msg-edited-tag"
+                                title={new Date(message.editedAt).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              >
+                                tahrirlangan
+                              </span>
+                            )}
+                            {new Date(message.createdAt).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                            {message.isPending ? (
+                              <span
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  marginLeft: 4,
+                                }}
+                              >
+                                <Clock size="12" variant="Linear" />
+                              </span>
+                            ) : isMine ? (
+                              <span
+                                className={`msg-check${(message.seenBy?.length ?? 0) > 0 ? " read" : ""}`}
+                                style={{ display: "inline-flex", alignItems: "center", gap: 2, marginLeft: 2 }}
+                              >
+                                <ReadTicks read={(message.seenBy?.length ?? 0) > 0} />
+                              </span>
+                            ) : null}
+                          </time>
                           </div>
                           {messageReactions[message.id] &&
                             Object.keys(messageReactions[message.id]).length > 0 && (
@@ -11802,63 +11915,9 @@ function App() {
                                 )}
                               </div>
                             )}
-                          <time
-                            title={(() => {
-                              if (!isMine) {
-                                return `Qabul qilindi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-                              }
-                              const seenEntries = (message.seenBy ?? [])
-                                .filter((seen) => seen.userId !== message.senderId);
-                              if (seenEntries.length === 0) {
-                                return `Yetkazildi: ${new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\nHali hech kim ko'rmagan`;
-                              }
-                              const formatted = seenEntries.map((seen) => {
-                                const name =
-                                  seen.user?.displayName ||
-                                  users.find((u) => u.id === seen.userId)?.displayName ||
-                                  "Guruh a'zosi";
-                                const timeStr = seen.seenAt ? ` (${formatReadReceiptTime(seen.seenAt)})` : "";
-                                return `• ${name}${timeStr}`;
-                              });
-                              return `Ko'rganlar:\n${formatted.join("\n")}`;
-                            })()}
-                          >
-                            {message.editedAt && (
-                              <span
-                                className="msg-edited-tag"
-                                title={new Date(message.editedAt).toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                              >
-                                tahrirlangan
-                              </span>
-                            )}
-                            {new Date(message.createdAt).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                            {message.isPending ? (
-                              <span
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  marginLeft: 4,
-                                }}
-                              >
-                                <Clock size="12" variant="Linear" />
-                              </span>
-                            ) : isMine ? (
-                              <span
-                                className={`msg-check${(message.seenBy?.length ?? 0) > 0 ? " read" : ""}`}
-                                style={{ display: "inline-flex", alignItems: "center", gap: 2, marginLeft: 2 }}
-                              >
-                                {(message.seenBy?.length ?? 0) > 0 ? "✓✓" : "✓"}
-                              </span>
-                            ) : null}
-                          </time>
                         </article>
                       </div>
+                      </Fragment>
                     );
                   });
                 })()}
@@ -12861,9 +12920,11 @@ function App() {
                       }
                     }}
                   />
-                  <span className="composer-char-counter" aria-hidden="true">
-                    {messageText.length}
-                  </span>
+                  {messageText.length > 0 && (
+                    <span className="composer-char-counter" aria-hidden="true">
+                      {messageText.length}
+                    </span>
+                  )}
                   <button
                     type="button"
                     className={`composer-emoji-btn${showEmojiPicker ? " active" : ""}`}
@@ -13113,7 +13174,8 @@ function App() {
 
       {/* ── RIGHT SIDEBAR OVERLAY ── */}
       <RightPanel
-        isOpen={rightOpen}
+        isOpen={panelOpen}
+        docked={panelDocked}
         onClose={() => setRightOpen(false)}
         chatMode={chatMode}
         activeUser={activeUser}
@@ -13134,7 +13196,9 @@ function App() {
         handleGroupAvatarChange={handleGroupAvatarChange}
         updateGroupMemberRole={updateGroupMemberRole}
         kickGroupMember={kickGroupMember}
-        setShowSettings={setShowSettings}
+        onCall={() => startCall()}
+        autoAnswerConfig={autoAnswerConfig}
+        onToggleAutoAnswer={toggleAutoAnswerFor}
         callStatus={callStatus}
         incomingCall={incomingCall}
         acceptCall={acceptCall}
@@ -13165,7 +13229,7 @@ function App() {
         setCallMinimized={setCallMinimized}
         isMobileViewport={isMobileViewport}
         sidebarWidth={sidebarWidth}
-        rightPanelOpen={rightOpen}
+        rightPanelOpen={panelOpen}
         callStats={callStats}
         isSocketConnected={isSocketConnected}
         networkOnline={networkOnline}

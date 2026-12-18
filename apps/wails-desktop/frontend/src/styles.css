@@ -7697,16 +7697,17 @@ input[type="range"].volume-slider.aud-slider::-webkit-slider-thumb {
   font-size: 12px;
   color: var(--muted);
 }
-.message-row.mine {
+/* Own messages sit on the left, everyone else's on the right. */
+.message-row:not(.mine) {
   justify-content: flex-end;
 }
-.message-row.mine .msg-checkbox {
+.message-row:not(.mine) .msg-checkbox {
   margin-right: auto;
 }
 .message {
   max-width: min(72%, 560px);
 }
-.message.mine {
+.message:not(.mine) {
   align-items: flex-end;
 }
 .message .bubble {

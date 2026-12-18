@@ -38,3 +38,6 @@ require (
 )
 
 // replace github.com/wailsapp/wails/v2 v2.11.0 => E:\Go_Workspace\pkg\mod
+
+// Patched copy: see third_party/go-webview2/PATCHED.md
+replace github.com/wailsapp/go-webview2 => ./third_party/go-webview2

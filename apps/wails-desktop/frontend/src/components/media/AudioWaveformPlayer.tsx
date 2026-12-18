@@ -1,6 +1,8 @@
 import { useRef, useState, useEffect } from "react";
+import { PlayIcon, formatClock } from "./MediaControls";
 import {
   useMusicPlaybackState,
+  useVoiceSpeed,
   sendMusicCommand,
 } from "./MusicMessagePlayer";
 
@@ -82,10 +84,9 @@ export function AudioWaveformPlayer({
       (w - barW * waveformData.length) / (waveformData.length - 1 || 1);
     const progressBars = Math.floor(progress * waveformData.length);
 
-    const playedColor = isMine ? "#ffffff" : "#0e7c66";
-    const unplayedColor = isMine
-      ? "rgba(255,255,255,0.35)"
-      : "rgba(14,124,102,0.3)";
+    const accent = getComputedStyle(canvas).getPropertyValue("--accent").trim();
+    const playedColor = isMine || !accent ? "#ffffff" : accent;
+    const unplayedColor = "rgba(255,255,255,0.32)";
 
     for (let i = 0; i < waveformData.length; i++) {
       const barH = Math.max(3, waveformData[i] * (h - 4));
@@ -98,7 +99,7 @@ export function AudioWaveformPlayer({
     }
   }, [waveformData, progress, isMine]);
 
-  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+  const playbackSpeed = useVoiceSpeed();
 
   const togglePlay = () => {
     const queueIndex =
@@ -123,22 +124,35 @@ export function AudioWaveformPlayer({
   const toggleSpeed = (e: React.MouseEvent) => {
     e.stopPropagation();
     const nextSpeed = playbackSpeed === 1 ? 1.5 : playbackSpeed === 1.5 ? 2 : 1;
-    setPlaybackSpeed(nextSpeed);
     sendMusicCommand({ type: "setSpeed", speed: nextSpeed });
   };
 
   const dur = durationSec ?? 0;
-  const fmtTime = (s: number) =>
-    `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
   return (
     <div className={`voice-waveform-player${isMine ? " mine" : ""}`}>
-      <button className="wave-play-btn" onClick={togglePlay}>
-        {isPlaying ? "⏸" : "▶"}
+      <button
+        type="button"
+        className="mp-round"
+        onClick={togglePlay}
+        aria-label={isPlaying ? "Pause" : "Play"}
+      >
+        <PlayIcon playing={isPlaying} />
       </button>
-      <canvas ref={canvasRef} className="wave-canvas" />
+      <canvas
+        ref={canvasRef}
+        className={`wave-canvas${isActiveTrack ? " seekable" : ""}`}
+        onClick={(e) => {
+          if (!isActiveTrack) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          sendMusicCommand({
+            type: "seek",
+            ratio: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+          });
+        }}
+      />
       <span className="wave-time">
-        {isPlaying ? fmtTime(Math.floor(currentTime)) : fmtTime(dur)}
+        {formatClock(isActiveTrack ? currentTime : dur)}
       </span>
       <button
         type="button"

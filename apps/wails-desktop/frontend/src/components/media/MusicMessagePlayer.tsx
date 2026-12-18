@@ -1,8 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
-  Music,
-  Play,
-  Pause,
   Backward,
   Forward,
   Microphone,
@@ -11,6 +8,7 @@ import {
   RotateLeft,
   CloseCircle,
 } from "iconsax-react";
+import { PlayIcon, RangeBar, formatClock } from "./MediaControls";
 
 export type MusicTrack = {
   src: string;
@@ -55,6 +53,21 @@ let globalMusicState: MusicPlaybackState = {
   currentTime: 0,
   duration: 0,
 };
+
+let voiceSpeed = 1;
+const voiceSpeedListeners: Set<(speed: number) => void> = new Set();
+
+/** Playback speed shared by all voice messages. */
+export function useVoiceSpeed() {
+  const [speed, setSpeed] = useState(voiceSpeed);
+  useEffect(() => {
+    voiceSpeedListeners.add(setSpeed);
+    return () => {
+      voiceSpeedListeners.delete(setSpeed);
+    };
+  }, []);
+  return speed;
+}
 
 export function emitMusicState(state: MusicPlaybackState) {
   globalMusicState = state;
@@ -129,12 +142,6 @@ export function MusicMessagePlayer({
   const currentTime = isActiveTrack ? playback.currentTime : 0;
   const duration = isActiveTrack ? playback.duration : 0;
 
-  const fmtTime = (s: number) => {
-    const m = Math.floor(s / 60);
-    const sec = Math.floor(s % 60);
-    return `${m}:${String(sec).padStart(2, "0")}`;
-  };
-
   const togglePlay = () => {
     sendMusicCommand({
       type: "toggle",
@@ -142,38 +149,32 @@ export function MusicMessagePlayer({
     });
   };
 
-  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isActiveTrack) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.max(
-      0,
-      Math.min(1, (e.clientX - rect.left) / rect.width),
-    );
-    sendMusicCommand({ type: "seek", ratio });
-  };
-
   return (
     <div className={`music-player${isMine ? " mine" : ""}`}>
-      <button className="music-play-btn" onClick={togglePlay}>
-        {isPlaying ? "⏸" : "▶"}
+      <button
+        type="button"
+        className="mp-round"
+        onClick={togglePlay}
+        aria-label={isPlaying ? "Pause" : "Play"}
+      >
+        <PlayIcon playing={isPlaying} size={18} />
       </button>
       <div className="music-info">
-        <div className="music-title">{title || fileName}</div>
-        {artist && <div className="music-artist">{artist}</div>}
-        <div className="music-progress-row">
-          <div className="music-progress-bar" onClick={handleSeek}>
-            <div
-              className="music-progress-fill"
-              style={{ width: `${progress * 100}%` }}
-            />
-          </div>
-          <span className="music-time">
-            {fmtTime(currentTime)} / {fmtTime(duration)}
-          </span>
+        <div className="music-title" title={title || fileName || undefined}>
+          {title || fileName}
         </div>
-      </div>
-      <div className="music-icon" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <Music size={22} variant="Linear" color="currentColor" />
+        <div className="music-artist">
+          {isActiveTrack
+            ? `${formatClock(currentTime)} / ${formatClock(duration)}`
+            : artist || "Music"}
+        </div>
+        {isActiveTrack && (
+          <RangeBar
+            label="Seek"
+            value={progress}
+            onChange={(ratio) => sendMusicCommand({ type: "seek", ratio })}
+          />
+        )}
       </div>
     </div>
   );
@@ -188,12 +189,6 @@ export function GlobalMusicController() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const animRef = useRef<number>(0);
   const currentSrcRef = useRef<string>("");
-
-  const fmtTime = (s: number) => {
-    const m = Math.floor(s / 60);
-    const sec = Math.floor(s % 60);
-    return `${m}:${String(sec).padStart(2, "0")}`;
-  };
 
   const startProgressLoop = useCallback(() => {
     cancelAnimationFrame(animRef.current);
@@ -229,6 +224,7 @@ export function GlobalMusicController() {
         case "play": {
           if (currentSrcRef.current !== cmd.track.src) {
             a.src = cmd.track.src;
+            a.defaultPlaybackRate = cmd.track.isVoice ? voiceSpeed : 1;
             a.load();
             currentSrcRef.current = cmd.track.src;
           }
@@ -281,6 +277,7 @@ export function GlobalMusicController() {
               .catch(() => {});
           } else {
             a.src = cmd.track.src;
+            a.defaultPlaybackRate = cmd.track.isVoice ? voiceSpeed : 1;
             a.load();
             currentSrcRef.current = cmd.track.src;
             a.volume = volume;
@@ -304,8 +301,13 @@ export function GlobalMusicController() {
           break;
         }
         case "seek": {
-          if (a.duration) {
-            a.currentTime = cmd.ratio * a.duration;
+          // Recorded voice files can report an infinite duration.
+          const seekable = getEffectiveDuration(
+            a.duration,
+            globalMusicState.track?.durationHintSec,
+          );
+          if (seekable > 0) {
+            a.currentTime = cmd.ratio * seekable;
             emitMusicState({
               ...globalMusicState,
               progress: cmd.ratio,
@@ -330,7 +332,9 @@ export function GlobalMusicController() {
           break;
         }
         case "setSpeed": {
-          a.playbackRate = cmd.speed;
+          voiceSpeed = cmd.speed;
+          voiceSpeedListeners.forEach((fn) => fn(voiceSpeed));
+          if (globalMusicState.track?.isVoice) a.playbackRate = voiceSpeed;
           break;
         }
         case "stop": {
@@ -413,21 +417,6 @@ export function GlobalMusicController() {
   const seekBackward = () => playVoiceFromQueue(-1);
   const seekForward = () => playVoiceFromQueue(1);
 
-  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = parseFloat(e.target.value);
-    setVolume(v);
-    sendMusicCommand({ type: "setVolume", volume: v });
-  };
-
-  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.max(
-      0,
-      Math.min(1, (e.clientX - rect.left) / rect.width),
-    );
-    sendMusicCommand({ type: "seek", ratio });
-  };
-
   const close = () => sendMusicCommand({ type: "stop" });
 
   return (
@@ -466,11 +455,7 @@ export function GlobalMusicController() {
               onClick={togglePlay}
               style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              {playback.isPlaying ? (
-                <Pause size={18} variant="Linear" />
-              ) : (
-                <Play size={18} variant="Linear" />
-              )}
+              <PlayIcon playing={playback.isPlaying} size={18} />
             </button>
             <button
               className="gmb-btn"
@@ -493,14 +478,14 @@ export function GlobalMusicController() {
                 track.title
               )}
             </span>
-            <span className="gmb-time">{fmtTime(playback.currentTime)}</span>
+            <span className="gmb-time">{formatClock(playback.currentTime)}</span>
           </div>
-          <div className="gmb-progress" onClick={handleSeek}>
-            <div
-              className="gmb-progress-fill"
-              style={{ width: `${playback.progress * 100}%` }}
-            />
-          </div>
+          <RangeBar
+            className="gmb-progress"
+            label="Seek"
+            value={playback.progress}
+            onChange={(ratio) => sendMusicCommand({ type: "seek", ratio })}
+          />
           <div className="gmb-right">
             <button
               className="gmb-btn"
@@ -524,14 +509,14 @@ export function GlobalMusicController() {
                 <VolumeCross size={15} variant="Linear" />
               )}
             </button>
-            <input
-              type="range"
+            <RangeBar
               className="gmb-volume"
-              min="0"
-              max="1"
-              step="0.01"
+              label="Volume"
               value={volume}
-              onChange={handleVolumeChange}
+              onChange={(v) => {
+                setVolume(v);
+                sendMusicCommand({ type: "setVolume", volume: v });
+              }}
             />
             <button
               className={`gmb-btn${repeat ? " active" : ""}`}

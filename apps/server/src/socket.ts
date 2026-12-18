@@ -1,5 +1,5 @@
 import { MessageType } from "@prisma/client";
-import { Server } from "socket.io";
+import { Server, type Socket } from "socket.io";
 import { z } from "zod";
 import { addUserSocket, isUserOnline, removeUserSocket } from "./lib/presence.js";
 import { pushEventWithNames, trackOnlineUser, untrackOnlineUser } from "./lib/monitor.js";
@@ -300,6 +300,18 @@ function bindDirectCallSocket(session: DirectCallSession, userId: string, socket
   }
 }
 
+/** Sends a still-ringing call to one callee device, with the caller's candidates it may have missed. */
+function resendRingingOffer(socket: Pick<Socket, "emit">, session: DirectCallSession) {
+  socket.emit("call:offer", {
+    fromUserId: session.callerId,
+    sdp: session.offerSdp,
+    isUpdateResume: false
+  });
+  for (const candidate of session.pendingCallerCandidates ?? []) {
+    socket.emit("call:ice-candidate", { fromUserId: session.callerId, candidate });
+  }
+}
+
 function isSocketConnected(io: Server, socketId: string | undefined) {
   return Boolean(socketId && io.sockets.sockets.get(socketId)?.connected);
 }
@@ -467,15 +479,7 @@ export function registerSocketHandlers(io: Server) {
           socketId: socket.id,
           clientType
         });
-        socket.emit("call:offer", {
-          fromUserId: session.callerId,
-          sdp: session.offerSdp,
-          isUpdateResume: false
-        });
-        // The caller trickled its candidates while this app was closed and they were dropped. Replay them.
-        for (const candidate of session.pendingCallerCandidates ?? []) {
-          socket.emit("call:ice-candidate", { fromUserId: session.callerId, candidate });
-        }
+        resendRingingOffer(socket, session);
       }
     }
 
@@ -871,6 +875,24 @@ export function registerSocketHandlers(io: Server) {
       }
 
       if (!await canMessageUser(userId, payload.recipientId)) {
+        return;
+      }
+
+      // Both sides called each other at once. Keep the call that came first and ring it here: forwarding
+      // this offer too would make both apps drop their own call, and the one not answered rings on.
+      const incoming = directCallSessions.get(getDirectCallSessionKey(payload.recipientId, userId));
+      if (
+        !payload.isUpdateResume &&
+        incoming?.offerSdp &&
+        !incoming.answeredAt &&
+        !incoming.isUpdateResume &&
+        isSocketConnected(io, incoming.callerSocketId)
+      ) {
+        console.info("[Call] crossed calls — keeping the first one", {
+          callerId: incoming.callerId,
+          calleeId: userId
+        });
+        resendRingingOffer(socket, incoming);
         return;
       }
 

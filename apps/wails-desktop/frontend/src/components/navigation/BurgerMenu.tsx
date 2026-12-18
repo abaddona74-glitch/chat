@@ -1,5 +1,4 @@
-import React from "react";
-import toast from "react-hot-toast";
+import React, { useEffect } from "react";
 import {
   Profile2User,
   Bookmark2,
@@ -7,8 +6,8 @@ import {
   Lock1,
   LogoutCurve,
   UserAdd,
+  ArrowRight2,
 } from "iconsax-react";
-import { OpenInstagramWindow } from "../../platform/bridge";
 import { API_URL } from "../../lib/api";
 import { PublicUser } from "../../types";
 import { getInitialLetter, hasUsableAvatar } from "../../utils/formatters";
@@ -34,6 +33,28 @@ export interface BurgerMenuProps {
   appVersion: string;
 }
 
+function MenuItem({
+  icon: Icon,
+  label,
+  onClick,
+  danger,
+  children,
+}: {
+  icon: typeof UserAdd;
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <button type="button" className={`menu-row${danger ? " danger" : ""}`} onClick={onClick}>
+      <Icon size={21} variant="Linear" color="currentColor" />
+      <span className="menu-row-label">{label}</span>
+      {children}
+    </button>
+  );
+}
+
 export function BurgerMenu(props: BurgerMenuProps) {
   const {
     isOpen,
@@ -54,7 +75,23 @@ export function BurgerMenu(props: BurgerMenuProps) {
     appVersion,
   } = props;
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
   if (!currentUser) return null;
+
+  const run = (action?: () => void) => () => {
+    onClose();
+    action?.();
+  };
+  const requests = incomingFriendRequestsCount || 0;
+  const status = `${currentUser.statusEmoji ?? ""} ${currentUser.statusText ?? ""}`.trim();
 
   return (
     <>
@@ -62,19 +99,13 @@ export function BurgerMenu(props: BurgerMenuProps) {
         <div className="sidebar-overlay" onClick={onClose} />
       )}
       <aside className={`left-panel${isOpen ? " open" : ""}`}>
-        <div
-          className="profile-card clickable"
-          onClick={() => {
-            onClose();
-            onOpenMyProfile();
-          }}
-        >
+        <button type="button" className="menu-profile" onClick={run(onOpenMyProfile)}>
           {hasUsableAvatar(currentUser.avatarUrl) &&
           !brokenAvatarIds[currentUser.id] ? (
             <img
               src={`${API_URL}${currentUser.avatarUrl}`}
-              alt="Avatar"
-              className="profile-avatar-img"
+              alt=""
+              className="menu-avatar"
               onError={() =>
                 setBrokenAvatarIds((prev) => ({
                   ...prev,
@@ -83,108 +114,42 @@ export function BurgerMenu(props: BurgerMenuProps) {
               }
             />
           ) : (
-            <div className="profile-avatar">
+            <div className="menu-avatar">
               {getInitialLetter(currentUser.displayName)}
             </div>
           )}
-          <div className="profile-info">
+          <span className="menu-profile-text">
             <strong>{currentUser.displayName}</strong>
             <small>
-              {currentUser.statusEmoji || currentUser.statusText
-                ? `${currentUser.statusEmoji ?? ""} ${currentUser.statusText ?? ""}`.trim()
-                : currentUser.username
-                  ? `@${currentUser.username}`
-                  : currentUser.email}
+              {status ||
+                (currentUser.username ? `@${currentUser.username}` : currentUser.email)}
             </small>
-          </div>
-        </div>
+          </span>
+          <ArrowRight2 size={16} variant="Linear" color="currentColor" />
+        </button>
 
-        <div className="sidebar-menu">
-          <button
-            className="sidebar-menu-item"
-            onClick={() => {
-              onOpenAddFriend();
-              onClose();
-            }}
-          >
-            <UserAdd size="20" variant="Linear" />
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flex: 1 }}>
-              <span>Add Friend</span>
-              {(incomingFriendRequestsCount || 0) > 0 && (
-                <span
-                  style={{
-                    background: "#f43f5e",
-                    color: "#ffffff",
-                    fontSize: "11px",
-                    fontWeight: 700,
-                    padding: "1px 6px",
-                    borderRadius: "10px",
-                    marginLeft: "6px",
-                  }}
-                >
-                  {incomingFriendRequestsCount}
-                </span>
-              )}
-            </div>
-          </button>
-          <button
-            className="sidebar-menu-item"
-            onClick={() => {
-              onOpenCreateGroup();
-              onClose();
-            }}
-          >
-            <Profile2User size="20" variant="Linear" />
-            <span>Create Group</span>
-          </button>
-          <button
-            className="sidebar-menu-item"
-            onClick={() => {
-              onOpenSavedMessages();
-              onClose();
-            }}
-          >
-            <Bookmark2 size="20" variant="Linear" />
-            <span>Saved Messages</span>
-          </button>
-          <button
-            className="sidebar-menu-item"
-            onClick={() => {
-              onOpenSettings();
-              onClose();
-            }}
-          >
-            <Setting2 size="20" variant="Linear" />
-            <span>Settings</span>
-          </button>
-          <button
-            className="sidebar-menu-item"
-            onClick={() => {
-              if (appLockEnabled) {
-                onLockApp();
-                onClose();
-              } else {
-                onClose();
-                onOpenSecurityPasscode?.();
-              }
-            }}
-            title={appLockEnabled ? "Ilovani qulflash" : "Parol o'rnatish"}
-          >
-            <Lock1 size="20" variant="Linear" />
-            <span>Lock</span>
-          </button>
-          <button className="sidebar-menu-item" onClick={onLogout}>
-            <LogoutCurve size="20" variant="Linear" color="#f43f5e" />
-            <span style={{ color: "#f43f5e" }}>Logout</span>
-          </button>
-        </div>
+        <nav className="menu-rows">
+          <MenuItem
+            icon={Bookmark2}
+            label="Saved Messages"
+            onClick={run(onOpenSavedMessages)}
+          />
+          <MenuItem icon={UserAdd} label="Add Friend" onClick={run(onOpenAddFriend)}>
+            {requests > 0 && <span className="menu-badge">{requests}</span>}
+          </MenuItem>
+          <MenuItem icon={Profile2User} label="Create Group" onClick={run(onOpenCreateGroup)} />
+          <hr />
+          <MenuItem icon={Setting2} label="Settings" onClick={run(onOpenSettings)} />
+          <MenuItem
+            icon={Lock1}
+            label={appLockEnabled ? "Lock" : "Set a passcode"}
+            onClick={run(appLockEnabled ? onLockApp : onOpenSecurityPasscode)}
+          />
+        </nav>
 
-        <div className="sidebar-bottom">
-          <div className="theme-toggle-row">
-            <span className="theme-toggle-label">
-              Current version: v{appVersion}
-            </span>
-          </div>
+        <div className="menu-footer">
+          <MenuItem icon={LogoutCurve} label="Logout" onClick={onLogout} danger />
+          <small>v{appVersion}</small>
         </div>
       </aside>
     </>

@@ -23,6 +23,8 @@ import {
 } from "iconsax-react";
 import { MicSendIndicator } from "./MicSendIndicator";
 import { CallStage } from "./CallStage";
+import { ScreenRatePicker } from "./ScreenRatePicker";
+import type { ScreenRate } from "../../lib/screenShare";
 import { CallStatus, Group, PublicUser } from "../../types";
 import {
   formatCallDuration,
@@ -152,6 +154,9 @@ interface CallOverlayProps {
   isScreenSharing: boolean;
   isRemoteScreenSharing: boolean;
   toggleScreenShare: () => void;
+  screenRate: ScreenRate;
+  onScreenRateChange: (rate: ScreenRate) => void;
+  readScreenFps: () => Promise<number | null>;
   screenFullscreen: boolean;
   setScreenFullscreen: (v: boolean) => void;
   localScreenFullscreen: boolean;
@@ -220,6 +225,9 @@ export function CallOverlay({
   isScreenSharing,
   isRemoteScreenSharing,
   toggleScreenShare,
+  screenRate,
+  onScreenRateChange,
+  readScreenFps,
   screenFullscreen,
   setScreenFullscreen,
   localScreenFullscreen,
@@ -1559,21 +1567,26 @@ export function CallOverlay({
             </button>
           )}
 
-          <button
-            type="button"
-            className={`call-ctrl-btn ${isScreenSharing ? "active-green" : "default"}`}
-            onClick={toggleScreenShare}
-            title={isScreenSharing ? "Ekran ulashishni to'xtatish" : "Ekranni ulashish (Share screen)"}
-          >
-            <div className="call-ctrl-icon-wrap">
-              <Screenmirroring
-                size="20"
-                variant={isScreenSharing ? "Bold" : "Linear"}
-                color={isScreenSharing ? "#10b981" : "currentColor"}
-              />
-            </div>
-            <span className="call-ctrl-label">{isScreenSharing ? "Stop" : "Share"}</span>
-          </button>
+          <div className="sr-slot">
+            <button
+              type="button"
+              className={`call-ctrl-btn ${isScreenSharing ? "active-green" : "default"}`}
+              onClick={toggleScreenShare}
+              title={isScreenSharing ? "Ekran ulashishni to'xtatish" : "Ekranni ulashish (Share screen)"}
+            >
+              <div className="call-ctrl-icon-wrap">
+                <Screenmirroring
+                  size="20"
+                  variant={isScreenSharing ? "Bold" : "Linear"}
+                  color={isScreenSharing ? "#10b981" : "currentColor"}
+                />
+              </div>
+              <span className="call-ctrl-label">{isScreenSharing ? "Stop" : "Share"}</span>
+            </button>
+            {!isMobileViewport && !isScreenSharing && (
+              <ScreenRatePicker rate={screenRate} onChange={onScreenRateChange} className="sr-badge" />
+            )}
+          </div>
 
           <button
             type="button"
@@ -1620,6 +1633,12 @@ export function CallOverlay({
             <span style={{ fontSize: 13, fontWeight: 600 }}>
               Ekran ulashilmoqda
             </span>
+            <ScreenRatePicker
+              rate={screenRate}
+              onChange={onScreenRateChange}
+              className="sr-chip"
+              readFps={readScreenFps}
+            />
             <button
               onClick={toggleScreenShare}
               style={{

@@ -223,6 +223,17 @@ import {
 } from "./lib/callState";
 import { messageMentionsUser } from "./lib/mentions";
 import { getCallEndToastText } from "./lib/callEvents";
+import { createMicChain, loadMicFilters, micConstraints, saveMicFilters } from "./lib/micFilters";
+import type { MicFilters } from "./lib/micFilters";
+import {
+  applySenderRate,
+  loadScreenRate,
+  readSentFps,
+  saveScreenRate,
+  screenRateConstraint,
+} from "./lib/screenShare";
+import type { ScreenRate } from "./lib/screenShare";
+import { MicFilterList } from "./components/chat/MicFilterList";
 import type {
   DirectCallEndPayload,
   IncomingCallPayload,
@@ -710,6 +721,7 @@ function App() {
   const [callStatus, setCallStatus] = useState<CallStatus>("idle");
   const [callPeerId, setCallPeerId] = useState<string | null>(null);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [screenRate, setScreenRate] = useState<ScreenRate>(loadScreenRate);
   const [isRemoteScreenSharing, setIsRemoteScreenSharing] = useState(false);
   const [screenFullscreen, setScreenFullscreen] = useState(false);
   const [localScreenFullscreen, setLocalScreenFullscreen] = useState(false);
@@ -826,6 +838,14 @@ function App() {
   });
   const noiseReductionRef = useRef<boolean>(noiseReduction);
   noiseReductionRef.current = noiseReduction;
+  const [micFilters, setMicFilters] = useState<MicFilters>(loadMicFilters);
+  const micFiltersRef = useRef(micFilters);
+  micFiltersRef.current = micFilters;
+  // Every running mic chain (call, mic test, voice message) follows the switches live.
+  const micChainUpdatersRef = useRef(new Set<() => void>());
+  useEffect(() => {
+    micChainUpdatersRef.current.forEach((update) => update());
+  }, [noiseReduction, micFilters]);
   const [micVolume, setMicVolume] = useState<number>(() =>
     normalizeVolumeLevel(parseFloat(localStorage.getItem("mic_volume") ?? "1")),
   );
@@ -6463,7 +6483,7 @@ function App() {
     rawStream: MediaStream,
   ): Promise<MediaStream> => {
     // If assets are compiling on startup, wait up to 800ms
-    if (noiseReductionRef.current && !rnnoiseAssetsRef.current && rnnoiseInitPromiseRef.current) {
+    if (!rnnoiseAssetsRef.current && rnnoiseInitPromiseRef.current) {
       try {
         await Promise.race([
           rnnoiseInitPromiseRef.current,
@@ -6472,7 +6492,7 @@ function App() {
       } catch { }
     }
 
-    if (!noiseReductionRef.current || !rnnoiseAssetsRef.current) {
+    if (!rnnoiseAssetsRef.current) {
       try {
         const audioCtx = new AudioContext();
         if (audioCtx.state === "suspended") {
@@ -6526,32 +6546,9 @@ function App() {
       const source = audioCtx.createMediaStreamSource(rawStream);
       const rnnoise = new RNNoiseNode(audioCtx);
 
-      // 1. Highpass filter: 110Hz, Q=0.707 (cuts mechanical keyboard desk vibrations and boominess)
-      const highpass = audioCtx.createBiquadFilter();
-      highpass.type = "highpass";
-      highpass.frequency.value = 110;
-      highpass.Q.value = 0.707;
-
-      // 2. Peaking notch filter: 3500Hz, Q=1.5, -8dB (cuts tactile/clicky switch acoustic resonant ping)
-      const clickNotch = audioCtx.createBiquadFilter();
-      clickNotch.type = "peaking";
-      clickNotch.frequency.value = 3500;
-      clickNotch.Q.value = 1.5;
-      clickNotch.gain.value = -8;
-
-      // 3. High-shelf filter: 7500Hz, -6dB (cuts harsh switch plastic/metal clatter)
-      const highShelf = audioCtx.createBiquadFilter();
-      highShelf.type = "highshelf";
-      highShelf.frequency.value = 7500;
-      highShelf.gain.value = -6;
-
-      // 4. Dynamics compressor: smooths speech levels
-      const compressor = audioCtx.createDynamicsCompressor();
-      compressor.threshold.value = -24;
-      compressor.knee.value = 15;
-      compressor.ratio.value = 3;
-      compressor.attack.value = 0.003;
-      compressor.release.value = 0.15;
+      const chain = createMicChain(audioCtx, rnnoise);
+      const updateChain = () => chain.update(noiseReductionRef.current, micFiltersRef.current);
+      updateChain();
 
       const outputGain = audioCtx.createGain();
       outputGain.gain.value = normalizeVolumeLevel(micVolume);
@@ -6559,14 +6556,8 @@ function App() {
 
       const destination = audioCtx.createMediaStreamDestination();
 
-      // Connect DSP chain:
-      // source -> highpass -> clickNotch -> highShelf -> rnnoise (denoises + smart sample-accurate gating in worklet) -> compressor -> outputGain -> destination
-      source.connect(highpass);
-      highpass.connect(clickNotch);
-      clickNotch.connect(highShelf);
-      highShelf.connect(rnnoise);
-      rnnoise.connect(compressor);
-      compressor.connect(outputGain);
+      source.connect(chain.input);
+      chain.output.connect(outputGain);
       outputGain.connect(destination);
 
       // Force Web Audio graph to tick by connecting to a silent hardware sink
@@ -6598,10 +6589,12 @@ function App() {
         return rawStream;
       }
 
+      micChainUpdatersRef.current.add(updateChain);
       let cleaned = false;
       const cleanup = () => {
         if (cleaned) return;
         cleaned = true;
+        micChainUpdatersRef.current.delete(updateChain);
         window.clearInterval(tickTimer);
         rnnoise.onstatus = null;
         originalTracks.forEach((ot) => ot.stop());
@@ -6630,19 +6623,11 @@ function App() {
   const startVoiceRecording = async () => {
     if (isRecordingVoiceRef.current) return;
     try {
-      const audioConstraints: any = {
-        noiseSuppression: noiseReduction,
-        echoCancellation: true,
-        autoGainControl: true,
-        googEchoCancellation: true,
-        googAutoGainControl: true,
-        googNoiseSuppression: noiseReduction,
-        googHighpassFilter: true,
-        googTypingNoiseDetection: noiseReduction,
-        ...(selectedAudioInput
-          ? { deviceId: { exact: selectedAudioInput } }
-          : {}),
-      };
+      const audioConstraints = micConstraints(
+        noiseReductionRef.current,
+        micFiltersRef.current,
+        selectedAudioInput,
+      );
       let stream = await navigator.mediaDevices.getUserMedia({
         audio: audioConstraints,
       });
@@ -8126,19 +8111,11 @@ function App() {
   );
 
   const getCallMicStream = useCallback(async () => {
-    const audioConstraints: any = {
-      noiseSuppression: noiseReductionRef.current,
-      echoCancellation: true,
-      autoGainControl: true,
-      googEchoCancellation: true,
-      googAutoGainControl: true,
-      googNoiseSuppression: noiseReductionRef.current,
-      googHighpassFilter: true,
-      googTypingNoiseDetection: noiseReductionRef.current,
-      ...(selectedAudioInput
-        ? { deviceId: { exact: selectedAudioInput } }
-        : {}),
-    };
+    const audioConstraints = micConstraints(
+        noiseReductionRef.current,
+        micFiltersRef.current,
+        selectedAudioInput,
+      );
 
     const logTrack = async (stream: MediaStream, source: string) => {
       const track = stream.getAudioTracks()[0];
@@ -8556,6 +8533,31 @@ function App() {
     });
   };
 
+  const getScreenSender = () => {
+    const track = localScreenStreamRef.current?.getVideoTracks()[0];
+    if (!track) return undefined;
+    return peerConnectionRef.current?.getSenders().find((x) => x.track === track);
+  };
+
+  const changeScreenRate = async (rate: ScreenRate) => {
+    setScreenRate(rate);
+    saveScreenRate(rate);
+    const sender = getScreenSender();
+    if (!sender?.track) return;
+    try {
+      await sender.track.applyConstraints(screenRateConstraint(rate));
+      await applySenderRate(sender, rate);
+    } catch (err) {
+      console.warn("[Screen] could not change the frame rate:", err);
+      toast.error("Tezlik o'zgarmadi. Ekranni qayta ulashsangiz, yangi tezlik ishlaydi.");
+    }
+  };
+
+  const readScreenFps = async () => {
+    const sender = getScreenSender();
+    return sender ? readSentFps(sender) : null;
+  };
+
   const toggleScreenShare = async () => {
     if (callGroupIdRef.current) {
       toast("Group call uchun ekran ulashish hozircha o'chirilgan.");
@@ -8579,7 +8581,7 @@ function App() {
 
       const stream = await navigator.mediaDevices
         .getDisplayMedia({
-          video: { frameRate: { ideal: 30, max: 60 } },
+          video: screenRateConstraint(screenRate),
           audio: false,
         })
         .catch(() => null);
@@ -8593,7 +8595,10 @@ function App() {
           if ("contentHint" in t) {
             t.contentHint = "detail";
           }
-          peerConnectionRef.current!.addTrack(t, stream);
+          const sender = peerConnectionRef.current!.addTrack(t, stream);
+          applySenderRate(sender, screenRate).catch((err) =>
+            console.warn("[Screen] could not set the frame rate limit:", err),
+          );
           t.onended = () => {
             if (localScreenStreamRef.current === stream) {
               void stopScreenShare().catch(console.error);
@@ -11244,7 +11249,7 @@ function App() {
                   </span>
                   <span className="aud-nr-sub">
                     {noiseReduction
-                      ? "Faqat sizning mikrofoningiz"
+                      ? "Pastda keraklisini tanlang"
                       : "Yoqish uchun bosing"}
                   </span>
                 </span>
@@ -11254,6 +11259,14 @@ function App() {
                   <span className="aud-nr-dot" />
                 )}
               </button>
+              <MicFilterList
+                enabled={noiseReduction}
+                filters={micFilters}
+                onChange={(next) => {
+                  setMicFilters(next);
+                  saveMicFilters(next);
+                }}
+              />
               <button
                 className={`btn-test-audio aud-test${isMicTesting ? " active" : ""}`}
                 onClick={async () => {
@@ -11274,19 +11287,11 @@ function App() {
                     return;
                   }
                   try {
-                    const audioConstraints: any = {
-                      noiseSuppression: noiseReduction,
-                      echoCancellation: true,
-                      autoGainControl: true,
-                      googEchoCancellation: true,
-                      googAutoGainControl: true,
-                      googNoiseSuppression: noiseReduction,
-                      googHighpassFilter: true,
-                      googTypingNoiseDetection: noiseReduction,
-                      ...(selectedAudioInput
-                        ? { deviceId: { exact: selectedAudioInput } }
-                        : {}),
-                    };
+                    const audioConstraints = micConstraints(
+        noiseReductionRef.current,
+        micFiltersRef.current,
+        selectedAudioInput,
+      );
                     let stream = await navigator.mediaDevices.getUserMedia({
                       audio: audioConstraints,
                     });
@@ -13272,6 +13277,9 @@ function App() {
         isScreenSharing={isScreenSharing}
         isRemoteScreenSharing={isRemoteScreenSharing}
         toggleScreenShare={toggleScreenShare}
+        screenRate={screenRate}
+        onScreenRateChange={changeScreenRate}
+        readScreenFps={readScreenFps}
         screenFullscreen={screenFullscreen}
         setScreenFullscreen={setScreenFullscreen}
         localScreenFullscreen={localScreenFullscreen}

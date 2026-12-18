@@ -25,8 +25,14 @@ class RNNoiseProcessor extends AudioWorkletProcessor {
     this.recentClickCooldown = 0;
     this.holdBlocksTotal = Math.round(400 / (128000 / sampleRate));
 
+    this.filters = { noise: true, keys: true, gate: true };
+
     this.port.onmessage = ({ data }) => {
       if (!this.alive) return;
+      if (data && data.type === "filters") {
+        this.filters = data;
+        return;
+      }
       if (data) {
         let res = { vadProb: this.vadProb, gain: this.currentGain };
         if (data === "stat") res.stat = this.stat;
@@ -62,7 +68,8 @@ class RNNoiseProcessor extends AudioWorkletProcessor {
     }
     const rms = Math.sqrt(sumSq / len);
     const crest = peak / (rms + 1e-5);
-    const isClick = rms >= 0.005 && (crest > 4.2 || (crest > 3.0 && zcr >= 12));
+    const { noise, keys, gate } = this.filters;
+    const isClick = keys && rms >= 0.005 && (crest > 4.2 || (crest > 3.0 && zcr >= 12));
 
     if (isClick) {
       this.recentClickCooldown = 24; // ~64ms inhibit window
@@ -92,12 +99,17 @@ class RNNoiseProcessor extends AudioWorkletProcessor {
       }
     }
 
-    const target = this.targetGain;
+    // Without the gate the mic stays open and only a click is ducked.
+    const target = gate
+      ? this.targetGain
+      : this.recentClickCooldown > 0 && vad < 0.45
+        ? 0.05
+        : 1;
     let gain = this.currentGain;
     const alpha = target > gain ? 0.25 : 0.04;
     for (let i = 0; i < len; i++) {
       gain += (target - gain) * (alpha / len * 4);
-      outCh[i] = s[h + i] * gain;
+      outCh[i] = (noise ? s[h + i] : inCh[i]) * gain;
     }
     this.currentGain = gain;
 

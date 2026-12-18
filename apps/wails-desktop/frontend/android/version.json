@@ -1,4 +1,4 @@
 {
-    "version": "2.3.52",
-    "notes": "Guruh paneli yangilandi: a'zolarning onlayn holati ko'rinadi, boshqaruv menyuda"
+    "version": "2.3.53",
+    "notes": "Ekran ulashishda Hz tanlash (30-144) va ovoz filtrlarini alohida yoqish qo'shildi, fayl tanlashda ilova yopilib qolishi tuzatildi"
 }

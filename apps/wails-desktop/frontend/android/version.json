@@ -1,4 +1,4 @@
 {
-    "version": "2.3.58",
-    "notes": "Yozish maydoni kursorni doim ushlab turadi; Yozish maydoni chegarasi oddiy bo'ldi; Kichik rasmlar to'g'ri ko'rinadi"
+    "version": "2.3.59",
+    "notes": "Botlar: Sozlamalarda o'z botingizni yarating; Avto-javobga o'z ovozingizni yozib qo'yish mumkin; Biriktirish menyusi sichqoncha olib borilganda ochiladi"
 }

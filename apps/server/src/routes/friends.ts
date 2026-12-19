@@ -150,7 +150,7 @@ export function createFriendsRouter(io: Server) {
         statusEmoji: true,
         lastSeenAt: true,
         isBot: true,
-        bot: { select: { description: true } }
+        bot: { select: { description: true, commands: true } }
       },
       take: 20
     });
@@ -216,7 +216,7 @@ export function createFriendsRouter(io: Server) {
 
       return {
         ...u,
-        ...(u.isBot && { botDescription: bot?.description ?? null }),
+        ...(u.isBot && { botDescription: bot?.description ?? null, botCommands: bot?.commands ?? [] }),
         isOnline: isUserOnline(u.id),
         hasChatted: chattedSet.has(u.id),
         friendshipStatus,

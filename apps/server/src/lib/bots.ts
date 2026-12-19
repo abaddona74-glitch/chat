@@ -5,7 +5,7 @@ import { prisma } from "./prisma.js";
 /** Telegram, too, drops updates nobody fetched within a day. */
 const UPDATE_TTL_MS = 24 * 60 * 60 * 1000;
 
-/** Emits a bot's id when a new update is waiting for it. */
+/** Emits the bot's id, and "queued" with that id, when a new update is waiting. */
 export const botUpdates = new EventEmitter().setMaxListeners(0);
 
 export const hashBotSecret = (secret: string) =>
@@ -30,16 +30,39 @@ export async function findBotByToken(token: string) {
 
 export type BotAccount = NonNullable<Awaited<ReturnType<typeof findBotByToken>>>;
 
-/** Queues a direct message for the bot when its recipient is one. Call it for every new message. */
-export async function notifyBot(message: { id: string; senderId: string; recipientId: string }) {
+export type BotUpdateKind = "message" | "edited_message" | "callback_query";
+
+/** Null when the bot has said it does not want updates of this kind. */
+export async function queueUpdate(
+  bot: { userId: string; allowedUpdates: string[] },
+  messageId: string,
+  kind: BotUpdateKind,
+  data?: string
+) {
+  if (bot.allowedUpdates.length > 0 && !bot.allowedUpdates.includes(kind)) return null;
+  const update = await prisma.botUpdate.create({
+    data: { botId: bot.userId, messageId, kind, data }
+  });
+  botUpdates.emit(bot.userId);
+  botUpdates.emit("queued", bot.userId);
+  return update;
+}
+
+/** Tells the bot about a direct message when its recipient is one. Call it for every new or edited one. */
+export async function notifyBot(
+  message: { id: string; senderId: string; recipientId: string },
+  kind: BotUpdateKind = "message"
+) {
   try {
-    const bot = await prisma.bot.findUnique({
-      where: { userId: message.recipientId },
-      select: { userId: true }
+    const bot = await prisma.bot.findFirst({
+      where: {
+        userId: message.recipientId,
+        // Someone who has stopped the bot can still edit old messages; that is not its business.
+        chats: { some: { userId: message.senderId, active: true } }
+      },
+      select: { userId: true, allowedUpdates: true }
     });
-    if (!bot || message.senderId === bot.userId) return;
-    await prisma.botUpdate.create({ data: { botId: bot.userId, messageId: message.id } });
-    botUpdates.emit(bot.userId);
+    if (bot) await queueUpdate(bot, message.id, kind);
   } catch (error) {
     // The message itself has been sent; only the bot misses it.
     console.error("[Bots] Xabarni botga yetkazib bo'lmadi:", error);

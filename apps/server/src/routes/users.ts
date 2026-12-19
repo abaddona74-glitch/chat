@@ -55,7 +55,7 @@ router.get("/", authRequired, async (req, res) => {
       },
       select: { senderId: true, receiverId: true }
     }),
-    prisma.botChat.findMany({ where: { userId: me.id }, select: { botId: true, active: true } })
+    prisma.botChat.findMany({ where: { userId: me.id }, select: { botId: true, active: true, keyboard: true } })
   ]);
 
   const allowedUserIds = new Set<string>();
@@ -70,11 +70,8 @@ router.get("/", authRequired, async (req, res) => {
     if (f.receiverId !== me.id) allowedUserIds.add(f.receiverId);
   }
 
-  const activeBots = new Set<string>();
-  for (const chat of botChats) {
-    allowedUserIds.add(chat.botId);
-    if (chat.active) activeBots.add(chat.botId);
-  }
+  const chatWithBot = new Map(botChats.map((chat) => [chat.botId, chat]));
+  for (const botId of chatWithBot.keys()) allowedUserIds.add(botId);
 
   if (allowedUserIds.size === 0) {
     return res.json({ users: [] });
@@ -96,7 +93,7 @@ router.get("/", authRequired, async (req, res) => {
       zerotierInfo: true,
       lastSeenAt: true,
       isBot: true,
-      bot: { select: { description: true } }
+      bot: { select: { description: true, commands: true } }
     },
     orderBy: {
       createdAt: "desc"
@@ -159,7 +156,12 @@ router.get("/", authRequired, async (req, res) => {
       }
       return {
         ...user,
-        ...(user.isBot && { botActive: activeBots.has(user.id), botDescription: bot?.description ?? null }),
+        ...(user.isBot && {
+          botActive: chatWithBot.get(user.id)?.active ?? false,
+          botKeyboard: chatWithBot.get(user.id)?.keyboard ?? null,
+          botDescription: bot?.description ?? null,
+          botCommands: bot?.commands ?? []
+        }),
         isOnline: isUserOnline(user.id),
         lastMessageAt: lastMessageMap.get(user.id)?.toISOString() ?? null,
         lastMessage: lastMessageByUser.get(user.id) ?? null,

@@ -596,3 +596,126 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Buttons under a bot's message */
+.bot-inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: min(220px, 60vw);
+  margin-top: 4px;
+}
+.bot-inline-row,
+.bot-keyboard-row {
+  display: flex;
+  gap: 4px;
+}
+.bot-inline button,
+.bot-keyboard button {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.bot-inline button {
+  position: relative;
+  overflow: hidden;
+  min-height: 36px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.bot-inline button:hover {
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.bot-inline button:has(> svg) {
+  padding-inline: 18px;
+}
+.bot-inline button > svg {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  opacity: 0.75;
+}
+.bot-inline button.busy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 40%, transparent), transparent);
+  animation: bot-busy 1.1s linear infinite;
+}
+@keyframes bot-busy {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bot-inline button.busy {
+    opacity: 0.6;
+  }
+  .bot-inline button.busy::after {
+    content: none;
+  }
+}
+
+/* Keyboard of a bot under the composer */
+.bot-keyboard {
+  display: grid;
+  gap: 4px;
+  max-height: min(240px, 34vh);
+  overflow-y: auto;
+}
+.bot-keyboard button {
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--panel-hover);
+  color: var(--text);
+  font-size: 14px;
+}
+.bot-keyboard button:hover {
+  background: var(--line);
+}
+.composer-bot-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.composer-bot-btn:hover,
+.composer-bot-btn.active {
+  color: var(--accent-text);
+}
+.bot-inline button:focus-visible,
+.bot-keyboard button:focus-visible,
+.composer-bot-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.bot-command strong {
+  flex: none;
+  color: var(--accent-text);
+  font-size: 14px;
+}
+.bot-command span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

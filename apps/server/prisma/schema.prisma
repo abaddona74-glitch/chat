@@ -141,6 +141,8 @@ model Message {
   createdAt           DateTime    @default(now())
   /// Numeric id used by the Bot API.
   publicId            Int         @unique @default(autoincrement())
+  /// Buttons under a bot's message: { inline_keyboard: [[{ text, url | callback_data | copy_text }]] }
+  replyMarkup         Json?
   botUpdates          BotUpdate[]
   sender              User        @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   recipient           User        @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
@@ -269,6 +271,15 @@ model Bot {
   /// SHA-256 of the token's secret part. The token itself is shown once and never stored.
   tokenHash   String
   description String?
+  /// [{ command, description }], shown when the user types "/".
+  commands       Json?
+  /// Kinds of updates the bot asked for; empty means all.
+  allowedUpdates String[]    @default([])
+  /// When set, updates are posted here instead of waiting for getUpdates.
+  webhookUrl     String?
+  webhookSecret  String?
+  webhookError   String?
+  webhookErrorAt DateTime?
   createdAt   DateTime    @default(now())
   user        User        @relation("BotAccount", fields: [userId], references: [id], onDelete: Cascade)
   owner       User        @relation("BotOwner", fields: [ownerId], references: [id], onDelete: Cascade)
@@ -283,6 +294,8 @@ model BotChat {
   botId     String
   userId    String
   active    Boolean  @default(true)
+  /// Keyboard the bot put under this user's composer.
+  keyboard  Json?
   startedAt DateTime @default(now())
   bot       Bot      @relation(fields: [botId], references: [userId], onDelete: Cascade)
   user      User     @relation("BotChatUser", fields: [userId], references: [id], onDelete: Cascade)
@@ -291,11 +304,15 @@ model BotChat {
   @@index([userId])
 }
 
-/// Messages waiting for the bot to fetch them with getUpdates.
+/// What the bot has not received yet, by getUpdates or its webhook.
 model BotUpdate {
   id        Int      @id @default(autoincrement())
   botId     String
   messageId String
+  /// message, edited_message or callback_query
+  kind      String   @default("message")
+  /// callback_data of the pressed button
+  data      String?
   createdAt DateTime @default(now())
   bot       Bot      @relation(fields: [botId], references: [userId], onDelete: Cascade)
   message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)

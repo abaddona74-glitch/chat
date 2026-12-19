@@ -23,6 +23,11 @@ const envSchema = z.object({
   MOBILE_DEEP_LINK_URL: z.string().min(1).optional(),
   FIREBASE_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
   FIREBASE_SERVICE_ACCOUNT_FILE: z.string().min(1).optional(),
+  /** Tests only: lets webhooks go to http and to private addresses. */
+  BOT_WEBHOOK_ALLOW_LOCAL: z
+    .string()
+    .optional()
+    .transform((value) => value === "true"),
   UPDATE_NOTIFY_TOKEN: z.string().min(12).optional()
 });
 

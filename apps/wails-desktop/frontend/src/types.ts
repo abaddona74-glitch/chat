@@ -41,6 +41,8 @@ export type PublicUser = {
   /** For bots: this user has started it and has not stopped it since. */
   botActive?: boolean;
   botDescription?: string | null;
+  botCommands?: BotCommand[];
+  botKeyboard?: BotKeyboard | null;
   friendshipId?: string | null;
   friendshipStatus?: "NONE" | "FRIENDS" | "PENDING_SENT" | "PENDING_RECEIVED";
 };
@@ -52,6 +54,25 @@ export type FriendRequestItem = {
   createdAt: string;
   user: PublicUser;
 };
+
+export type BotCommand = { command: string; description: string };
+
+/** Put by a bot under the composer: a button sends its text. */
+export type BotKeyboard = {
+  keyboard: string[][];
+  one_time_keyboard: boolean;
+  input_field_placeholder?: string;
+};
+
+/** Exactly one of the last three is set. */
+export type BotInlineButton = {
+  text: string;
+  url?: string;
+  callback_data?: string;
+  copy_text?: { text: string };
+};
+
+export type BotCallbackAnswer = { queryId: string; text: string | null; showAlert: boolean };
 
 export type Message = {
   id: string;
@@ -69,6 +90,8 @@ export type Message = {
   durationSec?: number | null;
   replyToId?: string | null;
   replyTo?: Partial<Message> | null;
+  /** Buttons under a bot's message. */
+  replyMarkup?: { inline_keyboard: BotInlineButton[][] } | null;
   editedAt?: string | null;
   readAt?: string | null;
   seenAt?: string | null;

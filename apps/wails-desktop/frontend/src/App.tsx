@@ -13,6 +13,7 @@ import { useCallStats } from "./hooks/useCallStats";
 import { ComposerInput } from "./components/composer/ComposerInput";
 import { ConnectionWarning } from "./components/composer/ConnectionWarning";
 import { ImageLightbox } from "./components/media/ImageLightbox";
+import { BotAlert, ReplyKeyboard } from "./components/chat/BotButtons";
 import { BotIntro, BotStartBar } from "./components/chat/BotParts";
 import { EditBar } from "./components/composer/EditBar";
 import { ReplyBar } from "./components/composer/ReplyBar";
@@ -29,6 +30,7 @@ import { useMessageDeletion } from "./hooks/useMessageDeletion";
 import { useAcceptCall } from "./hooks/useAcceptCall";
 import { useStartCall } from "./hooks/useStartCall";
 import { useScheduledMessage } from "./hooks/useScheduledMessage";
+import { useBotChat } from "./hooks/useBotChat";
 import { useSendMessage } from "./hooks/useSendMessage";
 import { useVoiceMessageSender } from "./hooks/useVoiceMessageSender";
 import { useOutbox } from "./hooks/useOutbox";
@@ -91,6 +93,8 @@ import {
   Clock,
   ArrowLeft,
   Bookmark2,
+  HambergerMenu,
+  Keyboard,
 } from "iconsax-react";
 import { api, API_URL, persistToken, readPersistedToken } from "./lib/api";
 import {
@@ -1369,6 +1373,20 @@ function App() {
     });
   }, []);
 
+  const openBot = chatMode === "user" && activeUser?.isBot ? activeUser : null;
+  const {
+    botAlert,
+    closeBotAlert,
+    onBotCallbackAnswer,
+    onBotKeyboard,
+    pressBotButton,
+    sendToBot,
+    keyboard,
+    keyboardOpen,
+    setKeyboardOpen,
+    pressKeyboardButton,
+  } = useBotChat({ bot: openBot, setUsers, withSocketAck, updateChatActivity, sendSound });
+
   const {
     notifyIncoming,
     openNotificationTarget,
@@ -1972,6 +1990,8 @@ function App() {
     isAppActiveRef,
     isMobileChatOpenRef,
     setMessageReactions,
+    onBotKeyboard,
+    onBotCallbackAnswer,
     setP2pTransfers,
   });
 
@@ -3426,6 +3446,7 @@ function App() {
                   setSelectedIds={setSelectedMessageIds}
                   onOpenMenu={setMsgContextMenu}
                   onReact={toggleReaction}
+                  onPressBotButton={pressBotButton}
                   onJumpTo={scrollToMessage}
                   onOpenImage={setLightboxUrl}
                   onOpenMention={handleMentionClick}
@@ -3694,7 +3715,39 @@ function App() {
                   sendMessage={sendMessage}
                   queueComposerFiles={queueComposerFiles}
                   handleSelectEmoji={handleSelectEmoji}
+                  commands={openBot?.botCommands}
+                  sendCommand={(text) => void sendToBot(text)}
+                  placeholder={(keyboardOpen && keyboard?.input_field_placeholder) || undefined}
                 />
+
+                {Boolean(openBot?.botCommands?.length) && !messageText && (
+                  <button
+                    type="button"
+                    className="composer-bot-btn"
+                    title="Bot buyruqlari"
+                    aria-label="Bot buyruqlari"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      handleTextChange("/");
+                      textareaRef.current?.focus();
+                    }}
+                  >
+                    <HambergerMenu size="20" variant="Linear" />
+                  </button>
+                )}
+                {keyboard && (
+                  <button
+                    type="button"
+                    className={`composer-bot-btn${keyboardOpen ? " active" : ""}`}
+                    title="Bot klaviaturasi"
+                    aria-label="Bot klaviaturasi"
+                    aria-pressed={keyboardOpen}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setKeyboardOpen(!keyboardOpen)}
+                  >
+                    <Keyboard size="20" variant="Linear" />
+                  </button>
+                )}
 
                 {messageText.trim() || messageType !== "TEXT" ? (
                   <button
@@ -3743,6 +3796,10 @@ function App() {
             )}
           </div>
 
+          {keyboard && keyboardOpen && !isRecordingVoice && (
+            <ReplyKeyboard keyboard={keyboard} onPress={(text) => void pressKeyboardButton(text)} />
+          )}
+
           {/* ── SEND CONTEXT MENU (Right Click on Send Button) ── */}
           {showSendMenu && (
             <SendMenu
@@ -3766,6 +3823,8 @@ function App() {
         mobileBottomTab={mobileBottomTab}
         setMobileBottomTab={setMobileBottomTab}
       />
+
+      {botAlert && <BotAlert {...botAlert} onClose={closeBotAlert} />}
 
       {/* ── CONTEXT MENU ── */}
       <ChatContextMenu

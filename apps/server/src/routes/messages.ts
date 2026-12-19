@@ -235,6 +235,7 @@ export function createMessagesRouter(io: Server) {
 
     io.to(`user:${message.senderId}`).emit("message:edited", updated);
     io.to(`user:${message.recipientId}`).emit("message:edited", updated);
+    void notifyBot(updated, "edited_message");
 
     return res.json({ message: updated });
   });

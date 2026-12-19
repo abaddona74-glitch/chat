@@ -1,6 +1,7 @@
 import { EmojiNormal } from "iconsax-react";
-import { Dispatch, SetStateAction, RefObject } from "react";
-import { PublicUser, MessageType, PendingAttachment } from "../../types";
+import { Dispatch, SetStateAction, RefObject, useState } from "react";
+import { BotCommand, PublicUser, MessageType, PendingAttachment } from "../../types";
+import { CommandMenu } from "../chat/BotButtons";
 import { EmojiPicker } from "../chat/EmojiPicker";
 import { FormatToolbar } from "./FormatToolbar";
 import { MentionDropdown } from "./MentionDropdown";
@@ -39,6 +40,10 @@ type ComposerInputProps = {
   sendMessage: (options?: { silent?: boolean | undefined; } | undefined) => Promise<void>;
   queueComposerFiles: (files: File[]) => void;
   handleSelectEmoji: (emoji: string) => void;
+  /** Commands of the bot whose chat this is. */
+  commands?: BotCommand[];
+  sendCommand: (text: string) => void;
+  placeholder?: string;
 };
 
 export function ComposerInput({
@@ -75,7 +80,22 @@ export function ComposerInput({
   sendMessage,
   queueComposerFiles,
   handleSelectEmoji,
+  commands = [],
+  sendCommand,
+  placeholder = "Xabar yozing...",
 }: ComposerInputProps) {
+  const [commandIdx, setCommandIdx] = useState(0);
+  const [commandsClosed, setCommandsClosed] = useState(false);
+  const typedCommand = editingMessage ? null : messageText.match(/^\/(\w*)$/);
+  const shownCommands =
+    typedCommand && !commandsClosed
+      ? commands.filter((c) => c.command.startsWith(typedCommand[1].toLowerCase()))
+      : [];
+  const pickCommand = (item: BotCommand) => {
+    handleTextChange("");
+    sendCommand(`/${item.command}`);
+  };
+
   return (
     <div className="textarea-mention-wrapper">
       {/* Mention dropdown */}
@@ -85,6 +105,15 @@ export function ComposerInput({
           mentionSelectedIdx={mentionSelectedIdx}
           insertMention={insertMention}
           setMentionSelectedIdx={setMentionSelectedIdx}
+        />
+      )}
+
+      {shownCommands.length > 0 && (
+        <CommandMenu
+          commands={shownCommands}
+          selectedIdx={commandIdx}
+          onSelect={setCommandIdx}
+          onPick={pickCommand}
         />
       )}
 
@@ -106,7 +135,7 @@ export function ComposerInput({
         ref={textareaRef}
         rows={1}
         className={`${smoothCaret ? "smooth-caret" : ""}${cursorBlink ? " cursor-blink-phase" : " cursor-no-blink"}`}
-        placeholder="Xabar yozing..."
+        placeholder={placeholder}
         spellCheck={false}
         autoCorrect="off"
         autoCapitalize="none"
@@ -142,6 +171,8 @@ export function ComposerInput({
         }}
         onChange={(event) => {
           handleTextChange(event.target.value);
+          setCommandIdx(0);
+          setCommandsClosed(false);
           const ta = textareaRef.current;
           if (!ta || ta.selectionStart === ta.selectionEnd) {
             if (!showLinkPrompt) {
@@ -227,6 +258,28 @@ export function ComposerInput({
             if (event.key === "Tab" || event.key === "Enter") {
               event.preventDefault();
               insertMention(mentionCandidates[mentionSelectedIdx]);
+              return;
+            }
+          }
+          if (shownCommands.length > 0) {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              const step = event.key === "ArrowDown" ? 1 : shownCommands.length - 1;
+              setCommandIdx((prev) => (prev + step) % shownCommands.length);
+              return;
+            }
+            if (event.key === "Tab") {
+              event.preventDefault();
+              handleTextChange(`/${shownCommands[commandIdx].command} `);
+              return;
+            }
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              if (!event.repeat) pickCommand(shownCommands[commandIdx]);
+              return;
+            }
+            if (event.key === "Escape") {
+              setCommandsClosed(true);
               return;
             }
           }

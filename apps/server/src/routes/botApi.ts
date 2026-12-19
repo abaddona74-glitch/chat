@@ -1,26 +1,35 @@
 import fs from "node:fs";
 import path from "node:path";
-import { MessageType, type Prisma } from "@prisma/client";
+import { MessageType, Prisma } from "@prisma/client";
 import express, { Router, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import sharp from "sharp";
 import type { Server } from "socket.io";
 import { z } from "zod";
-import { env } from "../config/env.js";
+import {
+  messageInclude,
+  person,
+  privateChat,
+  storedFile,
+  toTelegram,
+  toUpdate,
+  type FullMessage
+} from "../lib/botFormat.js";
+import { BotMarkupError, parseMarkup, sameButtons, type InlineKeyboard } from "../lib/botMarkup.js";
 import { botUpdates, findBotByToken, type BotAccount } from "../lib/bots.js";
 import { BotTextError, toChatMarkup } from "../lib/botText.js";
+import { checkWebhookUrl, startWebhooks } from "../lib/botWebhook.js";
 import { pushEventWithNames } from "../lib/monitor.js";
 import { isUserOnline } from "../lib/presence.js";
 import { prisma } from "../lib/prisma.js";
 import { buildPushPreview, sendPushToUser } from "../lib/push.js";
+import { waitFor } from "../lib/rateBucket.js";
 import { describeUpload, uploadStorage } from "./upload.js";
 
 /**
  * The Bot API: /bot<token>/<method>. Names, parameters and answers follow Telegram's, so that its
  * libraries work once they are pointed at this server.
  */
-
-const uploadDir = path.resolve(process.cwd(), env.UPLOAD_DIR);
 
 class BotApiError extends Error {
   constructor(
@@ -34,28 +43,7 @@ class BotApiError extends Error {
 
 const badRequest = (text: string) => new BotApiError(400, `Bad Request: ${text}`);
 
-// ── Limits: Telegram's own, 30 messages a second in all and about one a second to one person ──
-
-type Bucket = { tokens: number; at: number };
-const buckets = new Map<string, Bucket>();
-
-/** Seconds to wait, or 0 when the call may go through. */
-function waitFor(key: string, perSecond: number, burst: number): number {
-  const now = Date.now();
-  const bucket = buckets.get(key) ?? { tokens: burst, at: now };
-  bucket.tokens = Math.min(burst, bucket.tokens + ((now - bucket.at) / 1000) * perSecond);
-  bucket.at = now;
-  buckets.set(key, bucket);
-  if (bucket.tokens < 1) return Math.ceil((1 - bucket.tokens) / perSecond);
-  bucket.tokens -= 1;
-  return 0;
-}
-
-setInterval(() => {
-  const old = Date.now() - 60_000;
-  for (const [key, bucket] of buckets) if (bucket.at < old) buckets.delete(key);
-}, 60_000).unref();
-
+/** Telegram's own limits: 30 messages a second in all and about one a second to one person. */
 function checkRate(botId: string, userId: string) {
   const wait = waitFor(`${botId}:${userId}`, 1, 20) || waitFor(botId, 30, 30);
   if (wait) throw new BotApiError(429, `Too Many Requests: retry after ${wait}`, wait);
@@ -89,6 +77,45 @@ const captionParams = sendParams.extend({
   parse_mode: z.string().optional(),
   duration: z.coerce.number().int().positive().max(36000).optional().catch(undefined)
 });
+const editParams = z.object({
+  chat_id: id,
+  message_id: id,
+  text: z.string().optional(),
+  caption: z.string().max(1024).optional(),
+  parse_mode: z.string().optional(),
+  reply_markup: json(z.record(z.unknown())).optional()
+});
+const deleteParams = z.object({
+  chat_id: id,
+  message_id: id.optional(),
+  message_ids: json(z.array(id).min(1).max(100)).optional()
+});
+const command = z.object({
+  command: z
+    .string()
+    .regex(/^\/?[a-z0-9_]{1,32}$/)
+    .transform((name) => name.replace("/", "")),
+  description: z.string().trim().min(1).max(256)
+});
+const commandsParams = z.object({
+  commands: json(z.array(command).max(100)),
+  scope: json(z.object({ type: z.string() })).optional(),
+  language_code: z.string().optional()
+});
+const answerParams = z.object({
+  callback_query_id: z.string().regex(/^\d{1,10}-\d{1,10}$/),
+  text: z.string().max(200).optional(),
+  show_alert: z.preprocess((value) => value === true || value === "true", z.boolean())
+});
+const updateKinds = json(z.array(z.string())).nullish();
+const webhookParams = z.object({
+  url: z.string().trim().max(2048).default(""),
+  secret_token: z
+    .string()
+    .regex(/^[\w-]{1,256}$/)
+    .optional(),
+  allowed_updates: updateKinds
+});
 const locationParams = sendParams.extend({
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180)
@@ -97,7 +124,7 @@ const updatesParams = z.object({
   offset: z.coerce.number().int().min(-100).max(0x7fffffff).default(0),
   limit: z.coerce.number().int().min(1).max(100).catch(100).default(100),
   timeout: z.coerce.number().int().min(0).default(0),
-  allowed_updates: json(z.array(z.string())).nullish()
+  allowed_updates: updateKinds
 });
 
 function parse<T extends z.ZodTypeAny>(schema: T, params: unknown): z.output<T> {
@@ -110,92 +137,14 @@ function parse<T extends z.ZodTypeAny>(schema: T, params: unknown): z.output<T> 
   throw badRequest(`wrong parameter ${name}: ${issue.message}`);
 }
 
-// ── Messages in Telegram's shape ──
-
-const withPeople = { sender: true, recipient: true } satisfies Prisma.MessageInclude;
-const messageInclude = {
-  ...withPeople,
-  replyTo: { include: withPeople }
-} satisfies Prisma.MessageInclude;
-
-type PlainMessage = Prisma.MessageGetPayload<{ include: typeof withPeople }>;
-type FullMessage = Prisma.MessageGetPayload<{ include: typeof messageInclude }>;
-type Person = PlainMessage["sender"];
-
-const person = (user: Person) => ({
-  id: user.publicId,
-  is_bot: user.isBot,
-  first_name: user.displayName,
-  ...(user.username && { username: user.username })
-});
-
-const storedFile = (message: { fileUrl: string | null }) =>
-  path.join(uploadDir, path.basename(message.fileUrl ?? ""));
-
-async function mediaOf(message: PlainMessage) {
-  const file = {
-    file_id: `m${message.publicId}`,
-    file_unique_id: `m${message.publicId}`,
-    ...(message.fileSize && { file_size: message.fileSize })
-  };
-  const named = {
-    ...file,
-    ...(message.fileName && { file_name: message.fileName }),
-    ...(message.fileMime && { mime_type: message.fileMime })
-  };
-  const duration = message.durationSec ?? 0;
-  const mime = message.fileMime ?? "";
-  if (message.type === MessageType.VOICE) return { voice: { ...file, mime_type: mime, duration } };
-  if (/^image\/(jpeg|png|webp)$/.test(mime)) {
-    const size = await sharp(storedFile(message))
-      .metadata()
-      .catch(() => null);
-    return { photo: [{ ...file, width: size?.width ?? 0, height: size?.height ?? 0 }] };
-  }
-  if (mime.startsWith("video/")) return { video: { ...named, width: 0, height: 0, duration } };
-  if (mime.startsWith("audio/")) return { audio: { ...named, duration } };
-  return { document: named };
-}
-
-const commandsIn = (text: string) =>
-  [...text.matchAll(/(^|\s)(\/\w{1,32}(?:@\w+)?)/g)].map((m) => ({
-    type: "bot_command",
-    offset: m.index + m[1].length,
-    length: m[2].length
-  }));
-
-async function toTelegram(
-  message: PlainMessage & { replyTo?: PlainMessage | null },
-  botId: string
-): Promise<Record<string, unknown>> {
-  const user = message.senderId === botId ? message.recipient : message.sender;
-  const { is_bot: _, ...chat } = person(user);
-  const base = {
-    message_id: message.publicId,
-    from: person(message.sender),
-    chat: { ...chat, type: "private" },
-    date: Math.floor(message.createdAt.getTime() / 1000),
-    ...(message.editedAt && { edit_date: Math.floor(message.editedAt.getTime() / 1000) }),
-    ...(message.replyTo && { reply_to_message: await toTelegram(message.replyTo, botId) })
-  };
-  if (message.type === MessageType.TEXT) {
-    const text = message.text ?? "";
-    const entities = commandsIn(text);
-    return { ...base, text, ...(entities.length && { entities }) };
-  }
-  if (message.type === MessageType.LOCATION) {
-    return { ...base, location: { latitude: message.latitude, longitude: message.longitude } };
-  }
-  return { ...base, ...(await mediaOf(message)), ...(message.text && { caption: message.text }) };
-}
-
 // ── Methods ──
 
 type Call = {
   bot: BotAccount;
   params: Record<string, unknown>;
   files: Express.Multer.File[];
-  res: Response;
+  /** Missing when the call came as a webhook's answer. */
+  res?: Response;
 };
 
 type Media = Pick<
@@ -216,9 +165,23 @@ const polls = new Map<string, (conflict: boolean) => void>();
 const MAX_POLL_SECONDS = 50; // Nginx closes idle requests after 60.
 
 export function createBotApiRouter(io: Server) {
+  /** As in Telegram, the kinds named last stay in force. */
+  async function rememberKinds({ id: userId, bot }: BotAccount, kinds: string[] | null | undefined) {
+    if (!kinds || kinds.join() === bot.allowedUpdates.join()) return;
+    await prisma.bot.update({ where: { userId }, data: { allowedUpdates: kinds } });
+  }
+
   async function getUpdates({ bot, params, res }: Call) {
+    if (!res) throw badRequest("getUpdates can't be a webhook's answer");
     const { offset, limit, timeout, allowed_updates: allowed } = parse(updatesParams, params);
     const botId = bot.id;
+    if (bot.bot.webhookUrl) {
+      throw new BotApiError(
+        409,
+        "Conflict: can't use getUpdates method while webhook is active; use deleteWebhook to delete the webhook first"
+      );
+    }
+    await rememberKinds(bot, allowed);
     polls.get(botId)?.(true);
 
     if (offset > 0) {
@@ -235,16 +198,13 @@ export function createBotApiRouter(io: Server) {
       if (first) await prisma.botUpdate.deleteMany({ where: { botId, id: { lt: first } } });
     }
 
-    const wanted = !allowed?.length || allowed.includes("message");
     const read = () =>
-      wanted
-        ? prisma.botUpdate.findMany({
-            where: { botId },
-            orderBy: { id: "asc" },
-            take: limit,
-            include: { message: { include: messageInclude } }
-          })
-        : Promise.resolve([]);
+      prisma.botUpdate.findMany({
+        where: { botId },
+        orderBy: { id: "asc" },
+        take: limit,
+        include: { message: { include: messageInclude } }
+      });
 
     let conflict = false;
     let finished = false;
@@ -280,9 +240,7 @@ export function createBotApiRouter(io: Server) {
         );
       }
       markRead(botId, updates.map((u) => u.message));
-      return await Promise.all(
-        updates.map(async (u) => ({ update_id: u.id, message: await toTelegram(u.message, botId) }))
-      );
+      return await Promise.all(updates.map(toUpdate));
     } finally {
       clearTimeout(timer);
       botUpdates.off(botId, onUpdate);
@@ -293,7 +251,7 @@ export function createBotApiRouter(io: Server) {
 
   /** The people who wrote see two ticks once the bot has got their messages. */
   function markRead(botId: string, messages: FullMessage[]) {
-    const unread = messages.filter((m) => !m.readAt);
+    const unread = messages.filter((m) => !m.readAt && m.recipientId === botId);
     if (unread.length === 0) return;
     const readAt = new Date();
     prisma.message
@@ -321,16 +279,28 @@ export function createBotApiRouter(io: Server) {
     return user;
   }
 
+  /** The shape of any other message; the records of the people stay here. */
+  function forClients({ sender: _sender, recipient: _recipient, replyTo, ...message }: FullMessage) {
+    return {
+      ...message,
+      replyTo: replyTo && {
+        id: replyTo.id,
+        senderId: replyTo.senderId,
+        text: replyTo.text,
+        type: replyTo.type,
+        fileName: replyTo.fileName,
+        fileUrl: replyTo.fileUrl,
+        thumbUrl: replyTo.thumbUrl
+      }
+    };
+  }
+
   async function send(
     bot: BotAccount,
     params: z.output<typeof sendParams>,
     content: () => Promise<Media & { type: MessageType; text?: string } & Partial<Record<"latitude" | "longitude", number>>>
   ) {
-    const markup = params.reply_markup ?? {};
-    if ("inline_keyboard" in markup || "keyboard" in markup) {
-      // Better than a message that silently lost its buttons.
-      throw badRequest("buttons in reply_markup are not supported yet");
-    }
+    const markup = parseMarkup(params.reply_markup);
     const user = await findChat(bot, params.chat_id);
     checkRate(bot.id, user.id);
 
@@ -354,26 +324,19 @@ export function createBotApiRouter(io: Server) {
         ...(await content()),
         senderId: bot.id,
         recipientId: user.id,
-        replyToId: replyTo?.id
+        replyToId: replyTo?.id,
+        replyMarkup: markup.inline?.inline_keyboard.length ? markup.inline : undefined
       },
       include: messageInclude
     });
-
-    // Clients get the same shape as any other message; people's records stay here.
-    const { sender: _sender, recipient: _recipient, replyTo: quoted, ...message } = created;
-    const event = {
-      ...message,
-      replyTo: quoted && {
-        id: quoted.id,
-        senderId: quoted.senderId,
-        text: quoted.text,
-        type: quoted.type,
-        fileName: quoted.fileName,
-        fileUrl: quoted.fileUrl,
-        thumbUrl: quoted.thumbUrl
-      }
-    };
-    io.to(`user:${user.id}`).emit("message:new", event);
+    io.to(`user:${user.id}`).emit("message:new", forClients(created));
+    if (markup.keyboard !== undefined) {
+      await prisma.botChat.update({
+        where: { botId_userId: { botId: bot.id, userId: user.id } },
+        data: { keyboard: markup.keyboard ?? Prisma.DbNull }
+      });
+      io.to(`user:${user.id}`).emit("bot:keyboard", { botId: bot.id, keyboard: markup.keyboard });
+    }
     void pushEventWithNames("message", {
       fromUserId: bot.id,
       toUserId: user.id,
@@ -470,6 +433,133 @@ export function createBotApiRouter(io: Server) {
     };
   }
 
+  // ── Changing what has been sent ──
+
+  const edit = (field: "text" | "caption" | "reply_markup") => async ({ bot, params }: Call) => {
+    const p = parse(editParams, params);
+    const user = await findChat(bot, p.chat_id);
+    const message = await prisma.message.findFirst({
+      where: { publicId: p.message_id, senderId: bot.id, recipientId: user.id }
+    });
+    if (!message) throw badRequest("message to edit not found");
+    checkRate(bot.id, user.id);
+
+    let { text } = message;
+    if (field === "text") {
+      if (message.type !== MessageType.TEXT) throw badRequest("there is no text in the message to edit");
+      if ((p.text?.length ?? 0) > 4096) throw badRequest("message is too long");
+      text = toChatMarkup(p.text ?? "", p.parse_mode).trim();
+      if (!text) throw badRequest("message text is empty");
+    } else if (field === "caption") {
+      if (!message.fileUrl) throw badRequest("there is no caption in the message to edit");
+      text = toChatMarkup(p.caption ?? "", p.parse_mode).trim() || null;
+    }
+
+    // As in Telegram, buttons that are not sent again go away.
+    const inline = parseMarkup(p.reply_markup).inline;
+    const buttons = inline?.inline_keyboard.length ? inline : null;
+    const oldButtons = message.replyMarkup as InlineKeyboard | null;
+    if (text === message.text && sameButtons(oldButtons, buttons)) {
+      throw badRequest(
+        "message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message"
+      );
+    }
+    const updated = await prisma.message.update({
+      where: { id: message.id },
+      data: {
+        text,
+        replyMarkup: buttons ?? Prisma.DbNull,
+        // Menus change all the time; marking each of them as edited says nothing.
+        ...(text !== message.text && !oldButtons && !buttons && { editedAt: new Date() })
+      },
+      include: messageInclude
+    });
+    io.to(`user:${user.id}`).emit("message:edited", forClients(updated));
+    return toTelegram(updated, bot.id);
+  };
+
+  async function deleteMessages({ bot, params }: Call) {
+    const p = parse(deleteParams, params);
+    const user = await findChat(bot, p.chat_id);
+    checkRate(bot.id, user.id);
+    const publicIds = p.message_ids ?? (p.message_id ? [p.message_id] : []);
+    const messages = await prisma.message.findMany({
+      where: { publicId: { in: publicIds }, senderId: bot.id, recipientId: user.id },
+      select: { id: true }
+    });
+    if (messages.length === 0) throw badRequest("message to delete not found");
+    const messageIds = messages.map((m) => m.id);
+    await prisma.message.deleteMany({ where: { id: { in: messageIds } } });
+    io.to(`user:${user.id}`).emit("messages:deleted", { messageIds });
+    return true;
+  }
+
+  async function answerCallbackQuery({ bot, params }: Call) {
+    const p = parse(answerParams, params);
+    const user = await findChat(bot, Number(p.callback_query_id.split("-")[0]));
+    const wait = waitFor(`answer:${bot.id}:${user.id}`, 3, 20);
+    if (wait) throw new BotApiError(429, `Too Many Requests: retry after ${wait}`, wait);
+    io.to(`user:${user.id}`).emit("bot:callback-answer", {
+      queryId: p.callback_query_id,
+      text: p.text?.trim() || null,
+      showAlert: p.show_alert
+    });
+    return true;
+  }
+
+  // ── Commands and webhook ──
+
+  async function setCommands({ bot, params }: Call) {
+    const { commands, scope, language_code: language } = parse(commandsParams, params);
+    // There is one list here; lists for a language, a group or one person must not replace it.
+    if (language || (scope && !["default", "all_private_chats"].includes(scope.type))) return true;
+    await prisma.bot.update({
+      where: { userId: bot.id },
+      data: { commands: commands.length ? commands : Prisma.DbNull }
+    });
+    return true;
+  }
+
+  async function setWebhook({ bot, params }: Call) {
+    const p = parse(webhookParams, params);
+    const url = p.url
+      ? await checkWebhookUrl(p.url).catch((error: Error) => {
+          throw badRequest(`bad webhook: ${error.message}`);
+        })
+      : null;
+    if (String(params.drop_pending_updates) === "true") {
+      await prisma.botUpdate.deleteMany({ where: { botId: bot.id } });
+    }
+    await rememberKinds(bot, p.allowed_updates);
+    await prisma.bot.update({
+      where: { userId: bot.id },
+      data: {
+        webhookUrl: url,
+        webhookSecret: url ? (p.secret_token ?? null) : null,
+        webhookError: null,
+        webhookErrorAt: null
+      }
+    });
+    if (url) {
+      polls.get(bot.id)?.(true);
+      webhooks.restart(bot.id);
+    }
+    return true;
+  }
+
+  async function getWebhookInfo({ bot: { id: botId, bot } }: Call) {
+    return {
+      url: bot.webhookUrl ?? "",
+      has_custom_certificate: false,
+      pending_update_count: await prisma.botUpdate.count({ where: { botId } }),
+      ...(bot.webhookErrorAt && {
+        last_error_date: Math.floor(bot.webhookErrorAt.getTime() / 1000),
+        last_error_message: bot.webhookError ?? ""
+      }),
+      ...(bot.allowedUpdates.length && { allowed_updates: bot.allowedUpdates })
+    };
+  }
+
   async function sendChatAction({ bot, params }: Call) {
     const user = await findChat(bot, parse(z.object({ chat_id: id }), params).chat_id);
     if (params.action === "typing") {
@@ -496,19 +586,36 @@ export function createBotApiRouter(io: Server) {
     sendlocation: sendLocation,
     sendchataction: sendChatAction,
     getfile: getFile,
-    // Libraries call these before they start polling.
-    deletewebhook: async ({ bot, params }) => {
-      if (String(params.drop_pending_updates) === "true") {
-        await prisma.botUpdate.deleteMany({ where: { botId: bot.id } });
-      }
-      return true;
-    },
-    getwebhookinfo: async ({ bot }) => ({
-      url: "",
-      has_custom_certificate: false,
-      pending_update_count: await prisma.botUpdate.count({ where: { botId: bot.id } })
-    })
+    getchat: async ({ bot, params }) =>
+      privateChat(await findChat(bot, parse(z.object({ chat_id: id }), params).chat_id)),
+    editmessagetext: edit("text"),
+    editmessagecaption: edit("caption"),
+    editmessagereplymarkup: edit("reply_markup"),
+    deletemessage: deleteMessages,
+    deletemessages: deleteMessages,
+    answercallbackquery: answerCallbackQuery,
+    setmycommands: setCommands,
+    deletemycommands: ({ params, ...call }) =>
+      setCommands({ ...call, params: { ...params, commands: [] } }),
+    getmycommands: ({ bot }) => bot.bot.commands ?? [],
+    setwebhook: setWebhook,
+    deletewebhook: ({ params, ...call }) => setWebhook({ ...call, params: { ...params, url: "" } }),
+    getwebhookinfo: getWebhookInfo
   };
+
+  function findMethod(name: unknown) {
+    const key = String(name).toLowerCase();
+    if (!Object.hasOwn(methods, key)) throw new BotApiError(404, "Not Found: method not found");
+    return methods[key];
+  }
+
+  const webhooks = startWebhooks({
+    onDelivered: (botId, updates) => markRead(botId, updates.map((u) => u.message)),
+    onAnswer: async (botId, params) => {
+      const user = await prisma.user.findUnique({ where: { id: botId }, include: { bot: true } });
+      if (user?.bot) await findMethod(params.method)({ bot: { ...user, bot: user.bot }, params, files: [] });
+    }
+  });
 
   // ── HTTP ──
 
@@ -518,7 +625,7 @@ export function createBotApiRouter(io: Server) {
   const fail = (res: Response, error: unknown) => {
     if (res.headersSent || res.destroyed) return;
     let known = error instanceof BotApiError ? error : null;
-    if (error instanceof BotTextError) known = badRequest(error.message);
+    if (error instanceof BotTextError || error instanceof BotMarkupError) known = badRequest(error.message);
     if (!known) console.error("[Bots] Bot API xatosi:", error);
     const { code, message, retryAfter } = known ?? new BotApiError(500, "Internal Server Error");
     res.status(code).json({
@@ -549,8 +656,7 @@ export function createBotApiRouter(io: Server) {
     async (req, res) => {
       const files = Array.isArray(req.files) ? req.files : [];
       try {
-        const method = methods[req.params[1].toLowerCase()];
-        if (!method) throw new BotApiError(404, "Not Found: method not found");
+        const method = findMethod(req.params[1]);
         const params = { ...req.query, ...(req.body as Record<string, unknown>) };
         const result = await method({ bot: res.locals.bot, params, files, res });
         if (!res.destroyed) res.json({ ok: true, result });

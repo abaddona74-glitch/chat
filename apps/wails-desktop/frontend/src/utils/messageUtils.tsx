@@ -26,6 +26,12 @@ export interface CallLogInfo {
   label: string;
 }
 
+/** Videos play inside the app; everything else opens in the mini browser. */
+export function openMessageLink(url: string) {
+  if (/youtube\.com|youtu\.be|instagram\.com/i.test(url)) requestInlineLinkOpen(url);
+  else OpenMiniBrowser(url);
+}
+
 export function parseCallLogMessage(text?: string | null): CallLogInfo | null {
   if (!text) return null;
   const raw = text.trim();
@@ -185,11 +191,7 @@ export function parseMarkdownFormatting(
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (/youtube\.com|youtu\.be|instagram\.com/i.test(linkUrl)) {
-              requestInlineLinkOpen(linkUrl);
-            } else {
-              OpenMiniBrowser(linkUrl);
-            }
+            openMessageLink(linkUrl);
           }}
         >
           {linkText}

@@ -5,7 +5,7 @@ import { PresencePayload } from "../lib/callEvents";
 import { messageMentionsUser } from "../lib/mentions";
 import { P2PTransferItem } from "../lib/p2p";
 import { isNativeMobileRuntime, StartP2PSender, CancelP2PTransfer } from "../platform/bridge";
-import { PublicUser, ChatMode, MessageType, FriendRequestItem, Message, ZeroTierNetwork, LastMessage } from "../types";
+import { PublicUser, ChatMode, MessageType, FriendRequestItem, Message, ZeroTierNetwork, LastMessage, BotCallbackAnswer, BotKeyboard } from "../types";
 import { buildMessagePreview } from "../utils/messageUtils";
 import { NotificationTarget } from "../lib/notificationTarget";
 
@@ -37,6 +37,8 @@ type ChatSocketHandlersOptions = {
   isMobileChatOpenRef: MutableRefObject<boolean>;
   setMessageReactions: Dispatch<SetStateAction<Record<string, Record<string, string[]>>>>;
   setP2pTransfers: Dispatch<SetStateAction<Record<string, P2PTransferItem>>>;
+  onBotKeyboard: (payload: { botId: string; keyboard: BotKeyboard | null }) => void;
+  onBotCallbackAnswer: (answer: BotCallbackAnswer) => void;
 };
 
 /** Socket events of users, friends and direct messages. */
@@ -68,6 +70,8 @@ export function useChatSocketHandlers({
   isMobileChatOpenRef,
   setMessageReactions,
   setP2pTransfers,
+  onBotKeyboard,
+  onBotCallbackAnswer,
 }: ChatSocketHandlersOptions) {
   const attachChatHandlers = useCallback(
     (socket: Socket) => {
@@ -308,6 +312,9 @@ export function useChatSocketHandlers({
         }
       });
 
+      socket.on("bot:keyboard", onBotKeyboard);
+      socket.on("bot:callback-answer", onBotCallbackAnswer);
+
       socket.on("message:edited", (updated: Message) => {
         editLastMessage(
           updated.senderId === currentUserIdRef.current ? updated.recipientId : updated.senderId,
@@ -317,7 +324,7 @@ export function useChatSocketHandlers({
         setMessages((prev) =>
           prev.map((m) =>
             m.id === updated.id
-              ? { ...m, text: updated.text, editedAt: updated.editedAt }
+              ? { ...m, text: updated.text, editedAt: updated.editedAt, replyMarkup: updated.replyMarkup }
               : m,
           ),
         );

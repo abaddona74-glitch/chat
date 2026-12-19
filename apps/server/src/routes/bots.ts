@@ -3,8 +3,11 @@ import { Prisma } from "@prisma/client";
 import { Router } from "express";
 import type { Server } from "socket.io";
 import { z } from "zod";
-import { hashBotSecret, newBotSecret, notifyBot } from "../lib/bots.js";
+import { callbackQueryId } from "../lib/botFormat.js";
+import type { InlineKeyboard } from "../lib/botMarkup.js";
+import { hashBotSecret, newBotSecret, notifyBot, queueUpdate } from "../lib/bots.js";
 import { prisma } from "../lib/prisma.js";
+import { waitFor } from "../lib/rateBucket.js";
 import { authRequired } from "../middleware/auth.js";
 
 const MAX_BOTS_PER_USER = 20;
@@ -26,6 +29,11 @@ const updateSchema = z.object({
   displayName: profileFields.displayName.optional(),
   description: profileFields.description,
   avatarUrl: z.string().regex(/^\/uploads\/[\w.-]+$/).nullable().optional()
+});
+
+const callbackSchema = z.object({
+  messageId: z.string().min(1),
+  data: z.string().min(1).max(64)
 });
 
 const botSelect = {
@@ -118,12 +126,15 @@ export function createBotsRouter(io: Server) {
     return res.json({ bot: toJson(updated) });
   });
 
-  // The old token stops working at once.
+  // The old token stops working at once, and so does a webhook set by whoever had it.
   router.post("/:id/token", async (req, res) => {
     const bot = await findOwn(req.user!.id, req.params.id);
     if (!bot) return res.status(404).json({ message: "Bot topilmadi." });
     const secret = newBotSecret();
-    await prisma.bot.update({ where: { userId: bot.id }, data: { tokenHash: hashBotSecret(secret) } });
+    await prisma.bot.update({
+      where: { userId: bot.id },
+      data: { tokenHash: hashBotSecret(secret), webhookUrl: null, webhookSecret: null }
+    });
     return res.json({ token: `${bot.publicId}:${secret}` });
   });
 
@@ -155,6 +166,33 @@ export function createBotsRouter(io: Server) {
     io.to(`user:${me.id}`).emit("message:new", message);
     await notifyBot(message);
     return res.json({ ok: true });
+  });
+
+  // A press of a button under the bot's message. The bot replies through answerCallbackQuery.
+  router.post("/:id/callback", async (req, res) => {
+    const parsed = callbackSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Tugma noto'g'ri." });
+    const me = req.user!;
+    const { messageId, data } = parsed.data;
+    const chat = await prisma.botChat.findUnique({
+      where: { botId_userId: { botId: req.params.id, userId: me.id } },
+      include: { bot: true, user: { select: { publicId: true } } }
+    });
+    if (!chat?.active) return res.status(403).json({ message: "Avval botni boshlang." });
+    if (waitFor(`press:${me.id}`, 3, 10)) {
+      return res.status(429).json({ message: "Juda tez bosyapsiz, biroz kuting." });
+    }
+
+    const message = await prisma.message.findFirst({
+      where: { id: messageId, senderId: chat.botId, recipientId: me.id }
+    });
+    const markup = message?.replyMarkup as InlineKeyboard | null | undefined;
+    // The bot must be able to trust that the data came from a button it made.
+    if (!message || !markup?.inline_keyboard.flat().some((button) => button.callback_data === data)) {
+      return res.status(404).json({ message: "Bu tugma endi ishlamaydi." });
+    }
+    const update = await queueUpdate(chat.bot, message.id, "callback_query", data);
+    return res.json({ queryId: update && callbackQueryId(chat.user.publicId, update.id) });
   });
 
   router.post("/:id/stop", async (req, res) => {

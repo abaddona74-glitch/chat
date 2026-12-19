@@ -8,6 +8,7 @@ import {
   hasUsableAvatar,
   normalizeFileUrl,
 } from "../../utils/formatters";
+import { InlineKeyboard } from "./BotButtons";
 import { PhotoAlbum } from "./PhotoAlbum";
 import { ReadTicks, bubbleClass, renderMessage } from "../../utils/messageUtils";
 
@@ -22,6 +23,7 @@ export type MessageRowActions = {
   openMenu: (message: ChatMessage, x: number, y: number) => void;
   jumpTo: (messageId?: string | null) => void;
   react: (messageId: string, emoji: string) => void;
+  pressBotButton: (message: Message, data: string) => Promise<void>;
   openImage: (url: string) => void;
   openMention: (userId: string) => void;
   openProfile: (user: PublicUser) => void;
@@ -254,6 +256,9 @@ export const MessageRow = memo(function MessageRow({
             )}
           </time>
         </div>
+        {!isGroup && (message as Message).replyMarkup && (
+          <InlineKeyboard message={message as Message} onPress={actions.pressBotButton} />
+        )}
         {reactions && Object.keys(reactions).length > 0 && (
           <div className="msg-reactions-row">
             {Object.entries(reactions).map(([emoji, userIds]) => (

@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { Toaster } from "react-hot-toast";
+import "@fontsource-variable/onest";
 import App from "./App";
 import "./styles.css";
 

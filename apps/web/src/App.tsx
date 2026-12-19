@@ -1,3 +1,32 @@
+import {
+  Add,
+  Archive,
+  ArrowForward,
+  ArrowLeft,
+  Call,
+  CallSlash,
+  Camera,
+  CloseCircle,
+  DirectNormal,
+  DocumentText,
+  Edit2,
+  Headphone,
+  Location,
+  Maximize4,
+  Message as MessageIcon,
+  Microphone2,
+  Moon,
+  MusicSquare,
+  Paperclip2,
+  People,
+  Send2,
+  Setting2,
+  Stop,
+  Sun1,
+  Text,
+  Trash,
+  VolumeHigh
+} from "iconsax-react";
 import { FormEvent, MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
@@ -1690,15 +1719,15 @@ function App() {
     return (
       <div className="auth-page">
         <div className="auth-card">
-          <div className="auth-logo">💬</div>
+          <div className="auth-logo"><MessageIcon size={52} color="currentColor" variant="Bold" /></div>
           <h1>Chat</h1>
           <p>Xush kelibsiz!</p>
 
           {authStep === "login" && (
             <form className="form" onSubmit={handleLogin}>
-              <input type="email" placeholder="Email" value={loginEmail}
+              <input type="email" placeholder="Email" aria-label="Email" autoComplete="email" value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)} required />
-              <input type="password" placeholder="Parol" value={loginPassword}
+              <input type="password" placeholder="Parol" aria-label="Parol" autoComplete="current-password" value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)} required />
               <button disabled={isSubmittingAuth} type="submit" className="btn-primary">Kirish</button>
               <button disabled={isSubmittingAuth} type="button" onClick={() => setAuthStep("register")}>
@@ -1715,11 +1744,11 @@ function App() {
 
           {authStep === "register" && (
             <form className="form" onSubmit={handleRegister}>
-              <input type="text" placeholder="Ism" value={registerDisplayName}
+              <input type="text" placeholder="Ism" aria-label="Ism" autoComplete="name" value={registerDisplayName}
                 onChange={(e) => setRegisterDisplayName(e.target.value)} required />
-              <input type="email" placeholder="name@gmail.com" value={registerEmail}
+              <input type="email" placeholder="name@gmail.com" aria-label="Email" autoComplete="email" value={registerEmail}
                 onChange={(e) => setRegisterEmail(e.target.value)} required />
-              <input type="password" placeholder="Parol" value={registerPassword}
+              <input type="password" placeholder="Parol" aria-label="Parol" autoComplete="new-password" value={registerPassword}
                 onChange={(e) => setRegisterPassword(e.target.value)} required />
               <button disabled={isSubmittingAuth} type="submit" className="btn-primary">
                 Ro'yxatdan o'tish
@@ -1732,9 +1761,9 @@ function App() {
 
           {authStep === "verify" && (
             <form className="form" onSubmit={handleVerifyEmail}>
-              <input type="email" placeholder="Email" value={verifyEmail}
+              <input type="email" placeholder="Email" aria-label="Email" autoComplete="email" value={verifyEmail}
                 onChange={(e) => setVerifyEmail(e.target.value)} required />
-              <input type="text" placeholder="6-raqamli kod" value={verifyCode}
+              <input type="text" placeholder="6-raqamli kod" aria-label="6-raqamli kod" autoComplete="one-time-code" value={verifyCode}
                 onChange={(e) => setVerifyCode(e.target.value)} required inputMode="numeric" />
               <button disabled={isSubmittingAuth} type="submit" className="btn-primary">Tasdiqlash</button>
               <button disabled={isSubmittingAuth} type="button" onClick={() => setAuthStep("login")}>
@@ -1745,7 +1774,7 @@ function App() {
 
           {authStep === "login2fa" && (
             <form className="form" onSubmit={handle2FALogin}>
-              <input type="text" placeholder="Authenticator kodi" value={twoFALoginCode}
+              <input type="text" placeholder="Authenticator kodi" aria-label="Authenticator kodi" autoComplete="one-time-code" value={twoFALoginCode}
                 onChange={(e) => setTwoFALoginCode(e.target.value)} required inputMode="numeric" />
               <button disabled={isSubmittingAuth} type="submit" className="btn-primary">Tasdiqlash</button>
               <button disabled={isSubmittingAuth} type="button"
@@ -1757,7 +1786,7 @@ function App() {
 
           {authStep === "forgot" && (
             <form className="form" onSubmit={handleForgotPassword}>
-              <input type="email" placeholder="Email" value={forgotEmail}
+              <input type="email" placeholder="Email" aria-label="Email" autoComplete="email" value={forgotEmail}
                 onChange={(e) => setForgotEmail(e.target.value)} required />
               <button disabled={isSubmittingAuth} type="submit" className="btn-primary">
                 Kodni yuborish
@@ -1770,11 +1799,11 @@ function App() {
 
           {authStep === "reset" && (
             <form className="form" onSubmit={handleResetPassword}>
-              <input type="email" placeholder="Email" value={verifyEmail}
+              <input type="email" placeholder="Email" aria-label="Email" autoComplete="email" value={verifyEmail}
                 onChange={(e) => setVerifyEmail(e.target.value)} required />
-              <input type="text" placeholder="Tiklash kodi" value={resetCode}
+              <input type="text" placeholder="Tiklash kodi" aria-label="Tiklash kodi" autoComplete="one-time-code" value={resetCode}
                 onChange={(e) => setResetCode(e.target.value)} required />
-              <input type="password" placeholder="Yangi parol" value={resetPassword}
+              <input type="password" placeholder="Yangi parol" aria-label="Yangi parol" autoComplete="new-password" value={resetPassword}
                 onChange={(e) => setResetPassword(e.target.value)} required />
               <button disabled={isSubmittingAuth} type="submit" className="btn-primary">
                 Parolni yangilash
@@ -1826,7 +1855,7 @@ function App() {
       {callStatus === "ringing" && incomingCall && (
         <div className="call-overlay">
           <div className="call-card">
-            <div className="call-avatar">📞</div>
+            <div className="call-avatar"><Call size={44} color="currentColor" variant="Bold" /></div>
             <p className="call-title">Kiruvchi qo'ng'iroq</p>
             <p className="call-subtitle">
               {users.find((u) => u.id === incomingCall.fromUserId)?.displayName ?? "Noma'lum"}
@@ -1846,7 +1875,7 @@ function App() {
             {callStatus === "calling" ? "Qo'ng'iroq..." : "Suhbatda"} —{" "}
             {users.find((u) => u.id === callPeerId)?.displayName ?? groups.find((g) => g.id === callPeerId)?.name ?? ""}
             {callGroupIdRef.current && groupCallParticipants.length > 0 && (
-              <> ({groupCallParticipants.length} kishi{groupCallParticipants.some(p => p.speaking) ? " • 🎤" : ""})</>
+              <> ({groupCallParticipants.length} kishi{groupCallParticipants.some(p => p.speaking) && <> • <Microphone2 size={14} color="currentColor" /></>})</>
             )}
           </span>
           <button onClick={(e) => { e.stopPropagation(); stopCall(false); }}>Tugatish</button>
@@ -1862,7 +1891,7 @@ function App() {
             </strong>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
               {callStatus === "in-call" && <span style={{ color: 'var(--primary, var(--accent, #0e7c66))', fontSize: 13 }}>Live</span>}
-              <button onClick={() => setCallMinimized(true)} style={{ background: 'none', border: 'none', color: 'var(--text-muted, var(--muted))', cursor: 'pointer', fontSize: 18, lineHeight: 1, padding: '0 2px' }} title="Yopish">✕</button>
+              <button onClick={() => setCallMinimized(true)} style={{ background: 'none', border: 'none', color: 'var(--text-muted, var(--muted))', cursor: 'pointer', display: 'flex', padding: 6 }} title="Kichraytirish" aria-label="Kichraytirish"><CloseCircle size={20} color="currentColor" /></button>
             </div>
           </div>
 
@@ -1891,7 +1920,7 @@ function App() {
                         {u?.displayName ?? p.userId.slice(0, 8)}{isMe ? " (siz)" : ""}
                       </div>
                       <div style={{ fontSize: 10, color: p.speaking ? '#4caf50' : 'var(--text-muted)' }}>
-                        {p.speaking ? "🎤 Gapirmoqda" : "🔇 Tinglamoqda"}
+                        {p.speaking ? "Gapirmoqda" : "Tinglamoqda"}
                       </div>
                     </div>
                     {!isMe && (
@@ -1934,7 +1963,7 @@ function App() {
             <video ref={remoteVideoRef} autoPlay playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             <video ref={localVideoRef} autoPlay playsInline muted style={{ width: 100, position: 'absolute', bottom: 10, right: 10, borderRadius: 6, border: '2px solid var(--primary)', background: '#000', objectFit: 'cover', display: isScreenSharing ? 'block' : 'none' }} />
             {isRemoteScreenSharing && (
-              <div style={{ position: 'absolute', top: 6, right: 6, background: 'rgba(0,0,0,0.6)', color: '#fff', padding: '2px 8px', borderRadius: 4, fontSize: 11 }}>⛶ Katta qilish</div>
+              <div style={{ position: 'absolute', top: 6, right: 6, background: 'rgba(0,0,0,0.6)', color: '#fff', padding: '2px 8px', borderRadius: 4, fontSize: 11, display: 'flex', alignItems: 'center', gap: 4 }}><Maximize4 size={12} color="currentColor" /> Katta qilish</div>
             )}
           </div>
 
@@ -1963,7 +1992,7 @@ function App() {
             style={{ flex: 1, width: '100%', height: '100%', objectFit: 'contain', background: '#000' }}
           />
           <div style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: 8 }}>
-            <button onClick={() => setScreenFullscreen(false)} style={{ padding: '8px 16px', background: 'rgba(15,23,42,0.78)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>✕ Yopish</button>
+            <button onClick={() => setScreenFullscreen(false)} style={{ padding: '8px 16px', background: 'rgba(15,23,42,0.78)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}><CloseCircle size={18} color="currentColor" /> Yopish</button>
             <button onClick={() => stopCall(false)} style={{ padding: '8px 16px', background: 'var(--danger)', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Tugatish</button>
           </div>
         </div>
@@ -1998,13 +2027,20 @@ function App() {
           <button className={`sidebar-tab${sidebarTab === "groups" ? " active" : ""}`} onClick={() => setSidebarTab("groups")}>
             Guruhlar ({groups.length})
           </button>
-          <button className="archive-toggle-btn" onClick={() => setShowArchived(!showArchived)}>
-            {showArchived ? "📋" : "📦"}
+          <button
+            className={`archive-toggle-btn${showArchived ? " active" : ""}`}
+            onClick={() => setShowArchived(!showArchived)}
+            aria-pressed={showArchived}
+            title={showArchived ? "Barcha chatlar" : "Arxiv"}
+            aria-label={showArchived ? "Barcha chatlar" : "Arxiv"}
+          >
+            <Archive size={18} color="currentColor" />
           </button>
         </div>
 
         {sidebarTab === "contacts" && (
         <div className="contacts-list">
+          {showArchived && sortedUsers.length === 0 && <p className="empty-messages">Arxiv bo'sh</p>}
           {sortedUsers.map((user) => (
             <button
               key={user.id}
@@ -2036,7 +2072,7 @@ function App() {
                     : user.isOnline ? "Online" : formatLastSeen(user.lastSeenAt)}
                 </small>
               </div>
-              {pinnedChats.has(user.id) && <span className="pin-badge">📌</span>}
+              {pinnedChats.has(user.id) && <span className="pin-badge" title="Qadalgan"><DirectNormal size={14} color="currentColor" /></span>}
               {(unreadCounts[user.id] || 0) > 0 && <span className="unread-badge">{unreadCounts[user.id]}</span>}
             </button>
           ))}
@@ -2046,7 +2082,7 @@ function App() {
         {sidebarTab === "groups" && (
         <div className="contacts-list">
           <button className="contact-item create-group-btn" onClick={() => setShowCreateGroup(true)}>
-            ➕ Yangi guruh yaratish
+            <Add size={20} color="currentColor" /> Yangi guruh yaratish
           </button>
           {filteredGroups.map((group) => (
             <button
@@ -2068,7 +2104,7 @@ function App() {
                 <span className="contact-name">{group.name}</span>
                 <small className="contact-status">{group._count?.members ?? group.members?.length ?? 0} a'zo</small>
               </div>
-              {pinnedChats.has(group.id) && <span className="pin-badge">📌</span>}
+              {pinnedChats.has(group.id) && <span className="pin-badge" title="Qadalgan"><DirectNormal size={14} color="currentColor" /></span>}
               {(unreadCounts[group.id] || 0) > 0 && <span className="unread-badge">{unreadCounts[group.id]}</span>}
             </button>
           ))}
@@ -2077,9 +2113,10 @@ function App() {
         )}
 
         <div className="theme-toggle-row">
-          <span className="theme-toggle-label">{nightMode ? "🌙 Tungi rejim" : "☀️ Kunduzgi rejim"}</span>
+          <span className="theme-toggle-label">{nightMode ? <Moon size={18} color="currentColor" /> : <Sun1 size={18} color="currentColor" />}
+            {nightMode ? "Tungi rejim" : "Kunduzgi rejim"}</span>
           <label className="theme-switch">
-            <input type="checkbox" checked={nightMode} onChange={() => setNightMode(!nightMode)} />
+            <input type="checkbox" aria-label="Tungi rejim" checked={nightMode} onChange={() => setNightMode(!nightMode)} />
             <span className="theme-switch-slider" />
           </label>
         </div>
@@ -2092,8 +2129,8 @@ function App() {
         {(chatMode === "user" && activeUser) || (chatMode === "group" && activeGroup) ? (
           <>
             <div className="chat-header">
-              <button className="back-btn" onClick={() => setMobileTab("contacts")}>
-                ←
+              <button className="back-btn" aria-label="Orqaga" onClick={() => setMobileTab("contacts")}>
+                <ArrowLeft size={22} color="currentColor" />
               </button>
               {chatMode === "user" && activeUser && (
                 <>
@@ -2115,15 +2152,15 @@ function App() {
                   </div>
                   <div className="chat-header-actions">
                     {callStatus === "idle" && (
-                      <button className="icon-btn" onClick={startCall} title="Qo'ng'iroq">📞</button>
+                      <button className="icon-btn" onClick={startCall} title="Qo'ng'iroq" aria-label="Qo'ng'iroq"><Call size={20} color="currentColor" /></button>
                     )}
                     {callStatus !== "idle" && (
-                      <button className="icon-btn end-call" onClick={() => stopCall(false)}>
-                        ✕
+                      <button className="icon-btn end-call" title="Tugatish" aria-label="Tugatish" onClick={() => stopCall(false)}>
+                        <CallSlash size={20} color="currentColor" />
                       </button>
                     )}
-                    <button className="icon-btn" onClick={() => { enumerateAudioDevices(); setShowDeviceSettings(!showDeviceSettings); }} title="Audio sozlamalari">
-                      🎧
+                    <button className="icon-btn" onClick={() => { enumerateAudioDevices(); setShowDeviceSettings(!showDeviceSettings); }} title="Audio sozlamalari" aria-label="Audio sozlamalari">
+                      <Headphone size={20} color="currentColor" />
                     </button>
                   </div>
                 </>
@@ -2172,19 +2209,19 @@ function App() {
                           toast.error("Mikrofon ruxsatini tekshiring.");
                           stopCall(true);
                         }
-                      }} title="Guruh qo'ng'iroq">📞</button>
+                      }} title="Guruh qo'ng'iroq" aria-label="Guruh qo'ng'iroq"><Call size={20} color="currentColor" /></button>
                     )}
                     {callStatus !== "idle" && (
-                      <button className="icon-btn end-call" onClick={() => {
+                      <button className="icon-btn end-call" title="Tugatish" aria-label="Tugatish" onClick={() => {
                         if (socketRef.current) {
                           socketRef.current.emit("group:call:leave", { groupId: selectedGroupId });
                           socketRef.current.emit("group:call:end", { groupId: selectedGroupId });
                         }
                         stopCall(false);
-                      }}>✕</button>
+                      }}><CallSlash size={20} color="currentColor" /></button>
                     )}
-                    <button className="icon-btn" onClick={() => { enumerateAudioDevices(); setShowDeviceSettings(!showDeviceSettings); }} title="Audio sozlamalari">
-                      🎧
+                    <button className="icon-btn" onClick={() => { enumerateAudioDevices(); setShowDeviceSettings(!showDeviceSettings); }} title="Audio sozlamalari" aria-label="Audio sozlamalari">
+                      <Headphone size={20} color="currentColor" />
                     </button>
                   </div>
                 </>
@@ -2192,8 +2229,8 @@ function App() {
               {showDeviceSettings && (
                 <div className="device-settings-dropdown">
                   <div className="device-settings-header">
-                    <strong>🎙️ Audio sozlamalari</strong>
-                    <button className="device-settings-close" onClick={() => setShowDeviceSettings(false)}>✕</button>
+                    <strong>Audio sozlamalari</strong>
+                    <button className="device-settings-close" aria-label="Yopish" onClick={() => setShowDeviceSettings(false)}><CloseCircle size={20} color="currentColor" /></button>
                   </div>
                   <div className="device-select-group">
                     <label>Mikrofon (kirish):</label>
@@ -2227,7 +2264,7 @@ function App() {
                       toast.error("Mikrofonga ruxsat berilmagan!");
                     }
                   }}>
-                    🔊 Mikrofonni test qilish
+                    <Microphone2 size={16} color="currentColor" /> Mikrofonni test qilish
                   </button>
                 </div>
               )}
@@ -2237,6 +2274,7 @@ function App() {
               {chatMode === "user" && (
               <>
               {isLoadingMessages && <p className="loading-text">Yuklanmoqda...</p>}
+              {!isLoadingMessages && messages.length === 0 && <p className="empty-messages">Hali xabar yo'q. Suhbatni birinchi bo'lib boshlang.</p>}
               {!isLoadingMessages && messages.map((msg, idx) => {
                 const isMine = msg.senderId === currentUser.id;
                 return (
@@ -2298,7 +2336,7 @@ function App() {
                     )}
                     <div className="msg-body">
                       <div className="msg-content">{renderMessage(msg)}</div>
-                      <time className="msg-time">{new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{isMine && <span className={`msg-check${msg.readAt ? " read" : ""}`}>{msg.readAt ? "✓✓" : "✓"}</span>}</time>
+                      <time className="msg-time">{new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{isMine && <span className={`msg-check${msg.readAt ? " read" : ""}`}><ReadTicks read={!!msg.readAt} /></span>}</time>
                     </div>
                   </div>
                 );
@@ -2314,6 +2352,7 @@ function App() {
               {chatMode === "group" && (
               <>
               {isLoadingGroupMessages && <p className="loading-text">Yuklanmoqda...</p>}
+              {!isLoadingGroupMessages && groupMessages.length === 0 && <p className="empty-messages">Hali xabar yo'q. Suhbatni birinchi bo'lib boshlang.</p>}
               {!isLoadingGroupMessages && groupMessages.map((msg) => {
                 const isMine = msg.senderId === currentUser.id;
                 return (
@@ -2342,7 +2381,7 @@ function App() {
             {isSelectionMode && (
               <div className="selection-bar">
                 <button className="sel-btn sel-forward" onClick={() => setShowForwardModal(true)}>
-                  ⤳ Forward ({selectedMessageIds.size})
+                  <ArrowForward size={18} color="currentColor" /> Uzatish ({selectedMessageIds.size})
                 </button>
                 <button className="sel-btn sel-delete" onClick={async () => {
                   if (selectedMessageIds.size === 0) return;
@@ -2356,13 +2395,13 @@ function App() {
                   setSelectedMessageIds(new Set());
                   setIsSelectionMode(false);
                 }}>
-                  🗑 Delete ({selectedMessageIds.size})
+                  <Trash size={18} color="currentColor" /> O'chirish ({selectedMessageIds.size})
                 </button>
                 <button className="sel-btn sel-cancel" onClick={() => {
                   setIsSelectionMode(false);
                   setSelectedMessageIds(new Set());
                 }}>
-                  ✕ Cancel
+                  Bekor qilish
                 </button>
               </div>
             )}
@@ -2371,7 +2410,7 @@ function App() {
             {showForwardModal && (
               <div className="forward-modal-overlay" onClick={() => setShowForwardModal(false)}>
                 <div className="forward-modal" onClick={(e) => e.stopPropagation()}>
-                  <h3>Forward to</h3>
+                  <h3>Kimga uzatilsin?</h3>
                   <div className="forward-user-list">
                     {users.filter(u => u.id !== currentUser.id).map(u => (
                       <button key={u.id} className="forward-user-item" onClick={async () => {
@@ -2382,7 +2421,7 @@ function App() {
                           });
                           toast.success(`${selectedMessageIds.size} ta xabar ${u.displayName} ga yuborildi`);
                         } catch (err) {
-                          toast.error(readAxiosMessage(err, "Forward qilishda xato"));
+                          toast.error(readAxiosMessage(err, "Uzatishda xato"));
                         }
                         setShowForwardModal(false);
                         setSelectedMessageIds(new Set());
@@ -2404,22 +2443,30 @@ function App() {
 
             <div className="composer">
               <div className="composer-row">
-                <select
-                  className="msg-type-select"
-                  value={messageType}
-                  onChange={(e) => setMessageType(e.target.value as MessageType)}
-                >
-                  <option value="TEXT">💬</option>
-                  <option value="FILE">📎</option>
-                  <option value="VOICE">🎤</option>
-                  <option value="LOCATION">📍</option>
-                </select>
+                <label className="msg-type-picker" title="Xabar turi">
+                  {messageType === "TEXT" && <MessageIcon size={20} color="currentColor" />}
+                  {messageType === "FILE" && <Paperclip2 size={20} color="currentColor" />}
+                  {messageType === "VOICE" && <Microphone2 size={20} color="currentColor" />}
+                  {messageType === "LOCATION" && <Location size={20} color="currentColor" />}
+                  <select
+                    className="msg-type-select"
+                    aria-label="Xabar turi"
+                    value={messageType}
+                    onChange={(e) => setMessageType(e.target.value as MessageType)}
+                  >
+                    <option value="TEXT">Matn</option>
+                    <option value="FILE">Fayl</option>
+                    <option value="VOICE">Ovozli xabar</option>
+                    <option value="LOCATION">Joylashuv</option>
+                  </select>
+                </label>
 
                 {messageType === "TEXT" && (
                   <input
                     className={`msg-input${smoothCaret ? " smooth-caret" : ""}${cursorBlink ? " cursor-blink-phase" : " cursor-no-blink"}`}
                     type="text"
                     placeholder="Xabar yozing..."
+                      aria-label="Xabar"
                     value={messageText}
                     onChange={(e) => handleTextChange(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
@@ -2440,17 +2487,17 @@ function App() {
                     onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)} />
                 )}
 
-                <button className="send-btn" onClick={sendMessage} disabled={isSending}>
-                  {isSending ? (uploadProgress > 0 ? `${uploadProgress}%` : "…") : "➤"}
+                <button className="send-btn" title="Yuborish" aria-label="Yuborish" onClick={sendMessage} disabled={isSending}>
+                  {isSending ? (uploadProgress > 0 ? `${uploadProgress}%` : "…") : <Send2 size={20} color="currentColor" variant="Bold" />}
                 </button>
               </div>
 
               {messageType === "VOICE" && (
                 <div className="voice-row">
                   {!isRecordingVoice ? (
-                    <button className="voice-btn" onClick={startVoiceRecording}>🎙 Yozish</button>
+                    <button className="voice-btn" onClick={startVoiceRecording}><Microphone2 size={18} color="currentColor" /> Yozish</button>
                   ) : (
-                    <button className="voice-btn recording" onClick={stopVoiceRecording}>⏹ To'xtatish</button>
+                    <button className="voice-btn recording" onClick={stopVoiceRecording}><Stop size={18} color="currentColor" /> To'xtatish</button>
                   )}
                   {voiceDurationSec ? <small>{voiceDurationSec}s</small> : null}
                 </div>
@@ -2463,7 +2510,7 @@ function App() {
                   setLocationAccuracy(null);
                   sendMessage();
                 }}>
-                  📍 Joriy joylashuvni yuborish
+                  <Location size={18} color="currentColor" /> Joriy joylashuvni yuborish
                 </button>
               )}
             </div>
@@ -2508,18 +2555,18 @@ function App() {
 
             {/* Night Mode */}
             <div className="settings-row">
-              <span>🌙 Tungi rejim</span>
+              <span className="settings-label"><Moon size={20} color="currentColor" /> Tungi rejim</span>
               <label className="toggle-switch">
-                <input type="checkbox" checked={nightMode} onChange={() => setNightMode(!nightMode)} />
+                <input type="checkbox" aria-label="Tungi rejim" checked={nightMode} onChange={() => setNightMode(!nightMode)} />
                 <span className="toggle-slider" />
               </label>
             </div>
 
             {/* Smooth Caret */}
             <div className="settings-row">
-              <span>✨ Smooth caret animation</span>
+              <span className="settings-label"><Text size={20} color="currentColor" /> Kursorning silliq harakati</span>
               <label className="toggle-switch">
-                <input type="checkbox" checked={smoothCaret} onChange={() => {
+                <input type="checkbox" aria-label="Kursorning silliq harakati" checked={smoothCaret} onChange={() => {
                   const next = !smoothCaret;
                   setSmoothCaret(next);
                   localStorage.setItem("smooth_caret", String(next));
@@ -2530,9 +2577,9 @@ function App() {
 
             {/* Cursor Blink */}
             <div className="settings-row">
-              <span>💫 Cursor blinking (phase)</span>
+              <span className="settings-label"><Edit2 size={20} color="currentColor" /> Kursor miltillashi</span>
               <label className="toggle-switch">
-                <input type="checkbox" checked={cursorBlink} onChange={() => {
+                <input type="checkbox" aria-label="Kursor miltillashi" checked={cursorBlink} onChange={() => {
                   const next = !cursorBlink;
                   setCursorBlink(next);
                   localStorage.setItem("cursor_blink", String(next));
@@ -2543,9 +2590,9 @@ function App() {
 
             {/* Send Sound */}
             <div className="settings-row">
-              <span>🔊 Xabar jo'natish ovozi</span>
+              <span className="settings-label"><VolumeHigh size={20} color="currentColor" /> Xabar jo'natish ovozi</span>
               <label className="toggle-switch">
-                <input type="checkbox" checked={sendSound} onChange={() => {
+                <input type="checkbox" aria-label="Xabar jo'natish ovozi" checked={sendSound} onChange={() => {
                   const next = !sendSound;
                   setSendSound(next);
                   localStorage.setItem("send_sound", String(next));
@@ -2598,15 +2645,15 @@ function App() {
       {/* BOTTOM TAB BAR */}
       <nav className="tab-bar">
         <button className={mobileTab === "contacts" ? "active" : ""} onClick={() => setMobileTab("contacts")}>
-          <span className="tab-icon">👥</span>
+          <span className="tab-icon"><People size={22} color="currentColor" /></span>
           <span className="tab-label">Kontaktlar</span>
         </button>
         <button className={mobileTab === "chat" ? "active" : ""} onClick={() => setMobileTab("chat")}>
-          <span className="tab-icon">💬</span>
+          <span className="tab-icon"><MessageIcon size={22} color="currentColor" /></span>
           <span className="tab-label">Chat</span>
         </button>
         <button className={mobileTab === "settings" ? "active" : ""} onClick={() => setMobileTab("settings")}>
-          <span className="tab-icon">⚙️</span>
+          <span className="tab-icon"><Setting2 size={22} color="currentColor" /></span>
           <span className="tab-label">Sozlama</span>
         </button>
       </nav>
@@ -2615,15 +2662,15 @@ function App() {
       {contextMenu && (
         <>
           <div className="context-menu-backdrop" onClick={() => setContextMenu(null)} />
-          <div className="context-menu" style={{ top: contextMenu.y, left: contextMenu.x }}>
+          <div className="context-menu" style={{ top: `min(${contextMenu.y}px, calc(100dvh - 148px))`, left: `min(${contextMenu.x}px, calc(100vw - 212px))` }}>
             <button onClick={() => { togglePin(contextMenu.chatId); setContextMenu(null); }}>
-              {pinnedChats.has(contextMenu.chatId) ? "📌 Pin olib tashlash" : "📌 Pin qilish"}
+              <DirectNormal size={18} color="currentColor" /> {pinnedChats.has(contextMenu.chatId) ? "Pin olib tashlash" : "Pin qilish"}
             </button>
             <button onClick={() => { toggleArchive(contextMenu.chatId); setContextMenu(null); }}>
-              {archivedChats.has(contextMenu.chatId) ? "📦 Arxivdan chiqarish" : "📦 Arxivga qo'shish"}
+              <Archive size={18} color="currentColor" /> {archivedChats.has(contextMenu.chatId) ? "Arxivdan chiqarish" : "Arxivga qo'shish"}
             </button>
             <button className="context-menu-danger" onClick={() => { removeChat(contextMenu.chatId); setContextMenu(null); }}>
-              🗑️ O'chirish
+              <Trash size={18} color="currentColor" /> O'chirish
             </button>
           </div>
         </>
@@ -2634,8 +2681,8 @@ function App() {
         <div className="lightbox-overlay" onClick={() => setShowMyProfile(false)}>
           <div className="my-profile-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="settings-header">
-              <h3>👤 Mening profilim</h3>
-              <button className="settings-close" onClick={() => setShowMyProfile(false)}>✕</button>
+              <h3>Mening profilim</h3>
+              <button className="settings-close" aria-label="Yopish" onClick={() => setShowMyProfile(false)}><CloseCircle size={22} color="currentColor" /></button>
             </div>
             <div className="my-profile-avatar-section">
               <div className="my-profile-avatar-wrapper">
@@ -2647,7 +2694,7 @@ function App() {
                   </div>
                 )}
                 <label className="my-profile-avatar-edit" title="Rasm o'zgartirish">
-                  📷
+                  <Camera size={16} color="currentColor" />
                   <input type="file" accept="image/*" style={{ display: "none" }} onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
@@ -2695,7 +2742,7 @@ function App() {
                   toast.error(err?.response?.data?.message ?? "Xatolik yuz berdi");
                 } finally { setProfileSaving(false); }
               }}>
-                {profileSaving ? "Saqlanmoqda..." : "💾 Saqlash"}
+                {profileSaving ? "Saqlanmoqda..." : "Saqlash"}
               </button>
             </div>
           </div>
@@ -2750,6 +2797,16 @@ function App() {
   );
 }
 
+function ReadTicks({ read }: { read: boolean }) {
+  return (
+    <svg width={read ? 17 : 12} height="10" viewBox={read ? "0 0 17 10" : "0 0 12 10"} fill="none" stroke="currentColor"
+      strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label={read ? "O'qilgan" : "Yuborilgan"}>
+      <path d="M1 5.5 4 8.5 11 1.5" />
+      {read && <path d="m8 8.5 1 0 7-7" />}
+    </svg>
+  );
+}
+
 function disconnectSocket(socketRef: { current: Socket | null }) {
   socketRef.current?.removeAllListeners();
   socketRef.current?.disconnect();
@@ -2770,21 +2827,21 @@ function formatLastSeen(lastSeenAt?: string | null) {
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const seenStart = new Date(seenAt.getFullYear(), seenAt.getMonth(), seenAt.getDate());
   const dayDiff = Math.round((todayStart.getTime() - seenStart.getTime()) / 86400000);
-  const time = seenAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const time = seenAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
   if (dayDiff < 0) {
     return time;
   }
 
-  const relativeDay = new Intl.RelativeTimeFormat("en", { numeric: "auto" }).format(-dayDiff, "day");
+  const relativeDay = dayDiff === 0 ? "bugun" : dayDiff === 1 ? "kecha" : `${dayDiff} kun oldin`;
   return `${relativeDay} ${time}`;
 }
 
 function buildMessagePreview(message: Message) {
   if (message.type === "TEXT") return message.text ?? "Text";
-  if (message.type === "LOCATION") return "📍 Lokatsiya";
-  if (message.type === "VOICE") return "🎤 Voice";
-  return message.fileName ?? "📎 Fayl";
+  if (message.type === "LOCATION") return "Lokatsiya";
+  if (message.type === "VOICE") return "Ovozli xabar";
+  return message.fileName ?? "Fayl";
 }
 
 function isImageFile(message: Message): boolean {
@@ -2812,8 +2869,8 @@ function renderMessage(message: Message) {
     const lat = message.latitude;
     const lng = message.longitude;
     return (
-      <a href={`https://www.google.com/maps?q=${lat},${lng}`} target="_blank" rel="noreferrer">
-        📍 Location: {lat}, {lng}
+      <a className="msg-attachment" href={`https://www.google.com/maps?q=${lat},${lng}`} target="_blank" rel="noreferrer">
+        <Location size={18} color="currentColor" /> Joylashuv: {lat}, {lng}
       </a>
     );
   }
@@ -2839,7 +2896,7 @@ function renderMessage(message: Message) {
     const name = (message.fileName ?? "").replace(/\.[^.]+$/, "");
     return (
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 4px", minWidth: 240 }}>
-        <span style={{ fontSize: 24 }}>🎵</span>
+        <MusicSquare size={26} color="currentColor" />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name || message.fileName}</div>
           <audio controls src={normalizeFileUrl(message.fileUrl)} style={{ width: "100%", height: 32, marginTop: 4 }} preload="metadata" />
@@ -2860,8 +2917,8 @@ function renderMessage(message: Message) {
     );
   }
   return (
-    <a href={normalizeFileUrl(message.fileUrl)} target="_blank" rel="noreferrer">
-      📎 {message.fileName ?? "Download file"}
+    <a className="msg-attachment" href={normalizeFileUrl(message.fileUrl)} target="_blank" rel="noreferrer">
+      <DocumentText size={18} color="currentColor" /> <span>{message.fileName ?? "Faylni yuklab olish"}</span>
     </a>
   );
 }

@@ -238,6 +238,12 @@
   padding: 0;
   overflow: hidden;
 }
+/* A tiny photo fills the bubble instead of leaving a strip of it bare. */
+.message .bubble.is-photo > img {
+  min-width: 110px;
+  min-height: 40px;
+  object-fit: cover;
+}
 .layout .message .bubble.is-photo time {
   position: absolute;
   right: 8px;
@@ -309,7 +315,7 @@
   opacity: 1;
 }
 .layout.dark .composer-row textarea:focus {
-  border-color: var(--accent);
+  border-color: transparent;
 }
 .attach-btn,
 .composer-emoji-btn {

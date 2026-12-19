@@ -47,6 +47,7 @@ import { useReplyAndEdit } from "./hooks/useReplyAndEdit";
 import { useSidebarWidth } from "./hooks/useSidebarWidth";
 import { useStartupSettings } from "./hooks/useStartupSettings";
 import { useAppUpdate } from "./hooks/useAppUpdate";
+import { useKeepComposerFocus } from "./hooks/useKeepComposerFocus";
 import { useGroupPeers } from "./hooks/useGroupPeers";
 import { useAttachments } from "./hooks/useAttachments";
 import { useLocationPicker } from "./hooks/useLocationPicker";
@@ -827,6 +828,8 @@ function App() {
     const box = messagesEndRef.current?.parentElement;
     if (isMobileChatOpen && box) box.scrollTop = box.scrollHeight;
   }, [isMobileChatOpen]);
+
+  useKeepComposerFocus(textareaRef);
 
   // Desktop UX: focus composer after chat selection.
   useEffect(() => {

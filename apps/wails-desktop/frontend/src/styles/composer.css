@@ -267,8 +267,9 @@
   line-height: 1.4;
 }
 
+/* Almost always focused, so the cursor alone shows it. */
 .composer-row textarea:focus {
-  border-color: var(--accent);
+  border-color: var(--line);
 }
 
 .mic-btn,

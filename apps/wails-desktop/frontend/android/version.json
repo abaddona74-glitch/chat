@@ -1,4 +1,4 @@
 {
-    "version": "2.3.60",
-    "notes": "Botlarda tugmalar: xabar ostida va yozish joyi ostida; Bot buyruqlari ro'yxati: / yozing yoki menyu tugmasini bosing; Botlar xabarni joyida o'zgartiradi va webhook bilan ishlaydi"
+    "version": "2.3.61",
+    "notes": "Botlarni guruhga qo'shish mumkin; Guruhda bot buyruqlari va tugmalari ishlaydi; Bot guruhda nimani o'qishi a'zolar ro'yxatida ko'rinadi"
 }

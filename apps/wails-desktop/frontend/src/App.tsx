@@ -13,6 +13,7 @@ import { useCallStats } from "./hooks/useCallStats";
 import { ComposerInput } from "./components/composer/ComposerInput";
 import { ConnectionWarning } from "./components/composer/ConnectionWarning";
 import { ImageLightbox } from "./components/media/ImageLightbox";
+import { BotIntro, BotStartBar } from "./components/chat/BotParts";
 import { EditBar } from "./components/composer/EditBar";
 import { ReplyBar } from "./components/composer/ReplyBar";
 import { SendMenu } from "./components/composer/SendMenu";
@@ -214,7 +215,6 @@ function App() {
 
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpenState] = useState(false);
-  const [showAttachMenu, setShowAttachMenu] = useState(false);
 
   // ── SCHEDULED / DELAY SEND & CONTEXT MENU ──
   const [showSendMenu, setShowSendMenu] = useState(false);
@@ -757,6 +757,13 @@ function App() {
     () => (users ?? []).find((item) => item.id === selectedUserId) ?? null,
     [users, selectedUserId],
   );
+
+  /** Everyone who can take a call or join a group. */
+  const people = useMemo(() => users.filter((u) => !u.isBot), [users]);
+  const botToStart =
+    chatMode === "user" && activeUser?.isBot && !activeUser.botActive ? activeUser : null;
+  const setBotActive = (botId: string, botActive: boolean) =>
+    setUsers((prev) => prev.map((u) => (u.id === botId ? { ...u, botActive } : u)));
 
   const activeGroup = useMemo(
     () => (groups ?? []).find((g) => g.id === selectedGroupId) ?? null,
@@ -2304,6 +2311,17 @@ function App() {
   const markAvatarBroken = (userId: string) =>
     setBrokenAvatarIds((prev) => ({ ...prev, [userId]: true }));
 
+  /** Opens a chat with someone who may not be in the chat list yet. */
+  const openFoundUser = (u: PublicUser) => {
+    setUsers((prev) => (u.isBot && !prev.some((p) => p.id === u.id) ? [u, ...prev] : prev));
+    setChatMode("user");
+    setSelectedUserId(u.id);
+    setSelectedGroupId("");
+    if (isMobileViewport) setIsMobileChatOpen(true);
+    setSidebarTab("contacts");
+    void fetchUsers();
+  };
+
   const handleMentionClick = useCallback(
     (userId: string) => {
       const user = users.find((u) => u.id === userId);
@@ -2996,6 +3014,11 @@ function App() {
             setSettingsShowPasscode(false);
           }
         }}
+        onOpenBot={(bot) => {
+          setShowSettings(false);
+          setMobileBottomTab("chats");
+          openFoundUser(bot);
+        }}
         onOpenAutoAnswer={() => {
           setAutoAnswerAnchor(null);
           setIsAutoAnswerModalOpen(true);
@@ -3153,21 +3176,15 @@ function App() {
         anchor={autoAnswerAnchor}
         config={autoAnswerConfig}
         onSaveConfig={updateAutoAnswerConfig}
-        users={users.filter((u) => u.id !== currentUser?.id)}
+        users={people.filter((u) => u.id !== currentUser?.id)}
+        micDeviceId={selectedAudioInput}
       />
 
       {/* ── ADD FRIEND & REQUESTS MODAL ── */}
       <AddFriendModal
         isOpen={isAddFriendOpen}
         onClose={() => setIsAddFriendOpen(false)}
-        onOpenChatWithUser={(u) => {
-          setChatMode("user");
-          setSelectedUserId(u.id);
-          setSelectedGroupId("");
-          if (isMobileViewport) setIsMobileChatOpen(true);
-          setSidebarTab("contacts");
-          void fetchUsers();
-        }}
+        onOpenChatWithUser={openFoundUser}
         incomingRequests={incomingFriendRequests}
         outgoingRequests={outgoingFriendRequests}
         onRefreshFriends={fetchFriends}
@@ -3416,6 +3433,9 @@ function App() {
                   onAvatarFailed={markAvatarBroken}
                 />
               )}
+              {botToStart && !isLoadingMessages && messages.length === 0 && (
+                <BotIntro bot={botToStart} />
+              )}
               {typingFromUserId === selectedUserId && (
                 <div className="typing-indicator-row">
                   <span className="typing-name">yozmoqda</span>
@@ -3504,7 +3524,7 @@ function App() {
           isOpen={showForwardModal}
           onClose={() => setShowForwardModal(false)}
           currentUser={currentUser}
-          users={users}
+          users={users.filter((u) => !u.isBot || u.botActive)}
           selectedMessageIds={selectedMessageIds}
           onForwardComplete={() => {
             setSelectedMessageIds(new Set());
@@ -3512,6 +3532,13 @@ function App() {
           }}
         />
 
+        {botToStart ? (
+          <BotStartBar
+            bot={botToStart}
+            restart={messages.length > 0}
+            onStarted={() => setBotActive(botToStart.id, true)}
+          />
+        ) : (
         <section className="composer">
           {/* Attachment preview area */}
           {messageType === "FILE" && (
@@ -3624,12 +3651,11 @@ function App() {
             ) : (
               <>
                 <AttachMenu
-                  setShowAttachMenu={setShowAttachMenu}
-                  showAttachMenu={showAttachMenu}
                   composerFileInputRef={composerFileInputRef}
                   queueComposerFiles={queueComposerFiles}
                   chatMode={chatMode}
                   isWails={isWails}
+                  peerIsBot={Boolean(activeUser?.isBot)}
                   handleStartP2PTransfer={handleStartP2PTransfer}
                   handleGetLocation={handleGetLocation}
                 />
@@ -3732,6 +3758,7 @@ function App() {
             />
           )}
         </section>
+        )}
       </main>
       <MobileBottomNav
         leftOpen={leftOpen}
@@ -3871,6 +3898,12 @@ function App() {
         updateGroupMemberRole={updateGroupMemberRole}
         kickGroupMember={kickGroupMember}
         onCall={() => startCall()}
+        onStopBot={(bot) =>
+          void api.post(`/bots/${bot.id}/stop`).then(
+            () => setBotActive(bot.id, false),
+            () => toast.error("Botni to'xtatib bo'lmadi"),
+          )
+        }
         autoAnswerConfig={autoAnswerConfig}
         onToggleAutoAnswer={toggleAutoAnswerFor}
         callStatus={callStatus}
@@ -3965,7 +3998,7 @@ function App() {
         onClose={() => setShowCreateGroup(false)}
         newGroupName={newGroupName}
         setNewGroupName={setNewGroupName}
-        users={users}
+        users={people}
         newGroupMembers={newGroupMembers}
         setNewGroupMembers={setNewGroupMembers}
         onCreateGroup={createGroup}
@@ -3983,7 +4016,7 @@ function App() {
         isOpen={showAddGroupMembers && Boolean(activeGroup)}
         onClose={() => setShowAddGroupMembers(false)}
         activeGroup={activeGroup}
-        users={users}
+        users={people}
         addMemberIds={addMemberIds}
         setAddMemberIds={setAddMemberIds}
         brokenAvatarIds={brokenAvatarIds}

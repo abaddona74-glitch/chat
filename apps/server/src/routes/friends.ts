@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Server } from "socket.io";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
+import { botChatAllowed } from "../lib/bots.js";
 import { authRequired } from "../middleware/auth.js";
 import { isUserOnline } from "../lib/presence.js";
 
@@ -147,7 +148,9 @@ export function createFriendsRouter(io: Server) {
         avatarUrl: true,
         statusText: true,
         statusEmoji: true,
-        lastSeenAt: true
+        lastSeenAt: true,
+        isBot: true,
+        bot: { select: { description: true } }
       },
       take: 20
     });
@@ -200,7 +203,7 @@ export function createFriendsRouter(io: Server) {
       });
     }
 
-    const users = matchedUsers.map((u) => {
+    const users = matchedUsers.map(({ bot, ...u }) => {
       const f = friendshipMap.get(u.id);
       let friendshipStatus: "NONE" | "FRIENDS" | "PENDING_SENT" | "PENDING_RECEIVED" = "NONE";
       if (f) {
@@ -213,6 +216,7 @@ export function createFriendsRouter(io: Server) {
 
       return {
         ...u,
+        ...(u.isBot && { botDescription: bot?.description ?? null }),
         isOnline: isUserOnline(u.id),
         hasChatted: chattedSet.has(u.id),
         friendshipStatus,
@@ -242,7 +246,7 @@ export function createFriendsRouter(io: Server) {
     if (targetUserId) {
       targetUser = await prisma.user.findUnique({
         where: { id: targetUserId, isEmailVerified: true },
-        select: { id: true, displayName: true, username: true, email: true, avatarUrl: true }
+        select: { id: true, displayName: true, username: true, email: true, avatarUrl: true, isBot: true }
       });
     } else if (query && query.trim()) {
       const q = query.trim().replace(/^@/, "");
@@ -254,11 +258,11 @@ export function createFriendsRouter(io: Server) {
             { email: { equals: q, mode: "insensitive" } }
           ]
         },
-        select: { id: true, displayName: true, username: true, email: true, avatarUrl: true }
+        select: { id: true, displayName: true, username: true, email: true, avatarUrl: true, isBot: true }
       });
     }
 
-    if (!targetUser) {
+    if (!targetUser || targetUser.isBot) {
       return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
     }
 
@@ -483,6 +487,9 @@ export function createFriendsRouter(io: Server) {
 // ── PERMISSION HELPER ──
 export async function canMessageUser(senderId: string, recipientId: string): Promise<boolean> {
   if (senderId === recipientId) return true; // Saved Messages (self-chat)
+
+  const withBot = await botChatAllowed(senderId, recipientId);
+  if (withBot !== null) return withBot;
 
   // 1. Check if they have ever exchanged messages
   const existingMessage = await prisma.message.findFirst({

@@ -8,6 +8,7 @@ import {
   Code,
   Colorfilter,
   Global,
+  MessageProgramming,
   Mobile,
   Play,
   Refresh,
@@ -45,6 +46,7 @@ import {
   computeDarkBubbleMine,
 } from "../../utils/formatters";
 import { ActivityMonitorSection } from "./ActivityMonitorSection";
+import { BotsSection } from "./BotsSection";
 import { SendSoundRow } from "./SendSoundRow";
 import { Group, Row, SwitchRow } from "./SettingsParts";
 
@@ -53,6 +55,7 @@ type SettingsTab =
   | "design"
   | "call"
   | "security"
+  | "bots"
   | "network"
   | "updates"
   | "mobile"
@@ -241,6 +244,7 @@ export interface SettingsModalProps {
   handleDialToneUpload: (file: File) => Promise<void>;
   onOpenAutoAnswer?: () => void;
   autoAnswerConfig?: AutoAnswerConfig;
+  onOpenBot: (bot: PublicUser) => void;
 
   // Design Settings
   themeAccentColor: string;
@@ -340,6 +344,7 @@ export function SettingsModal(props: SettingsModalProps) {
     handleDialToneUpload,
     onOpenAutoAnswer,
     autoAnswerConfig,
+    onOpenBot,
     themeAccentColor,
     setThemeAccentColor,
     themeLayoutColor,
@@ -692,6 +697,7 @@ export function SettingsModal(props: SettingsModalProps) {
     { id: "design", label: "Dizayn", icon: Colorfilter },
     { id: "call", label: "Qo'ng'iroqlar", icon: Call },
     { id: "security", label: "Xavfsizlik", icon: ShieldSecurity },
+    { id: "bots", label: "Botlarim", icon: MessageProgramming },
     { id: "network", label: "Tarmoq", icon: Global },
     { id: "updates", label: "Yangilanishlar", icon: RefreshCircle },
     { id: "mobile", label: "Mobil ilova", icon: Mobile },
@@ -1720,6 +1726,7 @@ export function SettingsModal(props: SettingsModalProps) {
     design,
     call: calls,
     security,
+    bots: <BotsSection onOpenBot={onOpenBot} />,
     network,
     updates,
     mobile,

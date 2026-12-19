@@ -11,6 +11,7 @@ import {
 import { api, API_URL } from "../../lib/api";
 import { PublicUser, FriendRequestItem, FriendshipStatus } from "../../types";
 import { getInitialLetter, hasUsableAvatar } from "../../utils/formatters";
+import { BotBadge } from "../chat/BotParts";
 
 interface SearchUserItem extends PublicUser {
   friendshipStatus?: FriendshipStatus;
@@ -406,7 +407,7 @@ export function AddFriendModal({
                               textOverflow: "ellipsis",
                             }}
                           >
-                            {user.displayName}
+                            {user.displayName} {user.isBot && <BotBadge />}
                           </div>
                           <div
                             style={{
@@ -424,7 +425,7 @@ export function AddFriendModal({
 
                       {/* Action buttons based on status */}
                       <div>
-                        {user.friendshipStatus === "FRIENDS" || user.hasChatted ? (
+                        {user.friendshipStatus === "FRIENDS" || user.hasChatted || user.isBot ? (
                           <button
                             type="button"
                             onClick={() => {

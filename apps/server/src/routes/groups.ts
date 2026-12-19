@@ -100,7 +100,8 @@ export function createGroupsRouter(io: Server) {
 
     // Ensure all member IDs are valid users
     const validUsers = await prisma.user.findMany({
-      where: { id: { in: memberIds }, isEmailVerified: true },
+      // Bots can't join groups yet.
+      where: { id: { in: memberIds }, isEmailVerified: true, isBot: false },
       select: { id: true }
     });
     const validIds = new Set(validUsers.map((u) => u.id));
@@ -284,7 +285,8 @@ export function createGroupsRouter(io: Server) {
 
     const { memberIds } = parsed.data;
     const validUsers = await prisma.user.findMany({
-      where: { id: { in: memberIds }, isEmailVerified: true },
+      // Bots can't join groups yet.
+      where: { id: { in: memberIds }, isEmailVerified: true, isBot: false },
       select: { id: true }
     });
 

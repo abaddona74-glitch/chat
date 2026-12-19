@@ -220,11 +220,10 @@ export function useCallSocketHandlers({
               console.info("[AutoAnswer] Auto accepting call now...");
               isAutoAnsweringRef.current = true;
 
-              if (autoCfg.sendChatMessage && socketRef.current) {
+              if (autoCfg.sendChatMessage && autoCfg.greetingText.trim() && socketRef.current) {
                 socketRef.current.emit("message:send", {
                   recipientId: payload.fromUserId,
-                  text: `🤖 [Avto-javobgich (${autoCfg.voice === "uz-UZ-SardorNeural" ? "Sardor" : "Madina"
-                    })]: ${autoCfg.greetingText}`,
+                  text: `🤖 [Avto-javobgich]: ${autoCfg.greetingText}`,
                 });
               }
 

@@ -1,3 +1,4 @@
+import { loadGreeting } from "../lib/greetingRecording";
 import { MutableRefObject, Dispatch, SetStateAction } from "react";
 import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
@@ -82,6 +83,7 @@ export function useAcceptCall({
 }: AcceptCallOptions) {
   const {
     playTtsIntoActiveCall,
+    repeatRecordingIntoActiveCall,
   } = useCallTts({
     token,
     peerConnectionRef,
@@ -281,8 +283,12 @@ export function useAcceptCall({
       if (isAutoAnsweringRef.current) {
         isAutoAnsweringRef.current = false;
         const autoCfg = autoAnswerConfigRef.current;
-        console.info("[AutoAnswer] Scheduling Sardor TTS injection into call...");
-        window.setTimeout(() => {
+        window.setTimeout(async () => {
+          if (autoCfg.source === "recording") {
+            const recording = await loadGreeting().catch(() => null);
+            if (recording && (await repeatRecordingIntoActiveCall(recording.blob))) return;
+            // No usable recording: the computer voice is better than silence.
+          }
           void playTtsIntoActiveCall(
             autoCfg.greetingText,
             autoCfg.voice,

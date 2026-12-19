@@ -44,7 +44,15 @@ export function useChatData({
   const fetchUsers = useCallback(async () => {
     const response = await api.get<{ users: PublicUser[] }>("/users");
     const fetchedUsers = response.data.users ?? [];
-    setUsers(fetchedUsers);
+    // A bot that was found but not started yet is not in the list, though its chat may be open.
+    setUsers((prev) => {
+      const opened = prev.find(
+        (u) => u.isBot && !u.botActive && u.id === selectedUserIdRef.current,
+      );
+      return opened && !fetchedUsers.some((u) => u.id === opened.id)
+        ? [opened, ...fetchedUsers]
+        : fetchedUsers;
+    });
     fetchedUsers.forEach((u) => {
       noteLastMessage(u.id, u.lastMessage);
       if (u.lastMessageAt) {

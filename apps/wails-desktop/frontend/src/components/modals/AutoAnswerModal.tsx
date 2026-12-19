@@ -12,6 +12,8 @@ import {
 } from "iconsax-react";
 import { AutoAnswerConfig, AutoAnswerVoice, PublicUser } from "../../types";
 import { API_URL } from "../../lib/api";
+import { loadGreeting, saveGreeting, type GreetingRecording } from "../../lib/greetingRecording";
+import { GreetingRecorder } from "./GreetingRecorder";
 
 export interface VoiceOption {
   id: AutoAnswerVoice;
@@ -92,6 +94,7 @@ export const DEFAULT_AUTO_ANSWER_CONFIG: AutoAnswerConfig = {
   mode: "selected",
   selectedUserIds: [],
   delaySeconds: 2,
+  source: "tts",
   voice: "en-US-BrianMultilingualNeural",
   greetingText:
     "Assalomu alaykum! Men hozir joyimda emasman, zarur ish bilan birozga chiqib ketgandim. Iltimos, birozdan so'ng qayta bog'laning yoki chatga xabar yozib qoldiring.",
@@ -105,6 +108,7 @@ interface AutoAnswerModalProps {
   config: AutoAnswerConfig;
   onSaveConfig: (nextConfig: AutoAnswerConfig) => void;
   users: PublicUser[];
+  micDeviceId?: string;
   /** Viewport position of the panel's top-right corner (same spot as the audio panel). */
   anchor?: { top: number; right: number } | null;
 }
@@ -117,6 +121,7 @@ export function AutoAnswerModal({
   config,
   onSaveConfig,
   users,
+  micDeviceId,
   anchor,
 }: AutoAnswerModalProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -126,6 +131,20 @@ export function AutoAnswerModal({
   const [isPlayingPreview, setIsPlayingPreview] = useState(false);
   const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
   const audioPreviewRef = useRef<HTMLAudioElement | null>(null);
+  const [recording, setRecording] = useState<GreetingRecording | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    let current = true;
+    setIsRecording(false);
+    loadGreeting()
+      .then((saved) => current && setRecording(saved))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [isOpen]);
 
   // Sync state whenever modal opens
   React.useEffect(() => {
@@ -228,12 +247,24 @@ export function AutoAnswerModal({
     }
   };
 
-  const handleSave = () => {
+  const ownVoice = form.source === "recording";
+
+  const handleSave = async () => {
+    if (form.enabled && ownVoice && !recording) {
+      toast.error("Avval ovozingizni yozib oling");
+      return;
+    }
+    try {
+      await saveGreeting(recording);
+    } catch {
+      toast.error("Yozuvni saqlab bo'lmadi");
+      return;
+    }
     onSaveConfig(form);
     const selectedVoiceObj = AVAILABLE_VOICES.find((v) => v.id === form.voice);
     const voiceName = selectedVoiceObj ? selectedVoiceObj.name : form.voice;
     if (form.enabled) {
-      toast.success(`Avto-javobgich yoqildi (${voiceName} ovozi)`);
+      toast.success(`Avto-javobgich yoqildi (${ownVoice ? "o'z ovozingiz" : `${voiceName} ovozi`})`);
     } else {
       toast("Avto-javobgich o'chirildi.", { icon: "ℹ️" });
     }
@@ -370,6 +401,38 @@ export function AutoAnswerModal({
 
         {/* Voice */}
         <div className="aa-label">Ovoz</div>
+        <div className="aa-seg aa-source">
+          <button
+            type="button"
+            aria-pressed={!ownVoice}
+            className={ownVoice ? "" : "active"}
+            disabled={isRecording}
+            onClick={() => setForm((prev) => ({ ...prev, source: "tts" }))}
+          >
+            Tayyor ovoz
+          </button>
+          <button
+            type="button"
+            aria-pressed={ownVoice}
+            className={ownVoice ? "active" : ""}
+            onClick={() => setForm((prev) => ({ ...prev, source: "recording" }))}
+          >
+            O'z ovozim
+          </button>
+        </div>
+        {ownVoice ? (
+          <>
+            <GreetingRecorder
+              recording={recording}
+              onChange={setRecording}
+              onBusy={setIsRecording}
+              micDeviceId={micDeviceId}
+            />
+            <p className="aa-note">
+              Qo'ng'iroq qiluvchi go'shakni qo'ymaguncha qayta-qayta eshittiriladi.
+            </p>
+          </>
+        ) : (
         <div className={`aa-voice${voiceListOpen ? " open" : ""}`}>
           <div
             className="aa-voice-current"
@@ -441,9 +504,12 @@ export function AutoAnswerModal({
             </div>
           )}
         </div>
+        )}
 
         {/* Greeting */}
-        <div className="aa-label">Aytiladigan matn</div>
+        {(!ownVoice || form.sendChatMessage) && (
+          <>
+        <div className="aa-label">{ownVoice ? "Chatga yoziladigan matn" : "Aytiladigan matn"}</div>
         <textarea
           className="aa-textarea"
           rows={3}
@@ -463,6 +529,8 @@ export function AutoAnswerModal({
             </button>
           ))}
         </div>
+          </>
+        )}
 
         {/* Options */}
         <div className="aa-label">Qo'shimcha</div>
@@ -502,6 +570,7 @@ export function AutoAnswerModal({
               label="Chatga ham matn yozish"
             />
           </div>
+          {!ownVoice && (
           <div
             className="aa-row"
             onClick={() =>
@@ -517,6 +586,7 @@ export function AutoAnswerModal({
               label="Matndan keyin go'shakni qo'yish"
             />
           </div>
+          )}
         </div>
       </div>
 
@@ -524,7 +594,7 @@ export function AutoAnswerModal({
         <button type="button" className="aa-btn" onClick={onClose}>
           Bekor
         </button>
-        <button type="button" className="aa-btn primary" onClick={handleSave}>
+        <button type="button" className="aa-btn primary" disabled={isRecording} onClick={() => void handleSave()}>
           Saqlash
         </button>
       </div>

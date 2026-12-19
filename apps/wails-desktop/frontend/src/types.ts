@@ -37,6 +37,10 @@ export type PublicUser = {
   lastMessageAt?: string | null;
   lastMessage?: LastMessage | null;
   zerotierNetworks?: ZeroTierNetwork[] | null;
+  isBot?: boolean;
+  /** For bots: this user has started it and has not stopped it since. */
+  botActive?: boolean;
+  botDescription?: string | null;
   friendshipId?: string | null;
   friendshipStatus?: "NONE" | "FRIENDS" | "PENDING_SENT" | "PENDING_RECEIVED";
 };
@@ -182,6 +186,8 @@ export type AutoAnswerConfig = {
   mode: "all" | "selected";
   selectedUserIds: string[];
   delaySeconds: number;
+  /** A computer voice that reads greetingText, or the user's own recording on repeat. */
+  source: "tts" | "recording";
   voice: AutoAnswerVoice;
   greetingText: string;
   sendChatMessage: boolean;

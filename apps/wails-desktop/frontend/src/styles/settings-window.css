@@ -475,3 +475,124 @@
     min-height: 40px;
   }
 }
+
+/* ═══ BOTS ═══ */
+.bot-badge {
+  display: inline-block;
+  flex-shrink: 0;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  vertical-align: middle;
+}
+.user-item.active .bot-badge {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  color: inherit;
+}
+.bot-row {
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.bot-row:hover {
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+.bot-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.bot-row > svg {
+  width: 40px;
+  color: var(--muted);
+}
+.bot-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 600;
+}
+.bot-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bot-title {
+  flex: 1;
+}
+.bot-back {
+  margin: 0 0 8px -10px;
+}
+.bot-token {
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.layout .st-form textarea {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+.layout .st-form textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.bot-intro {
+  max-width: 340px;
+  margin: auto;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: center;
+}
+.bot-intro p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bot-start button {
+  width: 100%;
+  min-height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bot-start button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.bot-start button:disabled {
+  opacity: 0.6;
+}
+.bot-about {
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -4,6 +4,7 @@ import { prisma } from "./prisma.js";
 import { isUserOnline } from "./presence.js";
 import { pushEventWithNames } from "./monitor.js";
 import { buildPushPreview, sendPushToUser } from "./push.js";
+import { botChatAllowed, notifyBot } from "./bots.js";
 
 let schedulerInterval: NodeJS.Timeout | null = null;
 let isProcessing = false;
@@ -151,6 +152,15 @@ export function startMessageScheduler(io: Server) {
               continue;
             }
 
+            // The bot may have been stopped since the message was scheduled.
+            if ((await botChatAllowed(item.senderId, item.recipientId)) === false) {
+              await prisma.scheduledMessage.update({
+                where: { id: item.id },
+                data: { status: "FAILED", error: "Bot to'xtatilgan" }
+              });
+              continue;
+            }
+
             const message = await prisma.message.create({
               data: {
                 senderId: item.senderId,
@@ -184,6 +194,7 @@ export function startMessageScheduler(io: Server) {
 
             io.to(`user:${item.senderId}`).emit("message:new", message);
             io.to(`user:${item.recipientId}`).emit("message:new", message);
+            void notifyBot(message);
 
             void pushEventWithNames("message", {
               fromUserId: item.senderId,

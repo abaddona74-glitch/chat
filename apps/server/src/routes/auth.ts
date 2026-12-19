@@ -838,7 +838,7 @@ router.post("/forgot-password", authLimiter, async (req, res) => {
   const { email } = parsed.data;
   const user = await prisma.user.findUnique({ where: { email } });
 
-  if (user) {
+  if (user && !user.isBot) {
     const resetCode = generateSixDigitCode();
     const resetExpiresAt = addMinutes(new Date(), env.RESET_CODE_TTL_MINUTES);
 

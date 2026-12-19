@@ -101,7 +101,8 @@ export function CallActions({
       {!incomingCall &&
         callStatus === "idle" &&
         chatMode === "user" &&
-        selectedUserId !== currentUser.id && (
+        selectedUserId !== currentUser.id &&
+        !activeUser?.isBot && (
           <button
             className="hdr-ic"
             disabled={!activeUser}
@@ -236,10 +237,7 @@ export function CallActions({
         }}
         title={
           autoAnswerConfig.enabled
-            ? `Avto-javobgich FAOL (${autoAnswerConfig.voice === "uz-UZ-SardorNeural"
-              ? "Sardor"
-              : "Madina"
-            } ovozi)`
+            ? "Avto-javobgich yoqilgan"
             : "Avto-javobgich (Kutish rejimi)"
         }
       >

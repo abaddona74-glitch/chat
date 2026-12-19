@@ -18,6 +18,9 @@ import { usersRouter } from "./routes/users.js";
 import { createFriendsRouter } from "./routes/friends.js";
 import { ttsRouter } from "./routes/tts.js";
 import { devRouter } from "./routes/dev.js";
+import { createBotsRouter } from "./routes/bots.js";
+import { createBotApiRouter } from "./routes/botApi.js";
+import { startBotUpdateCleanup } from "./lib/bots.js";
 import { registerSocketHandlers } from "./socket.js";
 import { getRecentEvents, getRecentLogs, getStats, subscribeLogs, subscribeMonitor } from "./lib/monitor.js";
 import { sendPushUpdateAvailableToAndroid } from "./lib/push.js";
@@ -681,6 +684,8 @@ app.use("/groups", createGroupsRouter(io));
 app.use("/upload", uploadRouter);
 app.use("/tts", ttsRouter);
 app.use("/dev", devRouter);
+app.use("/bots", createBotsRouter(io));
+app.use(createBotApiRouter(io));
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(error);
@@ -691,6 +696,7 @@ import { startMessageScheduler } from "./lib/scheduler.js";
 
 registerSocketHandlers(io);
 startMessageScheduler(io);
+startBotUpdateCleanup();
 
 server.listen(env.PORT, () => {
   console.log(`Server running on http://localhost:${env.PORT}`);

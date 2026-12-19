@@ -7,6 +7,7 @@ import { buildPushPreview, sendPushToUser } from "../lib/push.js";
 import { prisma } from "../lib/prisma.js";
 import { authRequired } from "../middleware/auth.js";
 import { canMessageUser } from "./friends.js";
+import { notifyBot } from "../lib/bots.js";
 
 const getMessagesQuerySchema = z.object({
   cursor: z.string().optional(),
@@ -172,6 +173,7 @@ export function createMessagesRouter(io: Server) {
 
     io.to(`user:${me.id}`).emit("message:new", message);
     io.to(`user:${payload.recipientId}`).emit("message:new", message);
+    void notifyBot(message);
 
     if (!isUserOnline(payload.recipientId)) {
       await sendPushToUser(payload.recipientId, {
@@ -554,6 +556,7 @@ export function createMessagesRouter(io: Server) {
 
       io.to(`user:${me.id}`).emit("message:new", msg);
       io.to(`user:${recipientId}`).emit("message:new", msg);
+      await notifyBot(msg);
     }
 
     return res.status(201).json({ messages: forwarded });

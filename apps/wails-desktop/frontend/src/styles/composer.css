@@ -204,23 +204,17 @@
   color: var(--accent-text);
 }
 
-.attach-menu-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 49;
-}
-
 .attach-menu {
   position: absolute;
   bottom: 48px;
   left: 0;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+  padding: 5px;
   z-index: 50;
-  min-width: 160px;
+  min-width: 190px;
   animation: menuSlideUp 0.15s ease;
 }
 
@@ -237,13 +231,19 @@
 }
 
 .attach-menu button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 14px;
   width: 100%;
-  padding: 11px 16px;
-  text-align: left;
+  min-height: 40px;
+  padding: 0 14px;
   border: none;
+  border-radius: 9px;
   background: transparent;
+  color: var(--text);
   font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.12s;
 }

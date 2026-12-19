@@ -1,4 +1,4 @@
-import { MutableRefObject, useCallback } from "react";
+import { createElement, MutableRefObject, useCallback } from "react";
 import toast from "react-hot-toast";
 import { readPersistedToken, API_URL } from "../lib/api";
 import { CallStatus } from "../types";
@@ -110,7 +110,75 @@ export function useCallTts({
     [stopCall],
   );
 
+  /**
+   * Plays the recording to the caller over and over until the call ends, or until the user takes
+   * over. The microphone stays off meanwhile. False when the recording can't be played.
+   */
+  const repeatRecordingIntoActiveCall = useCallback(async (recording: Blob): Promise<boolean> => {
+    const audioCtx = new AudioContext();
+    try {
+      await audioCtx.resume();
+      const source = audioCtx.createBufferSource();
+      source.buffer = await audioCtx.decodeAudioData(await recording.arrayBuffer());
+      source.loop = true;
+      const dest = audioCtx.createMediaStreamDestination();
+      source.connect(dest);
+      const track = dest.stream.getAudioTracks()[0];
+
+      const findSender = () =>
+        peerConnectionRef.current?.getSenders().find((s) => s.track?.kind === "audio");
+      const mic = () => localCallStreamRef.current?.getAudioTracks()[0];
+
+      // A dropped call reconnects with the microphone, so the recording is put back when needed.
+      const keepPlaying = async () => {
+        const micTrack = mic();
+        if (micTrack) micTrack.enabled = false;
+        const sender = findSender();
+        if (sender && sender.track !== track) await sender.replaceTrack(track);
+      };
+      await keepPlaying();
+      source.start();
+
+      let toastId = "";
+      const stop = () => {
+        window.clearInterval(timer);
+        toast.dismiss(toastId);
+        source.stop();
+        void audioCtx.close();
+      };
+      const takeOver = () => {
+        stop();
+        const micTrack = mic();
+        if (!micTrack) return;
+        micTrack.enabled = true;
+        void findSender()?.replaceTrack(micTrack);
+      };
+      const timer = window.setInterval(() => {
+        if (callStatusRef.current !== "in-call") stop();
+        else keepPlaying().catch(() => undefined);
+      }, 1000);
+
+      const button = createElement(
+        "button",
+        { type: "button", className: "st-btn primary", onClick: takeOver },
+        "O'zim gaplashaman",
+      );
+      toastId = toast(
+        createElement("span", { className: "aa-live-toast" }, "Avto-javob", button),
+        { duration: Infinity },
+      );
+      return true;
+    } catch (err) {
+      console.error("[AutoAnswer] Yozuvni ijro etib bo'lmadi:", err);
+      const micTrack = localCallStreamRef.current?.getAudioTracks()[0];
+      if (micTrack) micTrack.enabled = true;
+      void audioCtx.close();
+      return false;
+    }
+  }, []);
+
   return {
+    repeatRecordingIntoActiveCall,
     playTtsIntoActiveCall,
   };
 }

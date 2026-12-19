@@ -7,6 +7,7 @@ import { buildPushPreview, sendDataPushToUser, sendPushToUser } from "./lib/push
 import { prisma } from "./lib/prisma.js";
 import { verifyAccessToken } from "./lib/auth.js";
 import { canMessageUser } from "./routes/friends.js";
+import { notifyBot } from "./lib/bots.js";
 
 const sendMessageSchema = z
   .object({
@@ -697,6 +698,7 @@ export function registerSocketHandlers(io: Server) {
 
       io.to(`user:${userId}`).emit("message:new", message);
       io.to(`user:${payload.recipientId}`).emit("message:new", message);
+      void notifyBot(message);
       void pushEventWithNames("message", {
         fromUserId: userId,
         toUserId: payload.recipientId,

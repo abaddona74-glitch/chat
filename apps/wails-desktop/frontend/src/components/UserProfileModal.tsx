@@ -1,3 +1,4 @@
+import { BotBadge } from "./chat/BotParts";
 import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { Call, CloseCircle, Copy, Message } from "iconsax-react";
@@ -101,10 +102,14 @@ export function UserProfileModal({
             ) : (
               <div className="pf-avatar">{getInitialLetter(user.displayName)}</div>
             )}
-            <strong>{user.displayName}</strong>
-            <span className={user.isOnline ? "online" : undefined}>
-              {user.isOnline ? "onlayn" : formatLastSeen(user.lastSeenAt)}
-            </span>
+            <strong>
+              {user.displayName} {user.isBot && <BotBadge />}
+            </strong>
+            {!user.isBot && (
+              <span className={user.isOnline ? "online" : undefined}>
+                {user.isOnline ? "onlayn" : formatLastSeen(user.lastSeenAt)}
+              </span>
+            )}
             {(user.statusText || user.statusEmoji) && (
               <p>
                 {user.statusEmoji} {user.statusText}
@@ -124,7 +129,7 @@ export function UserProfileModal({
               <Message size={18} variant="Linear" color="currentColor" />
               Xabar yozish
             </button>
-            {onCall && (
+            {onCall && !user.isBot && (
               <button
                 type="button"
                 className="st-btn"

@@ -27,7 +27,7 @@ const createThemeProfileSchema = z.object({
 
 router.get("/", authRequired, async (req, res) => {
   const me = req.user!;
-  const [sentMessages, receivedMessages, acceptedFriendships] = await Promise.all([
+  const [sentMessages, receivedMessages, acceptedFriendships, botChats] = await Promise.all([
     prisma.message.groupBy({
       by: ["recipientId"],
       where: {
@@ -54,7 +54,8 @@ router.get("/", authRequired, async (req, res) => {
         OR: [{ senderId: me.id }, { receiverId: me.id }]
       },
       select: { senderId: true, receiverId: true }
-    })
+    }),
+    prisma.botChat.findMany({ where: { userId: me.id }, select: { botId: true, active: true } })
   ]);
 
   const allowedUserIds = new Set<string>();
@@ -67,6 +68,12 @@ router.get("/", authRequired, async (req, res) => {
   for (const f of acceptedFriendships) {
     if (f.senderId !== me.id) allowedUserIds.add(f.senderId);
     if (f.receiverId !== me.id) allowedUserIds.add(f.receiverId);
+  }
+
+  const activeBots = new Set<string>();
+  for (const chat of botChats) {
+    allowedUserIds.add(chat.botId);
+    if (chat.active) activeBots.add(chat.botId);
   }
 
   if (allowedUserIds.size === 0) {
@@ -87,7 +94,9 @@ router.get("/", authRequired, async (req, res) => {
       statusText: true,
       statusEmoji: true,
       zerotierInfo: true,
-      lastSeenAt: true
+      lastSeenAt: true,
+      isBot: true,
+      bot: { select: { description: true } }
     },
     orderBy: {
       createdAt: "desc"
@@ -141,7 +150,7 @@ router.get("/", authRequired, async (req, res) => {
   );
 
   return res.json({
-    users: users.map((user) => {
+    users: users.map(({ bot, ...user }) => {
       let zerotierNetworks: any[] = [];
       if (user.zerotierInfo) {
         try {
@@ -150,6 +159,7 @@ router.get("/", authRequired, async (req, res) => {
       }
       return {
         ...user,
+        ...(user.isBot && { botActive: activeBots.has(user.id), botDescription: bot?.description ?? null }),
         isOnline: isUserOnline(user.id),
         lastMessageAt: lastMessageMap.get(user.id)?.toISOString() ?? null,
         lastMessage: lastMessageByUser.get(user.id) ?? null,

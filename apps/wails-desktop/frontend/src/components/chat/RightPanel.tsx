@@ -16,6 +16,7 @@ import {
   getInitialLetter,
   hasUsableAvatar,
 } from "../../utils/formatters";
+import { BotBadge } from "./BotParts";
 import { GroupPanel } from "./GroupPanel";
 
 export interface RightPanelProps {
@@ -48,6 +49,7 @@ export interface RightPanelProps {
   ) => Promise<void>;
   kickGroupMember: (userId: string) => Promise<void>;
   onCall: () => void;
+  onStopBot: (bot: PublicUser) => void;
   autoAnswerConfig: AutoAnswerConfig;
   onToggleAutoAnswer: (user: PublicUser) => void;
   callStatus: CallStatus;
@@ -68,6 +70,7 @@ export function RightPanel(props: RightPanelProps) {
     setBrokenAvatarIds,
     setLightboxUrl,
     onCall,
+    onStopBot,
     autoAnswerConfig,
     onToggleAutoAnswer,
     callStatus,
@@ -75,7 +78,8 @@ export function RightPanel(props: RightPanelProps) {
     onRefreshZeroTier,
   } = props;
 
-  const isFriendChat = chatMode === "user" && activeUser && activeUser.id !== currentUser?.id;
+  const isFriendChat =
+    chatMode === "user" && activeUser && activeUser.id !== currentUser?.id && !activeUser.isBot;
   const answersEveryone = autoAnswerConfig.enabled && autoAnswerConfig.mode === "all";
   const answersActive =
     answersEveryone ||
@@ -119,14 +123,16 @@ export function RightPanel(props: RightPanelProps) {
                 {getInitialLetter(activeUser.displayName)}
               </div>
             )}
-            <h3>{activeUser.displayName}</h3>
+            <h3>
+              {activeUser.displayName} {activeUser.isBot && <BotBadge />}
+            </h3>
             {activeUser.username && (
               <span className="right-profile-username">
                 @{activeUser.username}
               </span>
             )}
             <small>
-              {activeUser.isOnline ? (
+              {activeUser.isBot ? null : activeUser.isOnline ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "color-mix(in srgb, #22c55e 55%, var(--text))" }}>
                   <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22c55e", display: "inline-block" }} />
                   onlayn
@@ -148,6 +154,19 @@ export function RightPanel(props: RightPanelProps) {
                 {activeUser.statusEmoji && `${activeUser.statusEmoji} `}
                 "{activeUser.statusText}"
               </div>
+            )}
+          </div>
+        )}
+
+        {chatMode === "user" && activeUser?.isBot && (
+          <div className="right-section">
+            {activeUser.botDescription && (
+              <p className="right-note bot-about">{activeUser.botDescription}</p>
+            )}
+            {activeUser.botActive && (
+              <button type="button" className="st-btn danger" onClick={() => onStopBot(activeUser)}>
+                Botni to'xtatish
+              </button>
             )}
           </div>
         )}

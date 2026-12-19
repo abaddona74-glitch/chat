@@ -54,6 +54,12 @@ model User {
   sentFriendships     Friendship[]       @relation("SentFriendships")
   receivedFriendships Friendship[]       @relation("ReceivedFriendships")
   activitySamples     ActivitySample[]
+  isBot               Boolean            @default(false)
+  /// Numeric id used by the Bot API, where ids must be integers.
+  publicId            Int                @unique @default(autoincrement())
+  bot                 Bot?               @relation("BotAccount")
+  ownedBots           Bot[]              @relation("BotOwner")
+  botChats            BotChat[]          @relation("BotChatUser")
 }
 
 enum FriendshipStatus {
@@ -133,6 +139,9 @@ model Message {
   deletedForSender    Boolean     @default(false)
   deletedForRecipient Boolean     @default(false)
   createdAt           DateTime    @default(now())
+  /// Numeric id used by the Bot API.
+  publicId            Int         @unique @default(autoincrement())
+  botUpdates          BotUpdate[]
   sender              User        @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   recipient           User        @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
 
@@ -251,4 +260,46 @@ model ActivitySample {
   @@index([userId, capturedAt])
   @@index([capturedAt])
   @@index([userId, app])
+}
+
+/// A bot signs in with a token instead of a password. Its name, username and photo are on its User.
+model Bot {
+  userId      String      @id
+  ownerId     String
+  /// SHA-256 of the token's secret part. The token itself is shown once and never stored.
+  tokenHash   String
+  description String?
+  createdAt   DateTime    @default(now())
+  user        User        @relation("BotAccount", fields: [userId], references: [id], onDelete: Cascade)
+  owner       User        @relation("BotOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  chats       BotChat[]
+  updates     BotUpdate[]
+
+  @@index([ownerId])
+}
+
+/// Exists once the user has started the bot. A bot can write only while it is active.
+model BotChat {
+  botId     String
+  userId    String
+  active    Boolean  @default(true)
+  startedAt DateTime @default(now())
+  bot       Bot      @relation(fields: [botId], references: [userId], onDelete: Cascade)
+  user      User     @relation("BotChatUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([botId, userId])
+  @@index([userId])
+}
+
+/// Messages waiting for the bot to fetch them with getUpdates.
+model BotUpdate {
+  id        Int      @id @default(autoincrement())
+  botId     String
+  messageId String
+  createdAt DateTime @default(now())
+  bot       Bot      @relation(fields: [botId], references: [userId], onDelete: Cascade)
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([botId, id])
+  @@index([createdAt])
 }

@@ -1,5 +1,6 @@
-import { MessageType, type Prisma } from "@prisma/client";
+import { GroupRole, MessageType, type Prisma } from "@prisma/client";
 import type { Server } from "socket.io";
+import { isMuted } from "./botFormat.js";
 import { notifyBotMemberships, notifyGroupChange } from "./bots.js";
 import { prisma } from "./prisma.js";
 
@@ -52,6 +53,22 @@ export async function announceGroup(io: Server, groupId: string) {
     io.to(rooms(group.members.map((m) => m.userId))).emit("group:updated", group);
   }
   return group;
+}
+
+/** Why this person can't write in the group now, or null when they can. Ask before every new or edited message. */
+export async function whyCannotWrite(groupId: string, userId: string): Promise<string | null> {
+  const member = await prisma.groupMember.findUnique({ where: { groupId_userId: { groupId, userId } } });
+  if (!member) return "Siz bu guruhda emassiz.";
+  return isMuted(member) ? "Bu guruhda yozishingiz cheklangan." : null;
+}
+
+/** Stops a plain member from writing until the given time; null lets them write again. */
+export async function setMuted(io: Server, groupId: string, userId: string, mutedUntil: Date | null) {
+  const changed = await prisma.groupMember.updateMany({
+    where: { groupId, userId, role: GroupRole.MEMBER },
+    data: { mutedUntil }
+  });
+  return changed.count > 0 ? announceGroup(io, groupId) : null;
 }
 
 /** Takes someone out of a group, on their own wish or the actor's, and tells everyone. */

@@ -123,6 +123,8 @@ export type GroupMember = {
   userId: string;
   role: GroupRole;
   joinedAt: string;
+  /** Until then the member only reads; year 9999 means until someone lifts it. */
+  mutedUntil?: string | null;
   user?: PublicUser;
 };
 

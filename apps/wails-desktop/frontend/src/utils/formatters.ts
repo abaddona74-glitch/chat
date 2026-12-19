@@ -281,6 +281,19 @@ export function formatReadReceiptTime(dateString?: string | null): string {
   return `${day}.${month}.${year} ${time}`;
 }
 
+/** When a member may write again; null when nothing stops them, "" when no time is set. */
+export function mutedUntilLabel(mutedUntil?: string | null): string | null {
+  if (!mutedUntil) return null;
+  const until = new Date(mutedUntil);
+  if (until.getTime() <= Date.now()) return null;
+  if (until.getFullYear() > 9000) return "";
+  const time = until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (until.toDateString() === new Date().toDateString()) return `${time} gacha`;
+  const day = String(until.getDate()).padStart(2, "0");
+  const month = String(until.getMonth() + 1).padStart(2, "0");
+  return `${day}.${month}.${until.getFullYear()} ${time} gacha`;
+}
+
 export function readAxiosMessage(error: unknown, fallback: string): string {
   if (typeof error === "object" && error && "response" in error) {
     const response = (error as { response?: { data?: { message?: string } } })

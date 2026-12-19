@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { Copy, ExportSquare } from "iconsax-react";
 import type { BotCommand, BotInlineButton, BotKeyboard, GroupMessage, Message } from "../../types";
 import { openMessageLink } from "../../utils/messageUtils";
+import { FadeOut } from "../window/FadeOut";
 
 type InlineKeyboardProps = {
   message: Message | GroupMessage;
@@ -132,7 +133,7 @@ export function BotAlert({ title, text, onClose }: BotAlertProps) {
   }, [onClose]);
 
   return (
-    <div className="confirm-overlay" onClick={onClose}>
+    <FadeOut className="confirm-overlay" onClick={onClose}>
       <div
         className="confirm-dialog"
         role="alertdialog"
@@ -149,6 +150,6 @@ export function BotAlert({ title, text, onClose }: BotAlertProps) {
           </button>
         </div>
       </div>
-    </div>
+    </FadeOut>
   );
 }

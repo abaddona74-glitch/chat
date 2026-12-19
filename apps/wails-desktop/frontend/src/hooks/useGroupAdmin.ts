@@ -226,6 +226,17 @@ export function useGroupAdmin({
     }
   };
 
+  const unmuteGroupMember = async (memberUserId: string) => {
+    if (!selectedGroupId) return;
+    try {
+      // The server sends the changed group to everyone in it, this app included.
+      await api.delete(`/groups/${selectedGroupId}/members/${memberUserId}/mute`);
+      toast.success("Yozishga ruxsat berildi.");
+    } catch (error) {
+      toast.error(readAxiosMessage(error, "Cheklovni yechib bo'lmadi."));
+    }
+  };
+
   return {
     createGroup,
     addMembersToGroup,
@@ -234,6 +245,7 @@ export function useGroupAdmin({
     removeGroupAvatar,
     updateGroupMemberRole,
     kickGroupMember,
+    unmuteGroupMember,
     showCreateGroup,
     setShowCreateGroup,
     newGroupName,

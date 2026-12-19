@@ -10,18 +10,17 @@ import {
   Global,
   MessageProgramming,
   Mobile,
-  Play,
   Refresh,
   RefreshCircle,
   Setting2,
   ShieldSecurity,
   TickCircle,
+  VolumeHigh,
 } from "iconsax-react";
 import { api, API_URL } from "../../lib/api";
-import { DEFAULT_RINGTONE_URL, getRingtoneVolume, setRingtoneVolume } from "../../lib/callSounds";
-import { RangeBar } from "../media/MediaControls";
 import {
   PublicUser,
+  UploadResponse,
   LocalThemeProfile,
   CommunityThemeProfile,
   UpdateHistoryEntry,
@@ -47,13 +46,15 @@ import {
 } from "../../utils/formatters";
 import { ActivityMonitorSection } from "./ActivityMonitorSection";
 import { BotsSection } from "./BotsSection";
-import { SendSoundRow } from "./SendSoundRow";
+import { SoundsSection } from "./SoundsSection";
 import { Group, Row, SwitchRow } from "./SettingsParts";
+import { FadeOut } from "../window/FadeOut";
 
 type SettingsTab =
   | "general"
   | "design"
   | "call"
+  | "sounds"
   | "security"
   | "bots"
   | "network"
@@ -225,23 +226,7 @@ export interface SettingsModalProps {
   setSmoothCaret: (val: boolean) => void;
   cursorBlink: boolean;
   setCursorBlink: (val: boolean) => void;
-  sendSound: boolean;
-  setSendSound: (val: boolean) => void;
-
-  // Call Settings
-  ringtoneUrl: string;
-  ringtoneLabel: string;
-  ringtoneUploading: boolean;
-  useServerRingtone: () => Promise<void>;
-  previewRingtone: () => void;
-  resetCustomRingtone: () => void;
-  handleRingtoneUpload: (file: File) => Promise<void>;
-  dialToneUrl: string;
-  dialToneLabel: string;
-  dialToneUploading: boolean;
-  previewDialTone: () => void;
-  resetCustomDialTone: () => void;
-  handleDialToneUpload: (file: File) => Promise<void>;
+  uploadFile: (file: File) => Promise<UploadResponse>;
   onOpenAutoAnswer?: () => void;
   autoAnswerConfig?: AutoAnswerConfig;
   onOpenBot: (bot: PublicUser) => void;
@@ -327,21 +312,7 @@ export function SettingsModal(props: SettingsModalProps) {
     setSmoothCaret,
     cursorBlink,
     setCursorBlink,
-    sendSound,
-    setSendSound,
-    ringtoneUrl,
-    ringtoneLabel,
-    ringtoneUploading,
-    useServerRingtone,
-    previewRingtone,
-    resetCustomRingtone,
-    handleRingtoneUpload,
-    dialToneUrl,
-    dialToneLabel,
-    dialToneUploading,
-    previewDialTone,
-    resetCustomDialTone,
-    handleDialToneUpload,
+    uploadFile,
     onOpenAutoAnswer,
     autoAnswerConfig,
     onOpenBot,
@@ -611,9 +582,6 @@ export function SettingsModal(props: SettingsModalProps) {
   const [proxySaving, setProxySaving] = useState(false);
 
   // File input refs
-  const ringtoneFileInputRef = useRef<HTMLInputElement>(null);
-  const [ringVolume, setRingVolume] = useState(getRingtoneVolume);
-  const dialToneFileInputRef = useRef<HTMLInputElement>(null);
   const themeProfileImportInputRef = useRef<HTMLInputElement>(null);
   const backgroundInputRef = useRef<HTMLInputElement>(null);
 
@@ -696,6 +664,7 @@ export function SettingsModal(props: SettingsModalProps) {
     { id: "general", label: "Umumiy", icon: Setting2 },
     { id: "design", label: "Dizayn", icon: Colorfilter },
     { id: "call", label: "Qo'ng'iroqlar", icon: Call },
+    { id: "sounds", label: "Ovozlar", icon: VolumeHigh },
     { id: "security", label: "Xavfsizlik", icon: ShieldSecurity },
     { id: "bots", label: "Botlarim", icon: MessageProgramming },
     { id: "network", label: "Tarmoq", icon: Global },
@@ -742,15 +711,6 @@ export function SettingsModal(props: SettingsModalProps) {
       )}
 
       <Group title="Xabarlar">
-        <SwitchRow
-          label="Xabar yuborilganda ovoz"
-          checked={sendSound}
-          onChange={() => {
-            setSendSound(!sendSound);
-            localStorage.setItem("send_sound", String(!sendSound));
-          }}
-        />
-        {sendSound && <SendSoundRow />}
         <SwitchRow
           label="Kursor silliq harakatlansin"
           checked={smoothCaret}
@@ -811,91 +771,13 @@ export function SettingsModal(props: SettingsModalProps) {
         </Row>
       </Group>
 
-      <Group title="Kiruvchi qo'ng'iroq ovozi">
-        <Row
-          label={ringtoneUrl === DEFAULT_RINGTONE_URL ? "Standart ovoz" : ringtoneLabel || "O'z ovozingiz"}
-        >
-          <button type="button" className="st-btn" onClick={previewRingtone}>
-            <Play size={15} variant="Linear" color="currentColor" /> Eshitish
+      <Group title="Qo'ng'iroq ovozlari">
+        <Row label="Kiruvchi, chiquvchi, ulanish va tugash">
+          <button type="button" className="st-btn" onClick={() => setSettingsCategory("sounds")}>
+            Tanlash
           </button>
         </Row>
-        <Row label="Balandligi">
-          <RangeBar
-            className="st-volume"
-            label="Qo'ng'iroq ovozi balandligi"
-            value={ringVolume}
-            onChange={(v) => {
-              setRingVolume(v);
-              setRingtoneVolume(v);
-            }}
-          />
-          <span className="st-volume-value">{Math.round(ringVolume * 100)}%</span>
-        </Row>
-        <div className="st-actions">
-          <button
-            type="button"
-            className="st-btn"
-            disabled={ringtoneUploading}
-            onClick={() => ringtoneFileInputRef.current?.click()}
-          >
-            {ringtoneUploading ? "Yuklanmoqda..." : "O'zingiznikini yuklash"}
-          </button>
-          <button
-            type="button"
-            className="st-btn"
-            disabled={ringtoneUploading}
-            onClick={() => void useServerRingtone()}
-          >
-            Serverdagini qo'yish
-          </button>
-          <button type="button" className="st-btn quiet" onClick={resetCustomRingtone}>
-            Asliga qaytarish
-          </button>
-        </div>
       </Group>
-      <input
-        ref={ringtoneFileInputRef}
-        type="file"
-        accept="audio/*"
-        hidden
-        onChange={async (e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) await handleRingtoneUpload(file);
-        }}
-      />
-
-      <Group title="Chiquvchi qo'ng'iroq ovozi">
-        <Row label={dialToneUrl ? dialToneLabel || "O'z ovozingiz" : "Standart ovoz"}>
-          <button type="button" className="st-btn" onClick={previewDialTone}>
-            <Play size={15} variant="Linear" color="currentColor" /> Eshitish
-          </button>
-        </Row>
-        <div className="st-actions">
-          <button
-            type="button"
-            className="st-btn"
-            disabled={dialToneUploading}
-            onClick={() => dialToneFileInputRef.current?.click()}
-          >
-            {dialToneUploading ? "Yuklanmoqda..." : "O'zingiznikini yuklash"}
-          </button>
-          <button type="button" className="st-btn quiet" onClick={resetCustomDialTone}>
-            Asliga qaytarish
-          </button>
-        </div>
-      </Group>
-      <input
-        ref={dialToneFileInputRef}
-        type="file"
-        accept="audio/*"
-        hidden
-        onChange={async (e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) await handleDialToneUpload(file);
-        }}
-      />
     </>
   );
 
@@ -1725,6 +1607,7 @@ export function SettingsModal(props: SettingsModalProps) {
     general,
     design,
     call: calls,
+    sounds: <SoundsSection uploadFile={uploadFile} />,
     security,
     bots: <BotsSection onOpenBot={onOpenBot} />,
     network,
@@ -1776,7 +1659,7 @@ export function SettingsModal(props: SettingsModalProps) {
   }
 
   return (
-    <div className="lightbox-overlay st-overlay" onClick={closeWindow}>
+    <FadeOut className="lightbox-overlay st-overlay" onClick={closeWindow}>
       <div
         className="st-dialog"
         role="dialog"
@@ -1799,7 +1682,7 @@ export function SettingsModal(props: SettingsModalProps) {
           {body}
         </div>
       </div>
-    </div>
+    </FadeOut>
   );
 }
 

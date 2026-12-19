@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FadeOut } from "../window/FadeOut";
 
 type ConfirmDialogProps = {
   title: string;
@@ -27,7 +28,7 @@ export function ConfirmDialog({
   }, [busy, onClose]);
 
   return (
-    <div className="confirm-overlay" onClick={() => !busy && onClose()}>
+    <FadeOut className="confirm-overlay" onClick={() => !busy && onClose()}>
       <div
         className="confirm-dialog"
         role="alertdialog"
@@ -59,6 +60,6 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </FadeOut>
   );
 }

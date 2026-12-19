@@ -1,3 +1,5 @@
+import { FadeOut } from "../window/FadeOut";
+
 interface EditGroupModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -16,7 +18,7 @@ export function EditGroupModal({
   if (!isOpen) return null;
 
   return (
-    <div className="lightbox-overlay" onClick={onClose}>
+    <FadeOut className="lightbox-overlay" onClick={onClose}>
       <div className="create-group-dialog" onClick={(e) => e.stopPropagation()}>
         <h3>Guruhni tahrirlash</h3>
         <input
@@ -48,6 +50,6 @@ export function EditGroupModal({
           </button>
         </div>
       </div>
-    </div>
+    </FadeOut>
   );
 }

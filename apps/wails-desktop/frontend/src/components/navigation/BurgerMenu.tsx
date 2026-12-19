@@ -11,6 +11,7 @@ import {
 import { API_URL } from "../../lib/api";
 import { PublicUser } from "../../types";
 import { getInitialLetter, hasUsableAvatar } from "../../utils/formatters";
+import { FadeOut } from "../window/FadeOut";
 
 export interface BurgerMenuProps {
   isOpen: boolean;
@@ -96,7 +97,7 @@ export function BurgerMenu(props: BurgerMenuProps) {
   return (
     <>
       {isOpen && (
-        <div className="sidebar-overlay" onClick={onClose} />
+        <FadeOut className="sidebar-overlay" onClick={onClose} />
       )}
       <aside className={`left-panel${isOpen ? " open" : ""}`}>
         <button type="button" className="menu-profile" onClick={run(onOpenMyProfile)}>

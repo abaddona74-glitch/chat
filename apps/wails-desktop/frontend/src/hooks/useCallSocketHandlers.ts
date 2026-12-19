@@ -3,7 +3,6 @@ import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
 import { CallCaptionItem } from "../components/call/CallOverlay";
 import { IncomingCallPayload, DirectCallEndPayload, getCallEndToastText } from "../lib/callEvents";
-import { playEndCallSound } from "../lib/callSounds";
 import { ShowCallNotif, ShowWindow, isNativeMobileRuntime } from "../platform/bridge";
 import { AutoAnswerConfig, CallStatus, PublicUser } from "../types";
 import { NotificationTarget } from "../lib/notificationTarget";
@@ -457,7 +456,6 @@ export function useCallSocketHandlers({
         }
         if (callStatusRef.current !== "idle") {
           stopCall(true);
-          playEndCallSound();
           toast(getCallEndToastText(payload?.reason));
         }
       });

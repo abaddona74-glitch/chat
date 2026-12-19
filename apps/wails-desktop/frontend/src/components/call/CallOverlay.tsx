@@ -30,6 +30,7 @@ import {
   getInitialLetter,
   normalizeFileUrl,
 } from "../../utils/formatters";
+import { FadeOut } from "../window/FadeOut";
 
 export interface CallCaptionItem {
   speakerId: string;
@@ -115,6 +116,7 @@ interface CallOverlayProps {
   isMobileViewport: boolean;
   sidebarWidth: number;
   rightPanelOpen?: boolean;
+  rightPanelDocked?: boolean;
   callStats: CallStatsInfo;
   isSocketConnected: boolean;
   networkOnline: boolean;
@@ -192,6 +194,7 @@ export function CallOverlay({
   isMobileViewport,
   sidebarWidth,
   rightPanelOpen = false,
+  rightPanelDocked = false,
   callStats,
   isSocketConnected,
   networkOnline,
@@ -387,9 +390,12 @@ export function CallOverlay({
     <>
       {/* Minimized call strip: centred over the chat, drops details when the chat is narrow */}
       {callMinimized && (
-        <div
+        <FadeOut
           className="call-strip-area"
-          style={{ left: isMobileViewport ? 8 : sidebarWidth + 12 }}
+          style={{
+            left: isMobileViewport ? 8 : sidebarWidth + 12,
+            right: rightPanelDocked ? 308 : 8,
+          }}
         >
         <div className="call-strip">
           <Call size={16} color="var(--accent-text)" variant="Linear" />
@@ -526,13 +532,13 @@ export function CallOverlay({
             <CallSlash size="16" variant="Bold" color="currentColor" />
           </button>
         </div>
-        </div>
+        </FadeOut>
       )}
 
       {/* Full call overlay - moveable & remembers position */}
-      <div
+      <FadeOut
         ref={overlayRef}
-        className="in-call-overlay"
+        className={`in-call-overlay${callMinimized ? " minimized" : ""}`}
         style={{
           position: "fixed",
           left: widgetPos ? `${widgetPos.x}px` : undefined,
@@ -1509,7 +1515,7 @@ export function CallOverlay({
             <span className="call-ctrl-label">Tugatish</span>
           </button>
         </div>
-      </div>
+      </FadeOut>
 
       {/* Dark notification bar when local user is sharing screen */}
       {isScreenSharing && (

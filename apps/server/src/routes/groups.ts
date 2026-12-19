@@ -3,7 +3,7 @@ import { RequestHandler, Router } from "express";
 import { Server } from "socket.io";
 import { z } from "zod";
 import { notifyBotMemberships, notifyGroupBots, notifyGroupChange } from "../lib/bots.js";
-import { groupInclude, groupMessageExtras, removeFromGroup } from "../lib/groups.js";
+import { groupInclude, groupMessageExtras, removeFromGroup, setMuted, whyCannotWrite } from "../lib/groups.js";
 import { lastMessageSelect, trimPreview } from "../lib/lastMessages.js";
 import { prisma } from "../lib/prisma.js";
 import { authRequired } from "../middleware/auth.js";
@@ -370,7 +370,8 @@ export function createGroupsRouter(io: Server) {
 
     await prisma.groupMember.update({
       where: { groupId_userId: { groupId, userId } },
-      data: { role: parsed.data.role }
+      // An admin is never muted.
+      data: { role: parsed.data.role, mutedUntil: null }
     });
 
     const group = await prisma.group.findUnique({ where: { id: groupId }, include: groupInclude });
@@ -428,6 +429,20 @@ export function createGroupsRouter(io: Server) {
     );
 
     return res.json({ success: true });
+  });
+
+  // Let a member a bot has muted write again (admin/owner)
+  router.delete("/:groupId/members/:userId/mute", async (req, res) => {
+    const { groupId, userId } = req.params;
+    const membership = await prisma.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId: req.user!.id } }
+    });
+    if (!membership || !isAdminOrOwner(membership.role)) {
+      return res.status(403).json({ message: "Faqat admin yoki owner cheklovni yecha oladi." });
+    }
+    const group = await setMuted(io, groupId, userId, null);
+    if (!group) return res.status(404).json({ message: "A'zo topilmadi." });
+    return res.json({ group });
   });
 
   // Remove member from group (admin or self)
@@ -583,14 +598,8 @@ export function createGroupsRouter(io: Server) {
       return res.status(400).json({ message: "Xabar formati noto'g'ri." });
     }
 
-    // Check membership
-    const membership = await prisma.groupMember.findUnique({
-      where: { groupId_userId: { groupId, userId: me.id } }
-    });
-
-    if (!membership) {
-      return res.status(403).json({ message: "Siz bu guruhda emassiz." });
-    }
+    const refusal = await whyCannotWrite(groupId, me.id);
+    if (refusal) return res.status(403).json({ message: refusal });
 
     const payload = parsed.data;
 
@@ -655,6 +664,9 @@ export function createGroupsRouter(io: Server) {
     if (hoursSince > 48) {
       return res.status(400).json({ message: "Xabarni faqat 48 soat ichida tahrirlash mumkin." });
     }
+
+    const refusal = await whyCannotWrite(groupId, me.id);
+    if (refusal) return res.status(403).json({ message: refusal });
 
     const updated = await prisma.groupMessage.update({
       where: { id },

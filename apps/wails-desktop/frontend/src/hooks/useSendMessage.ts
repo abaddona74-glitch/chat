@@ -1,7 +1,7 @@
 import { Dispatch, SetStateAction, MutableRefObject } from "react";
 import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
-import { playMessageSentSound } from "../lib/sendSound";
+import { playSound } from "../lib/sounds";
 import { MAX_LOCATION_ACCURACY_M } from "../lib/location";
 import { GroupMessage, Message, ChatMode, MessageType, PendingAttachment, UploadResponse, PublicUser } from "../types";
 import { readAxiosMessage } from "../utils/formatters";
@@ -46,7 +46,6 @@ type SendMessageOptions = {
   setReplyingToMessage: Dispatch<SetStateAction<{ id: string; senderName: string; text: string; isGroup: boolean; } | null>>;
   sendTypingSignal: (isTyping: boolean) => void;
   updateChatActivity: (chatId: string, timestamp?: string | number | undefined) => void;
-  sendSound: boolean;
   setUploadProgress: Dispatch<SetStateAction<number>>;
 };
 
@@ -91,7 +90,6 @@ export function useSendMessage({
   setReplyingToMessage,
   sendTypingSignal,
   updateChatActivity,
-  sendSound,
   setUploadProgress,
 }: SendMessageOptions) {
   const sendMessage = async (options?: { silent?: boolean }) => {
@@ -445,7 +443,7 @@ export function useSendMessage({
       } else {
         updateChatActivity(selectedUserId, Date.now());
       }
-      if (!options?.silent && sendSound) playMessageSentSound();
+      if (!options?.silent) playSound("send");
     } catch (error) {
       toast.error(readAxiosMessage(error, "Xabar yuborilmadi."));
     } finally {

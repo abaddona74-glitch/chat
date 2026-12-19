@@ -1,5 +1,6 @@
 import { BotBadge } from "../chat/BotParts";
 import { PublicUser } from "../../types";
+import { FadeOut } from "../window/FadeOut";
 
 interface CreateGroupModalProps {
   isOpen: boolean;
@@ -25,7 +26,7 @@ export function CreateGroupModal({
   if (!isOpen) return null;
 
   return (
-    <div className="lightbox-overlay" onClick={onClose}>
+    <FadeOut className="lightbox-overlay" onClick={onClose}>
       <div className="create-group-dialog" onClick={(e) => e.stopPropagation()}>
         <h3>Yangi guruh</h3>
         <input
@@ -78,6 +79,6 @@ export function CreateGroupModal({
           </button>
         </div>
       </div>
-    </div>
+    </FadeOut>
   );
 }

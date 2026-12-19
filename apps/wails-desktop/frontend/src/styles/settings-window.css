@@ -194,6 +194,29 @@
   text-align: right;
   color: var(--muted);
 }
+.st-sounds .st-row-control > .st-volume {
+  width: 96px;
+}
+.layout .st-sounds .st-row-control > select {
+  width: 158px;
+}
+.st-btn.st-listen {
+  width: 34px;
+  padding: 0;
+}
+@media (max-width: 560px) {
+  .st-sounds .st-row {
+    flex-wrap: wrap;
+  }
+  .st-sounds .st-row-text,
+  .st-sounds .st-row-control {
+    flex: 1 0 100%;
+  }
+  .layout .st-sounds .st-row-control > :is(select, .st-volume) {
+    flex: 1;
+    width: 0;
+  }
+}
 .st-pad {
   margin: 0;
   padding: 14px;
@@ -590,6 +613,12 @@
 }
 .bot-start button:disabled {
   opacity: 0.6;
+}
+.muted-bar {
+  padding: 14px 16px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
 }
 .bot-about {
   margin: 0 0 12px;

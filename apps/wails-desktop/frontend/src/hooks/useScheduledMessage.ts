@@ -1,6 +1,6 @@
 import { Dispatch, SetStateAction, useState, useRef, useEffect } from "react";
 import toast from "react-hot-toast";
-import { playMessageSentSound } from "../lib/sendSound";
+import { playSound } from "../lib/sounds";
 import { ChatMode, MessageType, PendingAttachment, Group, PublicUser, UploadResponse, GroupMessage, Message } from "../types";
 
 type ScheduledMessageOptions = {
@@ -30,7 +30,6 @@ type ScheduledMessageOptions = {
   setLocationAccuracy: Dispatch<SetStateAction<number | null>>;
   setMessageType: Dispatch<SetStateAction<MessageType>>;
   sendTypingSignal: (isTyping: boolean) => void;
-  sendSound: boolean;
 };
 
 /** A message sent later. */
@@ -61,7 +60,6 @@ export function useScheduledMessage({
   setLocationAccuracy,
   setMessageType,
   sendTypingSignal,
-  sendSound,
 }: ScheduledMessageOptions) {
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [scheduledMessage, setScheduledMessage] = useState<{
@@ -113,9 +111,7 @@ export function useScheduledMessage({
             text: item.messageText,
           });
         }
-        if (sendSound) {
-          playMessageSentSound();
-        }
+        playSound("send");
         toast.success("Xabar darhol yuborildi! 🚀");
       } catch (err: any) {
         toast.error("Xabarni yuborishda xatolik: " + (err?.message || "Noma'lum xatolik"));

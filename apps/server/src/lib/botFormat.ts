@@ -69,11 +69,42 @@ const ADMIN_RIGHTS = {
   can_delete_stories: false
 };
 
+/** Like ADMIN_RIGHTS, for someone who may only read. */
+const MUTED_RIGHTS = {
+  is_member: true,
+  can_send_messages: false,
+  can_send_audios: false,
+  can_send_documents: false,
+  can_send_photos: false,
+  can_send_videos: false,
+  can_send_video_notes: false,
+  can_send_voice_notes: false,
+  can_send_polls: false,
+  can_send_other_messages: false,
+  can_add_web_page_previews: false,
+  can_react_to_messages: true,
+  can_edit_tag: false,
+  can_change_info: false,
+  can_invite_users: false,
+  can_pin_messages: false,
+  can_manage_topics: false
+};
+
+/** "Until further notice", kept as a date so that one comparison tells who is muted. */
+export const FOREVER = new Date("9999-01-01T00:00:00Z");
+
+export const isMuted = (member: { mutedUntil: Date | null }) =>
+  member.mutedUntil !== null && member.mutedUntil > new Date();
+
 /** No role: not in the group. */
-export function chatMember(user: Person, role: GroupRole | null) {
+export function chatMember(user: Person, role: GroupRole | null, mutedUntil: Date | null = null) {
   const who = { user: person(user) };
   if (role === GroupRole.OWNER) return { ...who, status: "creator", is_anonymous: false };
   if (role === GroupRole.ADMIN) return { ...who, status: "administrator", is_anonymous: false, ...ADMIN_RIGHTS };
+  if (role && mutedUntil && isMuted({ mutedUntil })) {
+    const until = mutedUntil >= FOREVER ? 0 : seconds(mutedUntil);
+    return { ...who, status: "restricted", ...MUTED_RIGHTS, until_date: until };
+  }
   return { ...who, status: role ? "member" : "left" };
 }
 

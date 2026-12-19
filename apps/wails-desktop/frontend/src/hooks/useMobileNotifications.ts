@@ -1,6 +1,6 @@
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { MutableRefObject, useRef, useCallback, useEffect } from "react";
-import { stopRingtone } from "../lib/callSounds";
+import { stopLoop } from "../lib/sounds";
 import { MOBILE_CALL_ACTION_TYPE_ID, MOBILE_CALL_ACCEPT_ACTION_ID, MOBILE_CALL_DECLINE_ACTION_ID, MOBILE_CALL_CHANNEL_ID, MOBILE_MESSAGE_CHANNEL_ID, MOBILE_UPDATE_CHANNEL_ID, MOBILE_CALL_NOTIFICATION_ID } from "../lib/mobileNotificationIds";
 import { NotificationTarget } from "../lib/notificationTarget";
 import { isNativeMobileRuntime } from "../platform/bridge";
@@ -145,7 +145,7 @@ export function useMobileNotifications({
           if (res?.shown) {
             // The system notification rings with the phone's ringtone now; the WebView may keep
             // playing in the background, so stop the in-app ringtone to avoid two sounds at once.
-            stopRingtone();
+            stopLoop();
             return;
           }
         } catch (error) {

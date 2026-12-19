@@ -12,6 +12,7 @@ import { api, API_URL } from "../../lib/api";
 import { PublicUser, FriendRequestItem, FriendshipStatus } from "../../types";
 import { getInitialLetter, hasUsableAvatar } from "../../utils/formatters";
 import { BotBadge } from "../chat/BotParts";
+import { FadeOut } from "../window/FadeOut";
 
 interface SearchUserItem extends PublicUser {
   friendshipStatus?: FriendshipStatus;
@@ -161,7 +162,7 @@ export function AddFriendModal({
   if (!isOpen) return null;
 
   return (
-    <div className="lightbox-overlay" onClick={onClose}>
+    <FadeOut className="lightbox-overlay" onClick={onClose}>
       <div
         className="add-friend-dialog"
         onClick={(e) => e.stopPropagation()}
@@ -177,7 +178,6 @@ export function AddFriendModal({
           border: "1px solid color-mix(in srgb, var(--text) 8%, transparent)",
           overflow: "hidden",
           color: "var(--text)",
-          animation: "scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
         }}
       >
         {/* Header */}
@@ -775,7 +775,7 @@ export function AddFriendModal({
           </div>
         )}
       </div>
-    </div>
+    </FadeOut>
   );
 }
 

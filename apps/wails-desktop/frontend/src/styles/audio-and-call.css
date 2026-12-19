@@ -249,11 +249,12 @@ input[type="range"].volume-slider.aud-slider::-webkit-slider-thumb {
 }
 
 /* Round call controls */
-/* Minimized call strip: spans the chat column, so it can never cover the sidebar. */
+/* Minimized call strip: spans the chat column, so it can never cover the sidebar or the docked profile panel. */
 .call-strip-area {
   position: fixed;
   top: calc(84px + var(--titlebar-h));
   right: 8px;
+  transition: right var(--panel-slide);
   z-index: 150;
   display: flex;
   justify-content: center;

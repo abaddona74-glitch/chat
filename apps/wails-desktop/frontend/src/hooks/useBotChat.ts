@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import toast from "react-hot-toast";
 import { api } from "../lib/api";
-import { playMessageSentSound } from "../lib/sendSound";
+import { playSound } from "../lib/sounds";
 import type { BotCallbackAnswer, BotCommand, BotKeyboard, Group, GroupMessage, Message, PublicUser } from "../types";
 import { readAxiosMessage } from "../utils/formatters";
 
@@ -16,7 +16,6 @@ type BotChatOptions = {
   setUsers: Dispatch<SetStateAction<PublicUser[]>>;
   withSocketAck: <T>(event: string, payload: unknown) => Promise<T>;
   updateChatActivity: (chatId: string, timestamp?: string | number) => void;
-  sendSound: boolean;
 };
 
 /** Buttons under a bot's messages, the keyboard it puts under the composer and its commands. */
@@ -26,7 +25,6 @@ export function useBotChat({
   setUsers,
   withSocketAck,
   updateChatActivity,
-  sendSound,
 }: BotChatOptions) {
   const [botAlert, setBotAlert] = useState<{ title: string; text: string } | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -88,7 +86,7 @@ export function useBotChat({
       if (bot) await withSocketAck("message:send", { recipientId: bot.id, type: "TEXT", text });
       else await withSocketAck("group:message:send", { groupId: chat.id, type: "TEXT", text });
       updateChatActivity(chat.id, Date.now());
-      if (sendSound) playMessageSentSound();
+      playSound("send");
     } catch (error) {
       toast.error(readAxiosMessage(error, "Xabar yuborilmadi."));
     }

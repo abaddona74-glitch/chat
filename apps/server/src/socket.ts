@@ -7,6 +7,7 @@ import { buildPushPreview, sendDataPushToUser, sendPushToUser } from "./lib/push
 import { prisma } from "./lib/prisma.js";
 import { verifyAccessToken } from "./lib/auth.js";
 import { canMessageUser } from "./routes/friends.js";
+import { whyCannotWrite } from "./lib/groups.js";
 import { notifyBot, notifyGroupBots } from "./lib/bots.js";
 
 const sendMessageSchema = z
@@ -1180,13 +1181,9 @@ export function registerSocketHandlers(io: Server) {
 
       const payload = parsed.data;
 
-      // Check membership
-      const membership = await prisma.groupMember.findUnique({
-        where: { groupId_userId: { groupId: payload.groupId, userId } }
-      });
-
-      if (!membership) {
-        ack?.({ ok: false, error: "Siz bu guruhda emassiz." });
+      const refusal = await whyCannotWrite(payload.groupId, userId);
+      if (refusal) {
+        ack?.({ ok: false, error: refusal });
         return;
       }
 
@@ -1296,6 +1293,12 @@ export function registerSocketHandlers(io: Server) {
         return;
       }
 
+      const refusal = await whyCannotWrite(message.groupId, userId);
+      if (refusal) {
+        ack?.({ ok: false, error: refusal });
+        return;
+      }
+
       const updated = await prisma.groupMessage.update({
         where: { id: payload.messageId },
         data: {
@@ -1362,12 +1365,9 @@ export function registerSocketHandlers(io: Server) {
           return;
         }
       } else if (payload.chatMode === "group" && payload.groupId) {
-        const membership = await prisma.groupMember.findUnique({
-          where: { groupId_userId: { groupId: payload.groupId, userId } },
-          select: { userId: true }
-        });
-        if (!membership) {
-          ack?.({ ok: false, error: "Siz bu guruh a'zosi emassiz." });
+        const refusal = await whyCannotWrite(payload.groupId, userId);
+        if (refusal) {
+          ack?.({ ok: false, error: refusal });
           return;
         }
       }

@@ -1,0 +1,90 @@
+/* ═══ HOW WINDOWS AND MENUS APPEAR (leaving: FadeOut.tsx) ═══ */
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+@keyframes stripIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.confirm-overlay,
+.delete-overlay {
+  animation: fadeIn 0.15s ease;
+}
+:is(
+    .st-dialog,
+    .pf-dialog,
+    .update-dialog,
+    .create-group-dialog,
+    .add-friend-dialog,
+    .schedule-modal-dialog,
+    .forward-modal,
+    .confirm-dialog,
+    .delete-dialog
+  ) {
+  animation: dialogIn 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+.sr-menu,
+.mv-cc-menu {
+  animation: contextMenuIn 0.12s ease;
+}
+.mv-cc-menu {
+  transform-origin: bottom right;
+}
+.call-strip {
+  animation: stripIn 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* The call window stays mounted while it is minimized, so it fades by itself */
+.in-call-overlay {
+  animation: fadeIn 0.18s ease;
+  transition: right var(--panel-slide);
+}
+@supports (transition-behavior: allow-discrete) {
+  .in-call-overlay {
+    transition: right var(--panel-slide), opacity 0.15s ease, display 0.15s allow-discrete;
+  }
+}
+.in-call-overlay.minimized {
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-leaving],
+[data-leaving] * {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+      .lightbox-overlay,
+      .forward-modal-overlay,
+      .sidebar-overlay,
+      .confirm-overlay,
+      .delete-overlay,
+      .st-dialog,
+      .pf-dialog,
+      .update-dialog,
+      .create-group-dialog,
+      .add-friend-dialog,
+      .schedule-modal-dialog,
+      .forward-modal,
+      .confirm-dialog,
+      .delete-dialog,
+      .sr-menu,
+      .mv-cc-menu,
+      .call-strip,
+      .in-call-overlay
+    ) {
+    animation: none;
+  }
+  .in-call-overlay {
+    transition: none;
+  }
+}

@@ -339,17 +339,37 @@
   filter: brightness(1.12);
 }
 
-/* Profile panel */
+/* Profile panel: its column grows from nothing and uncovers it, so its content never reflows */
+:root {
+  --panel-slide: 0.24s cubic-bezier(0.2, 0, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --panel-slide: 0s;
+  }
+}
+.layout.right-docked {
+  transition: grid-template-columns var(--panel-slide);
+}
+/* The chat list follows the pointer while it is being resized */
+.layout.right-docked:has(.sidebar-resize-handle:active) {
+  transition: none;
+}
 .layout.right-docked .right-panel {
   position: relative;
   top: auto;
   grid-column: 4;
   grid-row: 1;
-  width: auto;
+  width: 300px;
   min-height: 0;
   z-index: 1;
   box-shadow: none;
-  transition: none;
+  transform: none;
+  visibility: hidden;
+  transition: visibility var(--panel-slide);
+}
+.layout.right-docked .right-panel.open {
+  visibility: visible;
 }
 .right-panel-close {
   position: absolute;

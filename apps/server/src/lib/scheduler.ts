@@ -4,6 +4,7 @@ import { prisma } from "./prisma.js";
 import { isUserOnline } from "./presence.js";
 import { pushEventWithNames } from "./monitor.js";
 import { buildPushPreview, sendPushToUser } from "./push.js";
+import { whyCannotWrite } from "./groups.js";
 import { botChatAllowed, notifyBot, notifyGroupBots } from "./bots.js";
 
 let schedulerInterval: NodeJS.Timeout | null = null;
@@ -46,6 +47,16 @@ export function startMessageScheduler(io: Server) {
 
         try {
           if (item.groupId) {
+            // The sender may have been removed or muted since the message was scheduled.
+            const refusal = await whyCannotWrite(item.groupId, item.senderId);
+            if (refusal) {
+              await prisma.scheduledMessage.update({
+                where: { id: item.id },
+                data: { status: "FAILED", error: refusal }
+              });
+              continue;
+            }
+
             // Group message
             const message = await prisma.groupMessage.create({
               data: {

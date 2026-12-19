@@ -1,4 +1,5 @@
 import { MutableRefObject, Dispatch, SetStateAction, useRef, useCallback } from "react";
+import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
 import { Message, GroupMessage } from "../types";
 
@@ -54,6 +55,15 @@ export function useOutbox({
             );
           }
         } catch (err) {
+          if (socketRef.current) {
+            // The server has refused it, and would again: waiting would only hold up the others.
+            pendingOutboxQueueRef.current.shift();
+            const drop = <T extends { id: string }>(prev: T[]) => prev.filter((m) => m.id !== item.id);
+            if (item.chatMode === "user") setMessages(drop);
+            else setGroupMessages(drop);
+            toast.error(err instanceof Error ? err.message : "Xabar yuborilmadi.");
+            continue;
+          }
           console.warn(
             "[Outbox] Send failed, will retry on next reconnect:",
             err,

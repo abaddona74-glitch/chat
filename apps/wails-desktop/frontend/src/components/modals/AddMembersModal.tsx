@@ -7,6 +7,7 @@ import {
   normalizeFileUrl,
   getInitialLetter,
 } from "../../utils/formatters";
+import { FadeOut } from "../window/FadeOut";
 
 interface AddMembersModalProps {
   isOpen: boolean;
@@ -71,7 +72,7 @@ export function AddMembersModal({
     .filter((u) => addMemberIds.includes(u.id) || (matches(u) && (search || users.includes(u))));
 
   return (
-    <div className="lightbox-overlay" onClick={onClose}>
+    <FadeOut className="lightbox-overlay" onClick={onClose}>
       <div className="create-group-dialog" onClick={(e) => e.stopPropagation()}>
         <h3>{activeGroup.name}: a'zo qo'shish</h3>
         <input
@@ -158,6 +159,6 @@ export function AddMembersModal({
           </button>
         </div>
       </div>
-    </div>
+    </FadeOut>
   );
 }

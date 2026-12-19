@@ -173,6 +173,8 @@ model GroupMember {
   userId   String
   role     GroupRole @default(MEMBER)
   joinedAt DateTime  @default(now())
+  /// Until then the member only reads. FOREVER in lib/botFormat.ts: until someone lifts it.
+  mutedUntil DateTime?
   group    Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 

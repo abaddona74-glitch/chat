@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { FadeOut } from "./window/FadeOut";
 
 interface DeleteConfirmModalProps {
   isOpen: boolean;
@@ -62,7 +63,8 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
   };
 
   return (
-    <div
+    <FadeOut
+      className="delete-overlay"
       style={{
         position: "fixed",
         inset: 0,
@@ -76,6 +78,7 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
       onClick={onClose}
     >
       <div
+        className="delete-dialog"
         style={{
           width: "100%",
           maxWidth: 390,
@@ -232,6 +235,6 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </FadeOut>
   );
 };

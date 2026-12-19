@@ -1,6 +1,6 @@
 import { Dispatch, SetStateAction, useCallback } from "react";
 import toast from "react-hot-toast";
-import { playMessageSentSound } from "../lib/sendSound";
+import { playSound } from "../lib/sounds";
 import { UploadResponse, ChatMode, MessageType, GroupMessage, Message } from "../types";
 import { readAxiosMessage } from "../utils/formatters";
 
@@ -13,7 +13,6 @@ type VoiceMessageSenderOptions = {
   withSocketAck: <T>(event: string, payload: unknown) => Promise<T>;
   updateChatActivity: (chatId: string, timestamp?: string | number | undefined) => void;
   selectedUserId: string;
-  sendSound: boolean;
   setUploadProgress: Dispatch<SetStateAction<number>>;
   setVoiceBlob: Dispatch<SetStateAction<Blob | null>>;
   setVoiceDurationSec: Dispatch<SetStateAction<number | null>>;
@@ -30,7 +29,6 @@ export function useVoiceMessageSender({
   withSocketAck,
   updateChatActivity,
   selectedUserId,
-  sendSound,
   setUploadProgress,
   setVoiceBlob,
   setVoiceDurationSec,
@@ -75,7 +73,7 @@ export function useVoiceMessageSender({
           updateChatActivity(selectedUserId, Date.now());
         }
 
-        if (sendSound) playMessageSentSound();
+        playSound("send");
       } catch (error) {
         toast.error(readAxiosMessage(error, "Ovozli xabar yuborilmadi."));
       } finally {
@@ -91,7 +89,6 @@ export function useVoiceMessageSender({
       networkOnline,
       selectedGroupId,
       selectedUserId,
-      sendSound,
       updateChatActivity,
       withSocketAck,
     ],

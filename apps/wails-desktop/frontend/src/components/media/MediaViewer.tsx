@@ -23,6 +23,7 @@ import { PlayIcon, RangeBar, formatClock, useMediaVolume } from "./MediaControls
 import { closeMediaViewer, useViewerMedia } from "./mediaViewerStore";
 import type { ViewerMedia } from "./mediaViewerStore";
 import { YouTubeStage } from "./YouTubeStage";
+import { FadeOut } from "../window/FadeOut";
 
 const RATES = [1, 1.25, 1.5, 2, 0.5];
 
@@ -434,7 +435,7 @@ function Viewer({ media }: { media: ViewerMedia }) {
                     <Subtitle size={19} variant={captionOn ? "Bold" : "Linear"} color="currentColor" />
                   </button>
                   {captionMenu && (
-                    <div className="mv-cc-menu" role="menu">
+                    <FadeOut className="mv-cc-menu" role="menu">
                       {[null, ...state.captions].map((track, i) => {
                         const on = (track?.languageCode ?? null) === (captionCode ?? null);
                         return (
@@ -450,7 +451,7 @@ function Viewer({ media }: { media: ViewerMedia }) {
                           </button>
                         );
                       })}
-                    </div>
+                    </FadeOut>
                   )}
                 </div>
               )}

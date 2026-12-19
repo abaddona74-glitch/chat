@@ -18,6 +18,7 @@ import {
 } from "../../utils/formatters";
 import { BotBadge } from "./BotParts";
 import { GroupPanel } from "./GroupPanel";
+import { FadeOut } from "../window/FadeOut";
 
 export interface RightPanelProps {
   isOpen: boolean;
@@ -48,6 +49,7 @@ export interface RightPanelProps {
     role: "ADMIN" | "MEMBER",
   ) => Promise<void>;
   kickGroupMember: (userId: string) => Promise<void>;
+  unmuteGroupMember: (userId: string) => Promise<void>;
   onCall: () => void;
   onStopBot: (bot: PublicUser) => void;
   autoAnswerConfig: AutoAnswerConfig;
@@ -89,7 +91,7 @@ export function RightPanel(props: RightPanelProps) {
   return (
     <>
       {isOpen && !docked && (
-        <div
+        <FadeOut
           className="sidebar-overlay right"
           onClick={onClose}
         />

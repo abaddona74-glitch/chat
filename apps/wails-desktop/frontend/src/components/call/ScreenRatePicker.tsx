@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown2, Monitor, TickCircle } from "iconsax-react";
 import { SCREEN_RATES, ScreenRate } from "../../lib/screenShare";
+import { FadeOut } from "../window/FadeOut";
 
 const MENU_WIDTH = 220;
 const MENU_HEIGHT = 262;
@@ -75,7 +76,7 @@ export function ScreenRatePicker({ rate, onChange, className, readFps }: Props) 
       </button>
       {pos &&
         createPortal(
-          <div className="sr-backdrop" onPointerDown={() => setPos(null)}>
+          <FadeOut className="sr-backdrop" onPointerDown={() => setPos(null)}>
             <div
               className="sr-menu"
               role="menu"
@@ -101,7 +102,7 @@ export function ScreenRatePicker({ rate, onChange, className, readFps }: Props) 
               ))}
               <div className="sr-note">Bu eng yuqori chegara. Kompyuter yoki internet yetmasa, kamroq ketadi.</div>
             </div>
-          </div>,
+          </FadeOut>,
           document.querySelector(".layout") ?? document.body,
         )}
     </>

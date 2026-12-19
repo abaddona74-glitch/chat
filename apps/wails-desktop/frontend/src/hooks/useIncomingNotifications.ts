@@ -2,10 +2,10 @@ import { MutableRefObject, Dispatch, SetStateAction, useRef, useCallback } from 
 import { NotificationTarget, DesktopInlineNotification } from "../lib/notificationTarget";
 import { ShowCustomToast, ShowOSNotification, isNativeMobileRuntime } from "../platform/bridge";
 import { ChatMode, MobileBottomTab } from "../types";
+import { playSound } from "../lib/sounds";
 
 type IncomingNotificationsOptions = {
   isWails: boolean;
-  notificationAudioCtxRef: MutableRefObject<AudioContext | null>;
   showMobileMessageNotification: (title: string, body: string, target?: NotificationTarget | undefined) => Promise<void>;
   setChatMode: Dispatch<SetStateAction<ChatMode>>;
   setSelectedUserId: Dispatch<SetStateAction<string>>;
@@ -25,7 +25,6 @@ type IncomingNotificationsOptions = {
 /** Shows message notifications and opens the chat they point to. */
 export function useIncomingNotifications({
   isWails,
-  notificationAudioCtxRef,
   showMobileMessageNotification,
   setChatMode,
   setSelectedUserId,
@@ -87,41 +86,11 @@ export function useIncomingNotifications({
       target?: DesktopInlineNotification["target"],
     ) => {
       if (isWails) {
-        // Play a single soft custom chime (Discord-like) and avoid duplicate dings.
+        // Messages that arrive together sound once.
         const now = Date.now();
         if (now - lastDesktopNotifSoundAtRef.current > 900) {
           lastDesktopNotifSoundAtRef.current = now;
-          try {
-            if (
-              !notificationAudioCtxRef.current ||
-              notificationAudioCtxRef.current.state === "closed"
-            ) {
-              notificationAudioCtxRef.current = new AudioContext();
-            }
-            const ctx = notificationAudioCtxRef.current;
-            if (ctx.state === "suspended") {
-              await ctx.resume();
-            }
-            const t0 = ctx.currentTime;
-            const osc = ctx.createOscillator();
-            const filter = ctx.createBiquadFilter();
-            const gain = ctx.createGain();
-            filter.type = "lowpass";
-            filter.frequency.value = 2600;
-            osc.type = "triangle";
-            osc.frequency.setValueAtTime(980, t0);
-            osc.frequency.exponentialRampToValueAtTime(740, t0 + 0.11);
-            gain.gain.setValueAtTime(0.0001, t0);
-            gain.gain.exponentialRampToValueAtTime(0.055, t0 + 0.012);
-            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
-            osc.connect(filter);
-            filter.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(t0);
-            osc.stop(t0 + 0.18);
-          } catch {
-            // Keep notifications visible even if audio context fails.
-          }
+          playSound("receive");
         }
         ShowCustomToast(title, body, target).catch(() => {
           ShowOSNotification(title, body).catch(() => { });

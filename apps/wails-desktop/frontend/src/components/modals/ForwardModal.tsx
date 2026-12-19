@@ -3,6 +3,7 @@ import { Bookmark2 } from "iconsax-react";
 import { api } from "../../lib/api";
 import { PublicUser } from "../../types";
 import { readAxiosMessage } from "../../utils/formatters";
+import { FadeOut } from "../window/FadeOut";
 
 interface ForwardModalProps {
   isOpen: boolean;
@@ -42,7 +43,7 @@ export function ForwardModal({
   };
 
   return (
-    <div className="forward-modal-overlay" onClick={onClose}>
+    <FadeOut className="forward-modal-overlay" onClick={onClose}>
       <div className="forward-modal" onClick={(e) => e.stopPropagation()}>
         <h3>Kimga yuborilsin</h3>
         <div className="forward-user-list">
@@ -75,6 +76,6 @@ export function ForwardModal({
           Bekor qilish
         </button>
       </div>
-    </div>
+    </FadeOut>
   );
 }

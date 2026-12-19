@@ -1,6 +1,7 @@
 import { ArrowLeft2, ArrowRight2, CloseCircle, Copy } from "iconsax-react";
 import { Dispatch, SetStateAction, useEffect } from "react";
 import { copyImageToClipboard } from "../../utils/clipboard";
+import { FadeOut } from "../window/FadeOut";
 
 type ImageLightboxProps = {
   setLightboxUrl: Dispatch<SetStateAction<string | null>>;
@@ -46,7 +47,7 @@ export function ImageLightbox({ setLightboxUrl, lightboxUrl, gallery }: ImageLig
     );
 
   return (
-    <div className="lightbox-overlay" onClick={() => setLightboxUrl(null)}>
+    <FadeOut className="lightbox-overlay" onClick={() => setLightboxUrl(null)}>
       <img
         src={lightboxUrl}
         alt="Ko'rish"
@@ -74,6 +75,6 @@ export function ImageLightbox({ setLightboxUrl, lightboxUrl, gallery }: ImageLig
       >
         <CloseCircle size={22} variant="Linear" />
       </button>
-    </div>
+    </FadeOut>
   );
 }

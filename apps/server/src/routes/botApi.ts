@@ -9,6 +9,7 @@ import { z } from "zod";
 import { badRequest, BotApiError, openBotChat } from "../lib/botChats.js";
 import {
   chatMember,
+  FOREVER,
   groupFileId,
   person,
   storedFile,
@@ -21,7 +22,7 @@ import { BotMarkupError, parseMarkup, sameButtons, type InlineKeyboard } from ".
 import { botUpdates, findBotByToken, type BotAccount } from "../lib/bots.js";
 import { BotTextError, toChatMarkup } from "../lib/botText.js";
 import { checkWebhookUrl, startWebhooks } from "../lib/botWebhook.js";
-import { removeFromGroup } from "../lib/groups.js";
+import { removeFromGroup, setMuted } from "../lib/groups.js";
 import { prisma } from "../lib/prisma.js";
 import { waitFor } from "../lib/rateBucket.js";
 import { describeUpload, uploadStorage } from "./upload.js";
@@ -115,6 +116,20 @@ const locationParams = sendParams.extend({
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180)
 });
+const restrictParams = z.object({
+  permissions: json(z.record(z.unknown())),
+  until_date: z.coerce.number().int().default(0)
+});
+const SENDING_RIGHTS = [
+  "can_send_messages",
+  "can_send_media_messages",
+  "can_send_audios",
+  "can_send_documents",
+  "can_send_photos",
+  "can_send_videos",
+  "can_send_video_notes",
+  "can_send_voice_notes"
+];
 const updatesParams = z.object({
   offset: z.coerce.number().int().min(-100).max(0x7fffffff).default(0),
   limit: z.coerce.number().int().min(1).max(100).catch(100).default(100),
@@ -519,7 +534,7 @@ export function createBotApiRouter(io: Server) {
     });
     // Nothing is said about people outside the group: anyone could be looked up that way.
     if (!member) throw badRequest("user not found");
-    return chatMember(member.user, member.role);
+    return chatMember(member.user, member.role, member.mutedUntil);
   }
 
   async function getChatAdministrators(call: Call) {
@@ -535,16 +550,16 @@ export function createBotApiRouter(io: Server) {
     return prisma.groupMember.count({ where: { groupId: (await openGroup(call)).id } });
   }
 
-  /**
-   * Only an admin of the group can bring someone in, so whoever is removed stays out until then:
-   * there is no list of the banned to keep, and nothing to undo in unbanChatMember.
-   */
-  async function banChatMember(call: Call) {
+  /** The plain member `user_id` names, if this bot is an admin and so may act on them. */
+  async function openMember(call: Call) {
     const group = await openGroup(call);
     const { user_id: publicId } = parse(z.object({ user_id: id }), call.params);
     const [me, target] = await Promise.all([
       prisma.groupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: call.bot.id } } }),
-      prisma.groupMember.findFirst({ where: { groupId: group.id, user: { publicId } } })
+      prisma.groupMember.findFirst({
+        where: { groupId: group.id, user: { publicId } },
+        include: { user: { select: { isBot: true } } }
+      })
     ]);
     if (me?.role !== GroupRole.ADMIN) throw badRequest("not enough rights to restrict/unrestrict chat member");
     if (!target) throw badRequest("user not found");
@@ -552,7 +567,36 @@ export function createBotApiRouter(io: Server) {
     if (target.role === GroupRole.OWNER) throw badRequest("can't remove chat owner");
     if (target.role === GroupRole.ADMIN) throw badRequest("user is an administrator of the chat");
     checkRate(call.bot.id, group.id);
-    await removeFromGroup(io, group.id, target.userId, call.bot.id);
+    return target;
+  }
+
+  /** Someone may write or may not: rights for single kinds of messages don't exist here. */
+  async function restrictChatMember(call: Call) {
+    const { permissions, until_date: until } = parse(restrictParams, call.params);
+    const kinds = SENDING_RIGHTS.map((right) => permissions[right]);
+    const mayWrite = kinds.includes(true);
+    if (mayWrite && kinds.includes(false)) {
+      throw badRequest("permissions for separate kinds of messages are not supported, allow or forbid all of them");
+    }
+    const target = await openMember(call);
+    if (target.user.isBot) throw badRequest("can't restrict a bot, remove it instead");
+
+    // As in Telegram, a time too close or too far means for good.
+    const left = until - Date.now() / 1000;
+    const end = left < 30 || left > 366 * 86400 ? FOREVER : new Date(until * 1000);
+    if (!(await setMuted(io, target.groupId, target.userId, mayWrite ? null : end))) {
+      throw badRequest("user is an administrator of the chat");
+    }
+    return true;
+  }
+
+  /**
+   * Only an admin of the group can bring someone in, so whoever is removed stays out until then:
+   * there is no list of the banned to keep, and nothing to undo in unbanChatMember.
+   */
+  async function banChatMember(call: Call) {
+    const target = await openMember(call);
+    await removeFromGroup(io, target.groupId, target.userId, call.bot.id);
     return true;
   }
 
@@ -590,6 +634,7 @@ export function createBotApiRouter(io: Server) {
     getchatmembercount: getChatMemberCount,
     leavechat: leaveChat,
     banchatmember: banChatMember,
+    restrictchatmember: restrictChatMember,
     kickchatmember: banChatMember,
     unbanchatmember: unbanChatMember,
     editmessagetext: edit("text"),

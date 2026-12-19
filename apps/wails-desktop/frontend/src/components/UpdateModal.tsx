@@ -1,5 +1,6 @@
 import { useEffect, type FC } from "react";
 import { ArrowRight, ReceiveSquare } from "iconsax-react";
+import { FadeOut } from "./window/FadeOut";
 
 export interface UpdateModalProps {
   updateAvailable: { newVersion: string; notes?: string } | null;
@@ -41,7 +42,7 @@ export const UpdateModal: FC<UpdateModalProps> = ({
   const isDownloaded = updateProgress >= 100;
 
   return (
-    <div className="lightbox-overlay" onClick={onClose}>
+    <FadeOut className="lightbox-overlay" onClick={onClose}>
       <div
         className="update-dialog"
         role="dialog"
@@ -118,6 +119,6 @@ export const UpdateModal: FC<UpdateModalProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </FadeOut>
   );
 };

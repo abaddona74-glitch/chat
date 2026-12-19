@@ -2,7 +2,7 @@ import { App as CapacitorApp } from "@capacitor/app";
 import { PluginListenerHandle } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { MutableRefObject, useEffect } from "react";
-import { startRingtone } from "../lib/callSounds";
+import { startLoop } from "../lib/sounds";
 import { MOBILE_CALL_DECLINE_ACTION_ID } from "../lib/mobileNotificationIds";
 import { NotificationTarget, readNotificationTarget } from "../lib/notificationTarget";
 import { isNativeMobileRuntime } from "../platform/bridge";
@@ -60,7 +60,7 @@ export function useMobileCallActions({
         syncActiveChatSnapshot();
         // Back in the app while it still rings: the in-app banner and ringtone take over again.
         if (callStatusRef.current === "ringing") {
-          startRingtone();
+          startLoop("incoming");
         }
       } else if (
         callStatusRef.current === "ringing" &&

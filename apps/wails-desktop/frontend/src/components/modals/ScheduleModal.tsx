@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Clock, Flash, Setting2, Timer1 } from "iconsax-react";
+import { FadeOut } from "../window/FadeOut";
 
 interface ScheduleModalProps {
   isOpen: boolean;
@@ -56,7 +57,7 @@ export function ScheduleModal({ isOpen, onClose, onConfirm }: ScheduleModalProps
   };
 
   return (
-    <div className="lightbox-overlay" onClick={onClose}>
+    <FadeOut className="lightbox-overlay" onClick={onClose}>
       <div
         className="schedule-modal-dialog"
         onClick={(e) => e.stopPropagation()}
@@ -69,7 +70,6 @@ export function ScheduleModal({ isOpen, onClose, onConfirm }: ScheduleModalProps
           width: "92%",
           boxShadow: "0 16px 36px rgba(0,0,0,0.4)",
           border: "1px solid rgba(255,255,255,0.08)",
-          animation: "modalFadeIn 0.15s ease-out",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
@@ -309,6 +309,6 @@ export function ScheduleModal({ isOpen, onClose, onConfirm }: ScheduleModalProps
           </button>
         </div>
       </div>
-    </div>
+    </FadeOut>
   );
 }

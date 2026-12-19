@@ -15,6 +15,7 @@ import { ConnectionWarning } from "./components/composer/ConnectionWarning";
 import { ImageLightbox } from "./components/media/ImageLightbox";
 import { BotAlert, ReplyKeyboard } from "./components/chat/BotButtons";
 import { BotIntro, BotStartBar } from "./components/chat/BotParts";
+import { MutedBar } from "./components/chat/MutedBar";
 import { EditBar } from "./components/composer/EditBar";
 import { ReplyBar } from "./components/composer/ReplyBar";
 import { SendMenu } from "./components/composer/SendMenu";
@@ -59,7 +60,6 @@ import { useNoiseFilter } from "./hooks/useNoiseFilter";
 import { useScreenShare } from "./hooks/useScreenShare";
 import { useGroupAdmin } from "./hooks/useGroupAdmin";
 import { useChatOrganizer } from "./hooks/useChatOrganizer";
-import { useCallTones } from "./hooks/useCallTones";
 import { useMobileNotifications } from "./hooks/useMobileNotifications";
 import { useGoogleLogin } from "./hooks/useGoogleLogin";
 import { useCallCaptions } from "./hooks/useCallCaptions";
@@ -97,11 +97,7 @@ import {
   Keyboard,
 } from "iconsax-react";
 import { api, API_URL, persistToken, readPersistedToken } from "./lib/api";
-import {
-  startRingtone, startDialTone,
-  stopAllCallSounds,
-  playEndCallSound
-} from "./lib/callSounds";
+import { listenToClicks, playSound, startLoop, stopLoop } from "./lib/sounds";
 import { createSocket } from "./lib/socket";
 import {
   Message,
@@ -283,9 +279,6 @@ function App() {
   );
   const [cursorBlink, setCursorBlink] = useState(
     () => localStorage.getItem("cursor_blink") !== "false",
-  );
-  const [sendSound, setSendSound] = useState(
-    () => localStorage.getItem("send_sound") !== "false",
   );
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -673,7 +666,6 @@ function App() {
   const pendingNativeAnswerRef = useRef<{ callerId?: string; at: number } | null>(null);
   const autoUpdateTriggeredVersionRef = useRef<string | null>(null);
   const scrollHideTimerRef = useRef<number | null>(null);
-  const notificationAudioCtxRef = useRef<AudioContext | null>(null);
 
   selectedUserIdRef.current = selectedUserId;
   currentUserIdRef.current = currentUser?.id ?? "";
@@ -740,17 +732,13 @@ function App() {
 
   // Play call sounds based on status
   useEffect(() => {
-    if (callStatus === "ringing") {
-      startRingtone();
-    } else if (callStatus === "calling") {
-      startDialTone();
-    } else {
-      stopAllCallSounds();
-    }
-    return () => {
-      stopAllCallSounds();
-    };
+    if (callStatus === "ringing") startLoop("incoming");
+    else if (callStatus === "calling") startLoop("outgoing");
+    else if (callStatus === "in-call") playSound("connect");
+    return stopLoop;
   }, [callStatus]);
+
+  useEffect(() => listenToClicks(), []);
 
   const {
     iceProbeResults,
@@ -792,6 +780,11 @@ function App() {
     );
   }, [activeGroup, currentUser]);
 
+  const myMutedUntil =
+    chatMode === "group"
+      ? activeGroup?.members?.find((member) => member.userId === currentUser?.id)?.mutedUntil
+      : null;
+
   const canManageGroupMembers =
     myGroupRole === "OWNER" || myGroupRole === "ADMIN";
   const canAssignGroupAdmins = myGroupRole === "OWNER";
@@ -825,6 +818,29 @@ function App() {
       box.scrollTop = box.scrollHeight;
     }
   }, [typingFromUserId, groupTypingUserId]);
+
+  // A narrower chat wraps its messages into more lines: keep the newest one in view while
+  // the profile panel or the window changes the width, unless the reader has scrolled up.
+  useEffect(() => {
+    const box = messagesEndRef.current?.parentElement;
+    if (!box) return;
+    let atBottom = true;
+    let lastTop = box.scrollTop;
+    const onScroll = () => {
+      if (box.scrollHeight - box.scrollTop - box.clientHeight < 40) atBottom = true;
+      else if (box.scrollTop < lastTop) atBottom = false;
+      lastTop = box.scrollTop;
+    };
+    const observer = new ResizeObserver(() => {
+      if (atBottom) box.scrollTop = box.scrollHeight;
+    });
+    box.addEventListener("scroll", onScroll, { passive: true });
+    observer.observe(box);
+    return () => {
+      box.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+    };
+  }, [currentUser?.id, selectedUserId, selectedGroupId]);
 
   // Scroll when switching to a different chat
   useEffect(() => {
@@ -1393,7 +1409,6 @@ function App() {
     setUsers,
     withSocketAck,
     updateChatActivity,
-    sendSound,
   });
 
   const {
@@ -1402,7 +1417,6 @@ function App() {
     syncActiveChatSnapshot,
   } = useIncomingNotifications({
     isWails,
-    notificationAudioCtxRef,
     showMobileMessageNotification,
     setChatMode,
     setSelectedUserId,
@@ -1449,13 +1463,6 @@ function App() {
       window.clearInterval(timer);
     };
   }, [isWails, openNotificationTarget]);
-
-  useEffect(() => {
-    return () => {
-      notificationAudioCtxRef.current?.close().catch(() => { });
-      notificationAudioCtxRef.current = null;
-    };
-  }, []);
 
   const stopCall = useCallback(
     (keepRemoteState = false, keepPersistentState = false) => {
@@ -1623,7 +1630,7 @@ function App() {
       }
       wasSpeakingRef.current = false;
       setGroupCallParticipants([]);
-      playEndCallSound();
+      if (callStatusRef.current !== "idle") playSound("end");
       // Hide floating call notification
       HideCallNotif().catch(() => { });
       void clearMobileCallNotification();
@@ -1967,7 +1974,6 @@ function App() {
     setLocationAccuracy,
     setMessageType,
     sendTypingSignal,
-    sendSound,
   });
 
   const {
@@ -2164,6 +2170,8 @@ function App() {
         socketRef.current = socket;
         setIsSocketConnected(socket.connected);
         socket.on("connect", () => {
+          // Members, roles and who may write can have changed while the connection was down.
+          if (hasSocketConnectedOnceRef.current) void fetchGroups();
           hasSocketConnectedOnceRef.current = true;
           setIsSocketConnected(true);
           void syncZeroTierNetworks(socket);
@@ -2386,7 +2394,6 @@ function App() {
     withSocketAck,
     updateChatActivity,
     selectedUserId,
-    sendSound,
     setUploadProgress,
     setVoiceBlob,
     setVoiceDurationSec,
@@ -2396,24 +2403,6 @@ function App() {
   useEffect(() => {
     sendVoiceBlobRef.current = sendVoiceBlob;
   }, [sendVoiceBlob]);
-
-  const {
-    ringtoneUrl,
-    ringtoneLabel,
-    dialToneUrl,
-    dialToneLabel,
-    ringtoneUploading,
-    dialToneUploading,
-    useServerRingtone,
-    resetCustomRingtone,
-    resetCustomDialTone,
-    handleRingtoneUpload,
-    handleDialToneUpload,
-    previewRingtone,
-    previewDialTone,
-  } = useCallTones({
-    uploadFile,
-  });
 
   const {
     flushOutboxQueue,
@@ -2468,7 +2457,6 @@ function App() {
     setReplyingToMessage,
     sendTypingSignal,
     updateChatActivity,
-    sendSound,
     setUploadProgress,
   });
 
@@ -2490,6 +2478,7 @@ function App() {
     removeGroupAvatar,
     updateGroupMemberRole,
     kickGroupMember,
+    unmuteGroupMember,
     showCreateGroup,
     setShowCreateGroup,
     newGroupName,
@@ -2952,8 +2941,8 @@ function App() {
 
   return (
     <div
-      className={`layout dark${panelDocked ? " right-docked" : ""}${isMobileChatOpen ? " mobile-chat-open" : ""}${isMobileViewport ? ` mobile-tab-${mobileBottomTab}` : ""}`}
-      style={{ gridTemplateColumns: `${sidebarWidth}px 4px minmax(0, 1fr)${panelDocked ? " 300px" : ""}` }}
+      className={`layout dark${canDockPanel ? " right-docked" : ""}${isMobileChatOpen ? " mobile-chat-open" : ""}${isMobileViewport ? ` mobile-tab-${mobileBottomTab}` : ""}`}
+      style={{ gridTemplateColumns: `${sidebarWidth}px 4px minmax(0, 1fr)${canDockPanel ? ` ${panelDocked ? 300 : 0}px` : ""}` }}
     >
       {/* ── GLOBAL MUSIC CONTROLLER BAR ── */}
       <GlobalMusicController />
@@ -3069,21 +3058,7 @@ function App() {
         setSmoothCaret={setSmoothCaret}
         cursorBlink={cursorBlink}
         setCursorBlink={setCursorBlink}
-        sendSound={sendSound}
-        setSendSound={setSendSound}
-        ringtoneUrl={ringtoneUrl}
-        ringtoneLabel={ringtoneLabel}
-        ringtoneUploading={ringtoneUploading}
-        useServerRingtone={useServerRingtone}
-        previewRingtone={previewRingtone}
-        resetCustomRingtone={resetCustomRingtone}
-        handleRingtoneUpload={handleRingtoneUpload}
-        dialToneUrl={dialToneUrl}
-        dialToneLabel={dialToneLabel}
-        dialToneUploading={dialToneUploading}
-        previewDialTone={previewDialTone}
-        resetCustomDialTone={resetCustomDialTone}
-        handleDialToneUpload={handleDialToneUpload}
+        uploadFile={uploadFile}
         themeAccentColor={themeAccentColor}
         setThemeAccentColor={setThemeAccentColor}
         themeLayoutColor={themeLayoutColor}
@@ -3574,6 +3549,7 @@ function App() {
             onStarted={() => setBotActive(botToStart.id, true)}
           />
         ) : (
+        <MutedBar mutedUntil={myMutedUntil}>
         <section className="composer">
           {/* Attachment preview area */}
           {messageType === "FILE" && (
@@ -3829,6 +3805,7 @@ function App() {
             />
           )}
         </section>
+        </MutedBar>
         )}
       </main>
       <MobileBottomNav
@@ -3970,6 +3947,7 @@ function App() {
         handleGroupAvatarChange={handleGroupAvatarChange}
         updateGroupMemberRole={updateGroupMemberRole}
         kickGroupMember={kickGroupMember}
+        unmuteGroupMember={unmuteGroupMember}
         onCall={() => startCall()}
         onStopBot={(bot) =>
           void api.post(`/bots/${bot.id}/stop`).then(
@@ -4007,6 +3985,7 @@ function App() {
         isMobileViewport={isMobileViewport}
         sidebarWidth={sidebarWidth}
         rightPanelOpen={panelOpen}
+        rightPanelDocked={panelDocked}
         callStats={callStats}
         isSocketConnected={isSocketConnected}
         networkOnline={networkOnline}

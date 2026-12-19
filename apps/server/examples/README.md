@@ -19,6 +19,7 @@ yoki so'rov satrida yuboriladi. Javob: `{ok, result}` yoki `{ok: false, error_co
 | `setWebhook`, `deleteWebhook`, `getWebhookInfo` | Yangiliklarni o'z manzilingizga olish |
 | `getChat`, `getChatMember`, `getChatAdministrators`, `getChatMemberCount` | Guruh va uning a'zolari haqida |
 | `banChatMember` | A'zoni guruhdan chiqaradi: `chat_id`, `user_id`. Bot admin bo'lishi kerak |
+| `restrictChatMember` | A'zoning yozishini cheklaydi yoki yechadi: `chat_id`, `user_id`, `permissions`, `until_date` |
 | `unbanChatMember` | Hech narsani o'zgartirmaydi, kutubxonalar uchun (pastga qarang) |
 | `leaveChat` | Guruhdan chiqish |
 | `getFile` | `file_path`; yuklab olish: `<server>/file/bot<token>/<file_path>` |
@@ -27,7 +28,7 @@ yoki so'rov satrida yuboriladi. Javob: `{ok, result}` yoki `{ok: false, error_co
 - Cheklov: bitta chatga sekundiga 1 ta (qisqa muddatga 20 tagacha), jami sekundiga 30 ta. Oshsa `429` va `retry_after`.
 - Olinmagan xabarlar 24 soat saqlanadi.
 - Yangilik turlari: `message`, `edited_message`, `callback_query`, `my_chat_member`. Keraklisini `allowed_updates` bilan tanlang.
-- Hozircha yo'q: a'zoning yozishini cheklash (`restrictChatMember`), URL orqali fayl yuborish, to'lovlar, mini ilovalar, inline rejim.
+- Hozircha yo'q: URL orqali fayl yuborish, to'lovlar, mini ilovalar, inline rejim.
 
 ## Tugmalar
 
@@ -53,7 +54,11 @@ Botni guruhga egasi yoki admini **A'zo qo'shish** orqali qo'shadi. Guruhning `ch
 - Admin bot boshqalarning xabarini o'chira oladi va oddiy a'zoni chiqara oladi. Guruh egasini va adminlarni chiqara olmaydi.
 - Chiqarilgan odam o'zi qaytolmaydi, uni faqat guruh admini qayta qo'shadi. Shuning uchun alohida bloklash ro'yxati yo'q:
   `until_date` ta'sir qilmaydi, eski xabarlar ham o'chmaydi (`revoke_messages`), ularni `deleteMessage` bilan o'chiring.
-- Buyruq bilan chiqaradigan bot **kim buyurganini tekshirishi shart**: `getChatMember` da `creator` yoki `administrator`.
+- Yozishni cheklash: `permissions: {"can_send_messages": false}`, yechish: `true`. `until_date` unix vaqti; berilmasa,
+  30 soniyadan kam yoki 366 kundan ko'p qolgan bo'lsa, cheklov yechilguncha turadi. Faqat rasm yoki ovozni taqiqlab bo'lmaydi: `400`.
+- Cheklangan a'zo o'qiydi va tugma bosadi, lekin yozmaydi va xabarini tahrirlamaydi. `getChatMember` da u `restricted`.
+  Guruh adminlari cheklovni ilovada ham yecha oladi. Guruhdan chiqib, qayta qo'shilsa, cheklov o'chadi.
+- Buyruq bilan cheklaydigan yoki chiqaradigan bot **kim buyurganini tekshirishi shart**: `getChatMember` da `creator` yoki `administrator`.
 - Tugmani guruhdagi istalgan odam bosa oladi, kimligi `callback_query.from` da. Pastki klaviatura (`keyboard`) guruhda ishlamaydi.
 - Botlar bir-birining xabarini ko'rmaydi.
 
@@ -68,4 +73,4 @@ Botni guruhga egasi yoki admini **A'zo qo'shish** orqali qo'shadi. Guruhning `ch
 - Javob tanasida metodni ham chaqirsa bo'ladi: `{"method": "sendMessage", "chat_id": 5, "text": "Salom"}`.
 
 Namunalar: [echo-bot.mjs](echo-bot.mjs), [menu-bot.mjs](menu-bot.mjs) (tugmalar va buyruqlar),
-[guard-bot.mjs](guard-bot.mjs) (guruh qorovuli: `/chiqar`).
+[guard-bot.mjs](guard-bot.mjs) (guruh qorovuli: `/jim`, `/gapir`, `/chiqar`).

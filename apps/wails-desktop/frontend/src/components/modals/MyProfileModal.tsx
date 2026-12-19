@@ -7,6 +7,7 @@ import { api, API_URL } from "../../lib/api";
 import { PublicUser } from "../../types";
 import { getInitialLetter, hasUsableAvatar } from "../../utils/formatters";
 import { Group } from "../settings/SettingsParts";
+import { FadeOut } from "../window/FadeOut";
 
 interface MyProfileModalProps {
   isOpen: boolean;
@@ -293,7 +294,7 @@ export function MyProfileModal({
   }
 
   return (
-    <div className="lightbox-overlay st-overlay" onClick={onClose}>
+    <FadeOut className="lightbox-overlay st-overlay" onClick={onClose}>
       <div
         className="pf-dialog"
         role="dialog"
@@ -306,6 +307,6 @@ export function MyProfileModal({
         </button>
         {form}
       </div>
-    </div>
+    </FadeOut>
   );
 }

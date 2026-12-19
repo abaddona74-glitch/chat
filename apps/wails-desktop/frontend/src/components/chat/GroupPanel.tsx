@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { createPortal } from "react-dom";
-import { Camera, Crown1, Edit2, Gallery, More, Trash, UserAdd, UserMinus } from "iconsax-react";
+import { Camera, Crown1, Edit2, Gallery, MessageEdit, More, Trash, UserAdd, UserMinus } from "iconsax-react";
 import type { Group, GroupMember, GroupRole, PublicUser } from "../../types";
 import {
   avatarTint,
   formatLastSeen,
   getInitialLetter,
   hasUsableAvatar,
+  mutedUntilLabel,
   normalizeFileUrl,
 } from "../../utils/formatters";
 import { BotBadge } from "./BotParts";
@@ -45,6 +46,7 @@ export function GroupPanel({
   handleGroupAvatarChange,
   updateGroupMemberRole,
   kickGroupMember,
+  unmuteGroupMember,
 }: { group: Group } & Pick<
   RightPanelProps,
   | "currentUser"
@@ -63,6 +65,7 @@ export function GroupPanel({
   | "handleGroupAvatarChange"
   | "updateGroupMemberRole"
   | "kickGroupMember"
+  | "unmuteGroupMember"
 >) {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -110,9 +113,16 @@ export function GroupPanel({
   const photo = group.avatarUrl ? normalizeFileUrl(group.avatarUrl) : undefined;
   const pickPhoto = () => photoInputRef.current?.click();
 
-  const memberActions = (userId: string, role: GroupRole, name: string, isBot: boolean): MenuItem[] => {
+  const memberActions = (userId: string, role: GroupRole, name: string, isBot: boolean, muted: boolean): MenuItem[] => {
     if (userId === currentUser?.id || role === "OWNER") return [];
     const items: MenuItem[] = [];
+    if (muted && canManageGroupMembers) {
+      items.push({
+        label: "Yozishga ruxsat berish",
+        icon: <MessageEdit size={18} variant="Linear" color="currentColor" />,
+        onSelect: () => void unmuteGroupMember(userId),
+      });
+    }
     if (canAssignGroupAdmins) {
       items.push({
         label: role === "ADMIN" ? "Adminlikdan olish" : "Admin qilish",
@@ -123,7 +133,7 @@ export function GroupPanel({
             promote &&
             isBot &&
             !window.confirm(
-              `${name} admin qilinsinmi? U barcha xabarlarni o'qiydi, ularni o'chira oladi va a'zolarni guruhdan chiqara oladi.`,
+              `${name} admin qilinsinmi? U barcha xabarlarni o'qiydi, ularni o'chira oladi va a'zolarning yozishini cheklay oladi va ularni guruhdan chiqara oladi.`,
             )
           ) {
             return;
@@ -236,9 +246,10 @@ export function GroupPanel({
       <div className="right-section">
         <h4>A'zolar</h4>
         <ul className="gp-members">
-          {members.map(({ id, userId, role, reads, user }) => {
+          {members.map(({ id, userId, role, reads, mutedUntil, user }) => {
             const name = user?.displayName ?? userId;
-            const actions = memberActions(userId, role, name, reads !== null);
+            const muted = mutedUntilLabel(mutedUntil);
+            const actions = memberActions(userId, role, name, reads !== null, muted !== null);
             return (
               <li key={id}>
                 <button
@@ -264,7 +275,11 @@ export function GroupPanel({
                       {reads && <BotBadge />}
                     </span>
                     <small>
-                      {reads ?? (isOnline(user) ? "onlayn" : formatLastSeen(user?.lastSeenAt))}
+                      {reads ??
+                        (muted !== null && canManageGroupMembers
+                          ? `yozishi cheklangan${muted && `: ${muted}`}`
+                          : null) ??
+                        (isOnline(user) ? "onlayn" : formatLastSeen(user?.lastSeenAt))}
                     </small>
                   </span>
                   {role !== "MEMBER" && (

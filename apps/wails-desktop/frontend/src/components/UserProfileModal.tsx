@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { Call, CloseCircle, Copy, Message } from "iconsax-react";
 import { PublicUser, ZeroTierNetwork } from "../types";
 import { Group, Row } from "./settings/SettingsParts";
+import { FadeOut } from "./window/FadeOut";
 
 export interface UserProfileModalProps {
   user: PublicUser | null;
@@ -77,7 +78,7 @@ export function UserProfileModal({
   const networks = user.zerotierNetworks ?? [];
 
   return (
-    <div className="lightbox-overlay st-overlay" onClick={onClose}>
+    <FadeOut className="lightbox-overlay st-overlay" onClick={onClose}>
       <div
         className="pf-dialog"
         role="dialog"
@@ -179,6 +180,6 @@ export function UserProfileModal({
           )}
         </div>
       </div>
-    </div>
+    </FadeOut>
   );
 }

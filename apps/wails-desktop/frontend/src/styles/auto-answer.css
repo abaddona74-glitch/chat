@@ -11,7 +11,6 @@
   flex-direction: column;
   overflow: hidden;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-  animation: modalFadeIn 0.2s ease-out;
 }
 .aa-header {
   display: flex;

@@ -2,7 +2,6 @@ import { Dispatch, SetStateAction, MutableRefObject, useCallback } from "react";
 import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
 import { IncomingCallPayload } from "../lib/callEvents";
-import { playEndCallSound } from "../lib/callSounds";
 import { messageMentionsUser } from "../lib/mentions";
 import { ShowCallNotif, isNativeMobileRuntime } from "../platform/bridge";
 import { Group, GroupMessage, PublicUser, CallStatus, Message, LastMessage } from "../types";
@@ -472,7 +471,6 @@ export function useGroupSocketHandlers({
 
         if (payload.groupId !== callGroupIdRef.current) return;
         stopCall(true);
-        playEndCallSound();
         toast("Guruh qo'ng'irog'i tugadi.");
       });
 

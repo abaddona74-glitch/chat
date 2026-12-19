@@ -45,6 +45,7 @@ import {
   computeDarkBubbleMine,
 } from "../../utils/formatters";
 import { ActivityMonitorSection } from "./ActivityMonitorSection";
+import { SendSoundRow } from "./SendSoundRow";
 import { Group, Row, SwitchRow } from "./SettingsParts";
 
 type SettingsTab =
@@ -743,6 +744,7 @@ export function SettingsModal(props: SettingsModalProps) {
             localStorage.setItem("send_sound", String(!sendSound));
           }}
         />
+        {sendSound && <SendSoundRow />}
         <SwitchRow
           label="Kursor silliq harakatlansin"
           checked={smoothCaret}

@@ -95,7 +95,8 @@
 }
 
 .call-actions .end-call-btn {
-  background: var(--danger);
+  padding: 7px 14px;
+  background: #d63a2b;
   color: #ffffff !important;
 }
 

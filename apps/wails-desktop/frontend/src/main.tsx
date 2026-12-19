@@ -1,10 +1,12 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { Toaster } from "react-hot-toast";
+import { Call, CallSlash } from "iconsax-react";
 import App from "./App";
 import "./styles.css";
 import * as WailsApp from "../wailsjs/go/main/App";
 import { Quit } from "../wailsjs/runtime/runtime";
+import { ResizeEdges } from "./components/window/ResizeEdges";
 import { TitleBar } from "./components/window/TitleBar";
 import { isWailsRuntime } from "./platform/bridge";
 
@@ -76,7 +78,7 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
 
   return (
     <div
-      className="desktop-toast-window"
+      className={`desktop-toast-window${isIncomingCall ? " call" : ""}`}
       role="button"
       tabIndex={0}
       title="Suhbatni ochish"
@@ -100,23 +102,31 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
       >
         ×
       </button>
-      <div className="desktop-toast-title">{title || "Yangi bildirishnoma"}</div>
-      <div className="desktop-toast-body">{body || "Sizga bildirishnoma keldi"}</div>
+      <div className="desktop-toast-text">
+        <div className="desktop-toast-title">{title || "Yangi bildirishnoma"}</div>
+        <div className="desktop-toast-body">{body || "Sizga bildirishnoma keldi"}</div>
+      </div>
       {isIncomingCall && (
         <div className="desktop-toast-actions" onClick={(event) => event.stopPropagation()}>
           <button
-            className="desktop-toast-action accept"
-            type="button"
-            onClick={() => sendCallActionAndQuit("accept")}
-          >
-            Javob berish
-          </button>
-          <button
             className="desktop-toast-action decline"
             type="button"
+            title="Rad etish"
+            aria-label="Rad etish"
             onClick={() => sendCallActionAndQuit("decline")}
+            onKeyDown={(event) => event.stopPropagation()}
           >
-            Rad etish
+            <CallSlash size={22} variant="Bold" color="currentColor" />
+          </button>
+          <button
+            className="desktop-toast-action accept"
+            type="button"
+            title="Javob berish"
+            aria-label="Javob berish"
+            onClick={() => sendCallActionAndQuit("accept")}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <Call size={22} variant="Bold" color="currentColor" />
           </button>
         </div>
       )}
@@ -164,6 +174,7 @@ async function bootstrap() {
   root.render(
     <React.StrictMode>
       {isWailsRuntime && <TitleBar />}
+      {isWailsRuntime && <ResizeEdges />}
       <ErrorBoundary>
         <App />
       </ErrorBoundary>

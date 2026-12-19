@@ -59,7 +59,6 @@ export function LinkPreview({ url }: { url: string }) {
         videoId: ytVideoId,
         shorts,
         ratio: shorts ? 9 / 16 : 16 / 9,
-        caption: "YouTube",
       });
     } else if (igVideo) {
       openMediaViewer({ ...common, kind: "video", src: igVideo, ratio: 9 / 16, caption: "Instagram" });

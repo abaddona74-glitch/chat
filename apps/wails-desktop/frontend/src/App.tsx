@@ -20,6 +20,7 @@ import { FileAttachments } from "./components/composer/FileAttachments";
 import { CallActions } from "./components/call/CallActions";
 import { MobileBottomNav } from "./components/navigation/MobileBottomNav";
 import { ChatListPanel } from "./components/navigation/ChatListPanel";
+import { useDrafts } from "./hooks/useDrafts";
 import { useLastMessages } from "./hooks/useLastMessages";
 import { ConfirmDialog } from "./components/modals/ConfirmDialog";
 import { useChatRemoval } from "./hooks/useChatRemoval";
@@ -194,7 +195,12 @@ function App() {
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
 
   const [messageType, setMessageType] = useState<MessageType>("TEXT");
-  const [messageText, setMessageText] = useState("");
+  const [chatMode, setChatMode] = useState<ChatMode>("user");
+  const [selectedGroupId, setSelectedGroupId] = useState("");
+  const { drafts, messageText, setMessageText, startEditText, endEditText, forgetDrafts } = useDrafts(
+    currentUser?.id,
+    chatMode === "group" ? selectedGroupId : selectedUserId,
+  );
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [typingFromUserId, setTypingFromUserId] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
@@ -339,7 +345,8 @@ function App() {
     currentUser,
     users,
     textareaRef,
-    setMessageText,
+    startEditText,
+    endEditText,
   });
 
   const [callStatus, setCallStatus] = useState<CallStatus>("idle");
@@ -427,7 +434,6 @@ function App() {
   const [isMicTesting, setIsMicTesting] = useState(false);
 
   // ── GROUP STATE ──
-  const [chatMode, setChatMode] = useState<ChatMode>("user");
   const chatModeRef = useRef(chatMode);
   chatModeRef.current = chatMode;
   const [mobileBottomTab, setMobileBottomTab] =
@@ -439,7 +445,6 @@ function App() {
     typeof window !== "undefined" ? window.innerWidth <= 768 : false,
   );
   const [groups, setGroups] = useState<Group[]>([]);
-  const [selectedGroupId, setSelectedGroupId] = useState("");
 
   useEffect(() => {
     setShowEmojiPicker(false);
@@ -1086,6 +1091,10 @@ function App() {
     setSidebarTab("contacts");
     disconnectSocket(socketRef);
   }, []);
+  const logout = () => {
+    forgetDrafts();
+    clearSession();
+  };
 
   useEffect(() => {
     if (!token) {
@@ -2931,7 +2940,7 @@ function App() {
         }}
         appLockEnabled={appLockEnabled}
         onLockApp={() => setAppLocked(true)}
-        onLogout={clearSession}
+        onLogout={logout}
         appVersion={appVersion}
       />
 
@@ -3051,7 +3060,7 @@ function App() {
         setLightboxUrl={setLightboxUrl}
         brokenAvatarIds={brokenAvatarIds}
         setBrokenAvatarIds={setBrokenAvatarIds}
-        onLogout={clearSession}
+        onLogout={logout}
       />
 
       {/* ── USER PROFILE VIEW POPUP ── */}
@@ -3151,6 +3160,7 @@ function App() {
         setIsMobileChatOpen={setIsMobileChatOpen}
         visibleChats={visibleChats}
         lastMessages={lastMessages}
+        drafts={drafts}
         selectedGroupId={selectedGroupId}
         pinnedChats={pinnedChats}
         draggedChatId={draggedChatId}

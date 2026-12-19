@@ -8,7 +8,7 @@ import {
   hasUsableAvatar,
   normalizeFileUrl,
 } from "../../utils/formatters";
-import { chatListTime, chatPreview } from "../../utils/chatPreview";
+import { chatListTime, chatPreview, plainText } from "../../utils/chatPreview";
 
 export type UnifiedChatItem =
   | { kind: "user"; id: string; user: PublicUser }
@@ -17,6 +17,8 @@ export type UnifiedChatItem =
 type ChatListItemProps = {
   item: UnifiedChatItem;
   lastMessage?: LastMessage;
+  /** Text typed in this chat but not sent. */
+  draft?: string;
   currentUserId: string;
   active: boolean;
   pinned: boolean;
@@ -84,10 +86,23 @@ function subtitleOf(
   return user.statusText ? `onlayn • ${user.statusText}` : "onlayn";
 }
 
+/** "Qoralama: …" when there is unsent text, otherwise the usual line. */
+export function DraftPreview({ text, fallback }: { text?: string; fallback: string }) {
+  const draft = plainText(text ?? "");
+  if (!draft) return <>{fallback}</>;
+  return (
+    <>
+      <span className="draft-label">Qoralama: </span>
+      {draft}
+    </>
+  );
+}
+
 /** One row of the sidebar: a direct chat or a group. */
 export function ChatListItem({
   item,
   lastMessage,
+  draft,
   currentUserId,
   active,
   pinned,
@@ -141,7 +156,12 @@ export function ChatListItem({
           </span>
         </div>
         <div className="user-preview-row">
-          <small>{subtitleOf(item, lastMessage, currentUserId)}</small>
+          <small>
+            <DraftPreview
+              text={active ? undefined : draft}
+              fallback={subtitleOf(item, lastMessage, currentUserId)}
+            />
+          </small>
           {mentioned && <span className="mention-notify-badge">@</span>}
           {unread > 0 && <span className="unread-badge">{unread}</span>}
         </div>

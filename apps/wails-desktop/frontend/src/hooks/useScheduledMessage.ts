@@ -1,6 +1,6 @@
 import { Dispatch, SetStateAction, useState, useRef, useEffect } from "react";
 import toast from "react-hot-toast";
-import { playMessageSentSound } from "../lib/callSounds";
+import { playMessageSentSound } from "../lib/sendSound";
 import { ChatMode, MessageType, PendingAttachment, Group, PublicUser, UploadResponse, GroupMessage, Message } from "../types";
 
 type ScheduledMessageOptions = {

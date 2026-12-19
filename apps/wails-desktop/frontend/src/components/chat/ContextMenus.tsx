@@ -315,6 +315,30 @@ export function MessageContextMenu({
           ))}
         </div>
 
+        {msgContextMenu.message.text && (
+          <button
+            onClick={() => {
+              navigator.clipboard.writeText(msgContextMenu.message.text!);
+              onClose();
+              toast.success("Nusxalandi");
+            }}
+          >
+            <Copy size={16} color="currentColor" />
+            <span>Matnni nusxalash</span>
+          </button>
+        )}
+
+        {/* Forward */}
+        <button
+          onClick={() => {
+            onForward(msgContextMenu.message.id);
+            onClose();
+          }}
+        >
+          <DirectSend size={16} color="currentColor" />
+          <span>Boshqaga yuborish</span>
+        </button>
+
         {/* Reply */}
         {onReply && (
           <button
@@ -328,32 +352,19 @@ export function MessageContextMenu({
           </button>
         )}
 
-        {/* Edit (only sender's own text message within 48h) */}
-        {onEdit &&
-          msgContextMenu.message.senderId === currentUserId &&
-          msgContextMenu.message.type === "TEXT" &&
-          Date.now() - new Date(msgContextMenu.message.createdAt).getTime() < 48 * 3600 * 1000 && (
-            <button
-              onClick={() => {
-                onEdit(msgContextMenu.message, msgContextMenu.isGroup);
-                onClose();
-              }}
-            >
-              <Edit2 size={16} color="currentColor" />
-              <span>Tahrirlash</span>
-            </button>
-          )}
-
-        {/* Forward */}
-        <button
-          onClick={() => {
-            onForward(msgContextMenu.message.id);
-            onClose();
-          }}
-        >
-          <DirectSend size={16} color="currentColor" />
-          <span>Boshqaga yuborish</span>
-        </button>
+        {msgContextMenu.message.fileUrl && (
+          <button
+            onClick={() => {
+              copyImageToClipboard(
+                `${API_URL}${msgContextMenu.message.fileUrl}`,
+              );
+              onClose();
+            }}
+          >
+            <Copy size={16} color="currentColor" />
+            <span>Rasmni nusxalash</span>
+          </button>
+        )}
 
         {/* Link Actions */}
         {foundUrls.map((targetUrl, idx) => {
@@ -398,32 +409,21 @@ export function MessageContextMenu({
           );
         })}
 
-        {msgContextMenu.message.text && (
-          <button
-            onClick={() => {
-              navigator.clipboard.writeText(msgContextMenu.message.text!);
-              onClose();
-              toast.success("Nusxalandi");
-            }}
-          >
-            <Copy size={16} color="currentColor" />
-            <span>Matnni nusxalash</span>
-          </button>
-        )}
-
-        {msgContextMenu.message.fileUrl && (
-          <button
-            onClick={() => {
-              copyImageToClipboard(
-                `${API_URL}${msgContextMenu.message.fileUrl}`,
-              );
-              onClose();
-            }}
-          >
-            <Copy size={16} color="currentColor" />
-            <span>Rasmni nusxalash</span>
-          </button>
-        )}
+        {/* Edit (only sender's own text message within 48h) */}
+        {onEdit &&
+          msgContextMenu.message.senderId === currentUserId &&
+          msgContextMenu.message.type === "TEXT" &&
+          Date.now() - new Date(msgContextMenu.message.createdAt).getTime() < 48 * 3600 * 1000 && (
+            <button
+              onClick={() => {
+                onEdit(msgContextMenu.message, msgContextMenu.isGroup);
+                onClose();
+              }}
+            >
+              <Edit2 size={16} color="currentColor" />
+              <span>Tahrirlash</span>
+            </button>
+          )}
 
         {(!msgContextMenu.isGroup ||
           canDeleteAnyGroupMessage ||

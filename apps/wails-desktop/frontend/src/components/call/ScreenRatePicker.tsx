@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown2, TickCircle } from "iconsax-react";
+import { ArrowDown2, Monitor, TickCircle } from "iconsax-react";
 import { SCREEN_RATES, ScreenRate } from "../../lib/screenShare";
 
 const MENU_WIDTH = 220;
@@ -68,6 +68,7 @@ export function ScreenRatePicker({ rate, onChange, className, readFps }: Props) 
         aria-haspopup="menu"
         aria-expanded={pos !== null}
       >
+        <Monitor size="13" variant="Linear" color="currentColor" />
         {rate} Hz
         {isLive && fps !== null && <span className="sr-live">hozir {Math.round(fps)}</span>}
         <ArrowDown2 size="10" variant="Linear" color="currentColor" />

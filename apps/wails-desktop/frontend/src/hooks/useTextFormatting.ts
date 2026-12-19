@@ -135,7 +135,7 @@ export function useTextFormatting({
         }
       }, 0);
     },
-    [messageText],
+    [messageText, setMessageText],
   );
 
   const applyLinkFormatting = useCallback(
@@ -166,7 +166,7 @@ export function useTextFormatting({
         }
       }, 0);
     },
-    [messageText],
+    [messageText, setMessageText],
   );
 
   return {

@@ -65,6 +65,28 @@
   color: var(--custom-dark-text, #d4d4d8);
   user-select: none;
 }
+/* Grab strips for resizing; above everything, including the title bar. */
+.resize-edge {
+  position: fixed;
+  z-index: 10000001;
+}
+.window-fullscreen .resize-edge {
+  display: none;
+}
+.resize-edge:is(.n, .s) { left: 0; right: 0; height: 5px; cursor: ns-resize; }
+.resize-edge:is(.e, .w) { top: 0; bottom: 0; width: 5px; cursor: ew-resize; }
+.resize-edge:is(.ne, .se, .sw, .nw) { width: 10px; height: 10px; }
+.resize-edge:is(.n, .ne, .nw) { top: 0; }
+.resize-edge:is(.s, .se, .sw) { bottom: 0; }
+.resize-edge:is(.e, .ne, .se) { right: 0; }
+.resize-edge:is(.w, .nw, .sw) { left: 0; }
+.resize-edge:is(.ne, .sw) { cursor: nesw-resize; }
+.resize-edge:is(.nw, .se) { cursor: nwse-resize; }
+/* Keeps the chat's scrollbar clear of the right-hand strip. */
+.has-titlebar .messages {
+  border-right: 5px solid transparent;
+  background-origin: border-box;
+}
 .titlebar-logo {
   display: grid;
   place-items: center;

@@ -71,6 +71,7 @@
   flex-shrink: 0;
   width: min(100cqw, calc(100cqh * var(--ratio)));
   aspect-ratio: var(--ratio);
+  overflow: hidden;
   background: #000;
 }
 .mv-frame > :is(video, iframe, .mv-poster) {
@@ -79,6 +80,17 @@
   width: 100%;
   height: 100%;
   border: 0;
+}
+/* Taller than the frame: YouTube's title, logo, share and "More videos" sit on the
+   player's top and bottom edges, which end up outside the visible part. Subtitles sit
+   there too, so the crop is lifted once YouTube has hidden its overlay. */
+.mv-frame > iframe.mv-crop {
+  top: -120px;
+  height: calc(100% + 240px);
+}
+.mv-shield {
+  position: absolute;
+  inset: 0;
 }
 .mv-frame > video {
   cursor: pointer;
@@ -190,8 +202,48 @@
 .mv-info span {
   color: rgba(255, 255, 255, 0.7);
 }
+.mv-cc {
+  position: relative;
+  display: flex;
+}
+.mv-cc .mp-btn.on {
+  color: #fff;
+}
+.mv-cc-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  width: 220px;
+  max-height: min(300px, calc(100vh - 180px));
+  padding: 6px;
+  overflow-y: auto;
+  border-radius: 12px;
+  background: rgba(24, 24, 24, 0.97);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+}
+.mv-cc-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #fff;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.mv-cc-menu button:is(:hover, :focus-visible) {
+  background: rgba(255, 255, 255, 0.12);
+}
 .mv-actions {
   position: absolute;
+  display: flex;
+  gap: 4px;
   right: 12px;
   bottom: 14px;
 }
@@ -207,7 +259,7 @@
 .mv :is(.mv-panel, .mv-info, .mv-actions, .mv-close) {
   transition: opacity 0.25s ease;
 }
-/* Controls fade while a file plays, unless the pointer rests on them. */
+/* Controls fade while the video plays, unless the pointer rests on them. */
 .mv.idle:not(:has(:is(.mv-panel, .mv-actions, .mv-close):hover)) {
   cursor: none;
 }
@@ -221,8 +273,8 @@
 .mv.fullscreen .mv-stage {
   inset: 0;
 }
-/* An embed hides pointer moves from us, so its controls stay below it. */
-.mv.fullscreen:has(iframe) .mv-stage {
+/* Without the shield an embed hides pointer moves from us, so the controls stay below it. */
+.mv.fullscreen:has(iframe):not(:has(.mv-shield)) .mv-stage {
   inset: 0 0 108px;
 }
 @media (max-width: 900px) {
@@ -230,7 +282,7 @@
     inset: calc(60px + env(safe-area-inset-top)) 0 calc(116px + env(safe-area-inset-bottom));
   }
   .mv-info {
-    inset: calc(10px + env(safe-area-inset-top)) 104px auto 14px;
+    inset: calc(10px + env(safe-area-inset-top)) 146px auto 14px;
     max-width: none;
   }
   .mp-btn.mv-close {

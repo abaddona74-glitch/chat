@@ -63,21 +63,50 @@
   text-overflow: ellipsis;
 }
 
+.desktop-toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Incoming call: text on the left, round answer buttons on the right. */
+.desktop-toast-window.call {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 42px;
+}
+.desktop-toast-window.call .desktop-toast-body {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 .desktop-toast-actions {
   display: flex;
-  gap: 8px;
-  margin-top: 6px;
+  flex-shrink: 0;
+  gap: 12px;
 }
 
 .desktop-toast-action {
-  flex: 1;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
   border: none;
-  border-radius: 8px;
-  padding: 6px 10px;
-  font-size: 12px;
-  font-weight: 700;
+  border-radius: 50%;
   color: #fff;
   cursor: pointer;
+}
+.desktop-toast-action:hover {
+  filter: brightness(1.12);
+}
+.desktop-toast-action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 .desktop-toast-action.accept {

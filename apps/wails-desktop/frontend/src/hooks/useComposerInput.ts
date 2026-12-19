@@ -104,7 +104,7 @@ export function useComposerInput({
         }
       }, 0);
     },
-    [messageText],
+    [messageText, setMessageText, sendTypingSignal],
   );
 
   return {

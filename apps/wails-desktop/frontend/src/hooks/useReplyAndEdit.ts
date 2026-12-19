@@ -1,11 +1,12 @@
-import { RefObject, Dispatch, SetStateAction, useState } from "react";
+import { RefObject, useEffect, useState } from "react";
 import { PublicUser, Message, GroupMessage } from "../types";
 
 type ReplyAndEditOptions = {
   currentUser: PublicUser | null;
   users: PublicUser[];
   textareaRef: RefObject<HTMLTextAreaElement>;
-  setMessageText: Dispatch<SetStateAction<string>>;
+  startEditText: (text: string) => void;
+  endEditText: () => void;
 };
 
 /** The message being replied to or edited. */
@@ -13,7 +14,8 @@ export function useReplyAndEdit({
   currentUser,
   users,
   textareaRef,
-  setMessageText,
+  startEditText,
+  endEditText,
 }: ReplyAndEditOptions) {
   // ── REPLY & EDIT STATE ──
   const [replyingToMessage, setReplyingToMessage] = useState<{
@@ -68,14 +70,16 @@ export function useReplyAndEdit({
       text: msg.text || "",
       isGroup,
     });
-    setMessageText(msg.text || "");
+    startEditText(msg.text || "");
     textareaRef.current?.focus();
   };
 
-  const handleCancelEdit = () => {
-    setEditingMessage(null);
-    setMessageText("");
-  };
+  const handleCancelEdit = () => setEditingMessage(null);
+
+  // However editing ends (saved, cancelled, chat switched), the composer gets its draft back.
+  useEffect(() => {
+    if (!editingMessage) endEditText();
+  }, [editingMessage, endEditText]);
 
   return {
     replyingToMessage,

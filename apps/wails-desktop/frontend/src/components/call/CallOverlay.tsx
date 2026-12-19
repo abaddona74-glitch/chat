@@ -10,7 +10,7 @@ import {
   CallSlash,
   CloseCircle,
   Microphone,
-  MicrophoneSlash, Screenmirroring,
+  MicrophoneSlash,
   Warning2,
   Maximize4,
   DocumentText,
@@ -21,6 +21,7 @@ import {
 import { MicSendIndicator } from "./MicSendIndicator";
 import { isWailsRuntime } from "../../platform/bridge";
 import { CallStage } from "./CallStage";
+import { ScreenShareIcon } from "./ScreenShareIcon";
 import { ScreenRatePicker } from "./ScreenRatePicker";
 import type { ScreenRate } from "../../lib/screenShare";
 import { CallStatus, PublicUser } from "../../types";
@@ -462,142 +463,67 @@ export function CallOverlay({
             </span>
           )}
           <button
-            style={{
-              padding: "4px 10px",
-              background: "var(--primary)",
-              color: "var(--on-accent)",
-              border: "none",
-              borderRadius: 6,
-              cursor: "pointer",
-              fontWeight: 600,
-              fontSize: 12,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-            }}
+            type="button"
+            className="call-strip-btn primary"
             onClick={() => setCallMinimized(false)}
+            title="Qo'ng'iroq oynasini ochish"
+            aria-label="Qo'ng'iroq oynasini ochish"
           >
-            Ochish
+            <Maximize4 size="16" variant="Linear" color="currentColor" />
           </button>
           <button
-            style={{
-              padding: "4px 10px",
-              background: callMicMuted
-                ? "var(--danger)"
-                : "var(--panel-hover)",
-              color: callMicMuted ? "#fff" : "var(--text)",
-              border: "1px solid var(--line)",
-              borderRadius: 6,
-              cursor: "pointer",
-              fontWeight: 600,
-              fontSize: 12,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-            }}
+            type="button"
+            className={`call-strip-btn${callMicMuted ? " danger" : ""}`}
             onClick={toggleCallMicMute}
             title={callMicMuted ? "Mikrofonni yoqish" : "Mikrofonni o'chirish"}
+            aria-label={callMicMuted ? "Mikrofonni yoqish" : "Mikrofonni o'chirish"}
           >
             {callMicMuted ? (
-              <MicrophoneSlash size="14" variant="Bold" color="#fff" />
+              <MicrophoneSlash size="16" variant="Bold" color="currentColor" />
             ) : (
-              <Microphone size="14" variant="Linear" color="currentColor" />
+              <Microphone size="16" variant="Linear" color="currentColor" />
             )}
-            <span className="call-strip-label">Mikrofon</span>
           </button>
           {toggleCallRecording && (
             <button
-              style={{
-                padding: "4px 10px",
-                background: isRecordingCall
-                  ? "rgba(239, 68, 68, 0.25)"
-                  : "var(--panel-hover)",
-                color: isRecordingCall ? "#ef4444" : "var(--text)",
-                border: isRecordingCall
-                  ? "1px solid #ef4444"
-                  : "1px solid var(--line)",
-                borderRadius: 6,
-                cursor: "pointer",
-                fontWeight: 600,
-                fontSize: 12,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-              }}
+              type="button"
+              className={`call-strip-btn${isRecordingCall ? " recording" : ""}`}
               onClick={(e) => {
                 e.stopPropagation();
                 toggleCallRecording();
               }}
-              title={
-                isRecordingCall
-                  ? "Yozuvni to'xtatish va saqlash"
-                  : "Suhbatni yozib olish"
-              }
+              title={isRecordingCall ? "Yozuvni to'xtatish va saqlash" : "Suhbatni yozib olish"}
+              aria-label={isRecordingCall ? "Yozuvni to'xtatish va saqlash" : "Suhbatni yozib olish"}
             >
-              <RecordCircle
-                size="14"
-                variant={isRecordingCall ? "Bold" : "Linear"}
-                color={isRecordingCall ? "#ef4444" : "currentColor"}
-              />
-              {isRecordingCall
-                ? formatCallDuration(callRecordDurationSec || 0)
-                : <span className="call-strip-label">REC</span>}
+              <RecordCircle size="16" variant={isRecordingCall ? "Bold" : "Linear"} color="currentColor" />
+              {isRecordingCall && formatCallDuration(callRecordDurationSec || 0)}
             </button>
           )}
           {setCaptionsEnabled && (
             <button
-              style={{
-                padding: "4px 8px",
-                background: captionsEnabled
-                  ? "rgba(59, 130, 246, 0.25)"
-                  : "var(--panel-hover)",
-                color: captionsEnabled ? "#60a5fa" : "var(--text)",
-                border: captionsEnabled
-                  ? "1px solid #3b82f6"
-                  : "1px solid var(--line)",
-                borderRadius: 6,
-                cursor: "pointer",
-                fontWeight: 600,
-                fontSize: 12,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-              }}
+              type="button"
+              className={`call-strip-btn${captionsEnabled ? " on" : ""}`}
               onClick={(e) => {
                 e.stopPropagation();
                 setCaptionsEnabled(!captionsEnabled);
               }}
-              title={captionsEnabled ? "Subtitrlarni o'chirish" : "Jonli subtitr (CC)"}
+              title={captionsEnabled ? "Subtitrlarni o'chirish" : "Jonli subtitr"}
+              aria-label={captionsEnabled ? "Subtitrlarni o'chirish" : "Jonli subtitr"}
             >
-              <Subtitle
-                size="14"
-                variant={captionsEnabled ? "Bold" : "Linear"}
-                color={captionsEnabled ? "#60a5fa" : "currentColor"}
-              />
-              <span className="call-strip-label">CC</span>
+              <Subtitle size="16" variant={captionsEnabled ? "Bold" : "Linear"} color="currentColor" />
             </button>
           )}
           <button
-            style={{
-              padding: "4px 10px",
-              background: "var(--danger)",
-              color: "#fff",
-              border: "none",
-              borderRadius: 6,
-              cursor: "pointer",
-              fontWeight: 600,
-              fontSize: 12,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-            }}
+            type="button"
+            className="call-strip-btn danger"
             onClick={(e) => {
               e.stopPropagation();
               stopCall(false);
             }}
+            title="Qo'ng'iroqni tugatish"
+            aria-label="Qo'ng'iroqni tugatish"
           >
-            <CallSlash size="14" variant="Bold" color="#fff" />
-            Tugatish
+            <CallSlash size="16" variant="Bold" color="currentColor" />
           </button>
         </div>
         </div>
@@ -1485,15 +1411,18 @@ export function CallOverlay({
           </div>
         )}
 
-        {micStreamRef && (
-          <div className="mic-send-row">
+        <div className="mic-send-row">
+          {micStreamRef && (
             <MicSendIndicator
               getStream={() => micStreamRef.current}
               muted={callMicMuted}
               deviceLabel={micDeviceLabel}
             />
-          </div>
-        )}
+          )}
+          {!isMobileViewport && !isScreenSharing && (
+            <ScreenRatePicker rate={screenRate} onChange={onScreenRateChange} className="sr-badge" />
+          )}
+        </div>
 
         <div className="call-overlay-action-bar">
           <button
@@ -1556,26 +1485,17 @@ export function CallOverlay({
             </button>
           )}
 
-          <div className="sr-slot">
-            <button
-              type="button"
-              className={`call-ctrl-btn ${isScreenSharing ? "active-green" : "default"}`}
-              onClick={toggleScreenShare}
-              title={isScreenSharing ? "Ekran ulashishni to'xtatish" : "Ekranni ulashish"}
-            >
-              <div className="call-ctrl-icon-wrap">
-                <Screenmirroring
-                  size="20"
-                  variant={isScreenSharing ? "Bold" : "Linear"}
-                  color={isScreenSharing ? "#10b981" : "currentColor"}
-                />
-              </div>
-              <span className="call-ctrl-label">{isScreenSharing ? "To'xtatish" : "Ekran"}</span>
-            </button>
-            {!isMobileViewport && !isScreenSharing && (
-              <ScreenRatePicker rate={screenRate} onChange={onScreenRateChange} className="sr-badge" />
-            )}
-          </div>
+          <button
+            type="button"
+            className={`call-ctrl-btn ${isScreenSharing ? "active-green" : "default"}`}
+            onClick={toggleScreenShare}
+            title={isScreenSharing ? "Ekran ulashishni to'xtatish" : "Ekranni ulashish"}
+          >
+            <div className="call-ctrl-icon-wrap">
+              <ScreenShareIcon size={20} />
+            </div>
+            <span className="call-ctrl-label">{isScreenSharing ? "To'xtatish" : "Ekran"}</span>
+          </button>
 
           <button
             type="button"
@@ -1618,7 +1538,7 @@ export function CallOverlay({
               boxShadow: "0 4px 16px rgba(0,0,0,0.4)",
             }}
           >
-            <Screenmirroring size="18" variant="Linear" color="var(--accent-text)" />
+            <ScreenShareIcon size={18} />
             <span style={{ fontSize: 13, fontWeight: 600 }}>
               Ekran ulashilmoqda
             </span>

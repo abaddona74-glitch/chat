@@ -23,7 +23,7 @@ let isRingtoneAudio = false;
 let dialToneInterval: ReturnType<typeof setInterval> | null = null;
 let activeOscillator: OscillatorNode | null = null;
 
-function getAudioContext(): AudioContext {
+export function getAudioContext(): AudioContext {
   if (!audioCtx) {
     audioCtx = new AudioContext();
   }
@@ -332,7 +332,8 @@ export function playEndCallSound() {
   gain2.gain.linearRampToValueAtTime(0, now + 0.45);
 }
 
-export function playMessageSentSound() {
+/** The original "message sent" sound; the chosen one is played by lib/sendSound.ts. */
+export function playDefaultSentSound() {
   const ctx = getAudioContext();
 
   const osc1 = ctx.createOscillator();

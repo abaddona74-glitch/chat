@@ -3,7 +3,7 @@ import { HambergerMenu, SearchNormal1, Archive, Bookmark2 } from "iconsax-react"
 import { Dispatch, SetStateAction } from "react";
 import { OpenInstagramWindow } from "../../platform/bridge";
 import { LastMessage, FriendRequestItem, SidebarTab, ChatMode, PublicUser, Group } from "../../types";
-import { UnifiedChatItem, ChatListItem } from "../chat/ChatListItem";
+import { UnifiedChatItem, ChatListItem, DraftPreview } from "../chat/ChatListItem";
 
 type ChatListPanelProps = {
   setLeftOpen: Dispatch<SetStateAction<boolean>>;
@@ -29,6 +29,7 @@ type ChatListPanelProps = {
   setIsMobileChatOpen: Dispatch<SetStateAction<boolean>>;
   visibleChats: UnifiedChatItem[];
   lastMessages: Record<string, LastMessage>;
+  drafts: Record<string, string>;
   selectedGroupId: string;
   pinnedChats: Set<string>;
   draggedChatId: string | null;
@@ -74,6 +75,7 @@ export function ChatListPanel({
   setIsMobileChatOpen,
   visibleChats,
   lastMessages,
+  drafts,
   selectedGroupId,
   pinnedChats,
   draggedChatId,
@@ -228,7 +230,13 @@ export function ChatListPanel({
               </div>
               <div className="user-meta">
                 <span>Saqlangan xabarlar</span>
-                <small>shaxsiy bulut xotirangiz</small>
+                <small>
+                  {chatMode === "user" && currentUser.id === selectedUserId ? (
+                    "shaxsiy bulut xotirangiz"
+                  ) : (
+                    <DraftPreview text={drafts[currentUser.id]} fallback="shaxsiy bulut xotirangiz" />
+                  )}
+                </small>
               </div>
             </button>
           )}
@@ -238,6 +246,7 @@ export function ChatListPanel({
             key={item.id}
             item={item}
             lastMessage={lastMessages[item.id]}
+            draft={drafts[item.id]}
             currentUserId={currentUser.id}
             active={item.id === (chatMode === "user" ? selectedUserId : selectedGroupId) && chatMode === item.kind}
             pinned={pinnedChats.has(item.id)}

@@ -1,7 +1,7 @@
 import { Dispatch, SetStateAction, MutableRefObject } from "react";
 import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
-import { playMessageSentSound } from "../lib/callSounds";
+import { playMessageSentSound } from "../lib/sendSound";
 import { MAX_LOCATION_ACCURACY_M } from "../lib/location";
 import { GroupMessage, Message, ChatMode, MessageType, PendingAttachment, UploadResponse, PublicUser } from "../types";
 import { readAxiosMessage } from "../utils/formatters";
@@ -127,7 +127,6 @@ export function useSendMessage({
           );
         }
         setEditingMessage(null);
-        setMessageText("");
         toast.success("Xabar tahrirlandi");
       } catch (err) {
         toast.error(readAxiosMessage(err, "Xabarni tahrirlab bo'lmadi."));

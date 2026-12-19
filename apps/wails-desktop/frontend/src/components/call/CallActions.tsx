@@ -1,4 +1,4 @@
-import { Call, Setting4, Flash, SidebarRight } from "iconsax-react";
+import { CallSlash, Call, Setting4, Flash, SidebarRight } from "iconsax-react";
 import { MutableRefObject, Dispatch, SetStateAction, RefObject } from "react";
 import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
@@ -193,8 +193,10 @@ export function CallActions({
           onClick={() => {
             stopCall(false);
           }}
+          title="Qo'ng'iroqni tugatish"
+          aria-label="Qo'ng'iroqni tugatish"
         >
-          Tugatish
+          <CallSlash size={20} color="currentColor" variant="Bold" />
         </button>
       )}
       <button

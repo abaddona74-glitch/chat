@@ -123,6 +123,9 @@
   line-height: 1.2;
 }
 
+.user-meta small .draft-label {
+  color: color-mix(in srgb, var(--danger) 62%, var(--text));
+}
 .user-meta small {
   color: var(--muted);
 }

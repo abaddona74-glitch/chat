@@ -4,7 +4,7 @@ import { isImageFile, isVideoFile, parseCallLogMessage } from "./messageUtils";
 const WEEKDAYS = ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"];
 
 /** Message text without mention ids, formatting marks and line breaks. */
-function plainText(text: string): string {
+export function plainText(text: string): string {
   return text
     .replace(/@\[([^\]]+)\]\([^)]+\)/g, "@$1")
     .replace(/\[([^\]]+)\]\(https?:[^)]+\)/g, "$1")

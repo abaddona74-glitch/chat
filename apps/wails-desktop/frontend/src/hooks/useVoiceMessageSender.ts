@@ -1,6 +1,6 @@
 import { Dispatch, SetStateAction, useCallback } from "react";
 import toast from "react-hot-toast";
-import { playMessageSentSound } from "../lib/callSounds";
+import { playMessageSentSound } from "../lib/sendSound";
 import { UploadResponse, ChatMode, MessageType, GroupMessage, Message } from "../types";
 import { readAxiosMessage } from "../utils/formatters";
 

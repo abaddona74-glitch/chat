@@ -7,6 +7,9 @@ import {
   ExportSquare,
   Maximize4,
   ReceiveSquare,
+  Share,
+  Subtitle,
+  TickCircle,
   VolumeCross,
   VolumeHigh,
 } from "iconsax-react";
@@ -23,6 +26,10 @@ import { YouTubeStage } from "./YouTubeStage";
 
 const RATES = [1, 1.25, 1.5, 2, 0.5];
 
+const CAPTION_KEY = "media_captions";
+
+export type CaptionTrack = { languageCode: string; displayName: string };
+
 export type StageState = {
   playing: boolean;
   /** Waiting for data: show the spinner. */
@@ -33,6 +40,10 @@ export type StageState = {
   error: string | null;
   /** The embed shows its own controls, so ours are hidden. */
   native: boolean;
+  /** Subtitles the video offers; empty when it has none. */
+  captions: CaptionTrack[];
+  /** We see the pointer move over the picture, so the controls can hide and come back. */
+  pointer: boolean;
 };
 
 export type StageEngine = {
@@ -41,6 +52,7 @@ export type StageEngine = {
   volume: (volume: number) => void;
   rate: (rate: number) => void;
   pip?: () => void;
+  caption?: (track: CaptionTrack | null) => void;
 };
 
 export type StageProps<M> = {
@@ -130,6 +142,8 @@ function Viewer({ media }: { media: ViewerMedia }) {
     ratio: media.ratio ?? 16 / 9,
     error: null,
     native: false,
+    captions: [],
+    pointer: media.kind === "video",
   });
   const [volume, setVolume] = useMediaVolume();
   const [lastVolume, setLastVolume] = useState(volume || 1);
@@ -137,6 +151,47 @@ function Viewer({ media }: { media: ViewerMedia }) {
   const [fullscreen, setFullscreen] = useState(false);
   const [pip, setPip] = useState(false);
   const [idle, setIdle] = useState(false);
+  // "" = off, otherwise the language last chosen; kept for the next video.
+  const [captionLang, setCaptionLang] = useState(() => localStorage.getItem(CAPTION_KEY) ?? "");
+  const [captionMenu, setCaptionMenu] = useState(false);
+  const captionRef = useRef<HTMLDivElement>(null);
+  const captionOn =
+    captionLang === ""
+      ? null
+      : (state.captions.find((t) => t.languageCode === captionLang) ??
+        state.captions.find((t) => t.languageCode.startsWith("en")) ??
+        state.captions[0] ??
+        null);
+  const chooseCaption = (track: CaptionTrack | null) => {
+    const lang = track?.languageCode ?? "";
+    setCaptionLang(lang);
+    localStorage.setItem(CAPTION_KEY, lang);
+    setCaptionMenu(false);
+    // Space should pause again, not press the subtitle button.
+    rootRef.current?.focus();
+  };
+  const toggleCaption = () => {
+    if (!state.captions.length) return;
+    chooseCaption(
+      captionOn
+        ? null
+        : (state.captions.find((t) => t.languageCode.startsWith("uz")) ??
+            state.captions.find((t) => t.languageCode.startsWith("en")) ??
+            state.captions[0]),
+    );
+  };
+  const captionCode = captionOn?.languageCode;
+  useEffect(() => {
+    if (state.captions.length) engine.current?.caption?.(captionOn);
+  }, [state.captions, captionCode]);
+  useEffect(() => {
+    if (!captionMenu) return;
+    const close = (e: PointerEvent) => {
+      if (!captionRef.current?.contains(e.target as Node)) setCaptionMenu(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [captionMenu]);
 
   const onState = useCallback(
     (patch: Partial<StageState>) => setState((prev) => ({ ...prev, ...patch })),
@@ -201,10 +256,11 @@ function Viewer({ media }: { media: ViewerMedia }) {
   const onKey = (e: KeyboardEvent) => {
     if (pip || e.ctrlKey || e.metaKey || e.altKey) return;
     const actions: Record<string, () => void> = {
-      Escape: () => (fullscreen ? changeFullscreen(false) : closeMediaViewer()),
+      Escape: () => (captionMenu ? setCaptionMenu(false) : fullscreen ? changeFullscreen(false) : closeMediaViewer()),
       " ": () => engine.current?.toggle(),
       f: () => changeFullscreen(!fullscreen),
       m: toggleMute,
+      c: toggleCaption,
       ArrowLeft: () => seek(state.currentTime - 5),
       ArrowRight: () => seek(state.currentTime + 5),
       ArrowUp: () => changeVolume(Math.min(1, volume + 0.1)),
@@ -225,12 +281,11 @@ function Viewer({ media }: { media: ViewerMedia }) {
     return () => window.removeEventListener("keydown", handler, { capture: true });
   }, []);
 
-  // Pointer moves over an embed are invisible to us, so only files auto-hide.
-  const canIdle = media.kind === "video" && state.playing;
+  const canIdle = state.playing && state.pointer && !captionMenu;
   const wake = () => {
     setIdle(false);
     window.clearTimeout(hideTimer.current);
-    if (canIdle) hideTimer.current = window.setTimeout(() => setIdle(true), 2500);
+    if (canIdle) hideTimer.current = window.setTimeout(() => setIdle(true), 2000);
   };
   useEffect(() => {
     wake();
@@ -240,6 +295,15 @@ function Viewer({ media }: { media: ViewerMedia }) {
   const known = Number.isFinite(state.duration) && state.duration > 0;
   const started = state.currentTime > 0 || (state.playing && !state.loading);
   const stage = { engine, volume, onState };
+
+  const share = async () => {
+    try {
+      await navigator.clipboard.writeText(media.pageUrl!);
+      toast.success("Havola nusxalandi");
+    } catch {
+      toast.error("Havolani nusxalab bo'lmadi");
+    }
+  };
 
   const save = async () => {
     if (media.kind !== "video") return;
@@ -355,6 +419,41 @@ function Viewer({ media }: { media: ViewerMedia }) {
               <PlayIcon playing={state.playing} size={26} />
             </button>
             <div className="mv-side end">
+              {state.captions.length > 0 && (
+                <div className="mv-cc" ref={captionRef}>
+                  <button
+                    type="button"
+                    className={`mp-btn${captionOn ? " on" : ""}`}
+                    onClick={() =>
+                      state.captions.length > 1 ? setCaptionMenu(!captionMenu) : toggleCaption()
+                    }
+                    aria-label="Subtitr"
+                    aria-pressed={captionOn !== null}
+                    title="Subtitr (C)"
+                  >
+                    <Subtitle size={19} variant={captionOn ? "Bold" : "Linear"} color="currentColor" />
+                  </button>
+                  {captionMenu && (
+                    <div className="mv-cc-menu" role="menu">
+                      {[null, ...state.captions].map((track, i) => {
+                        const on = (track?.languageCode ?? null) === (captionCode ?? null);
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={on}
+                            onClick={() => chooseCaption(track)}
+                          >
+                            <span>{track ? track.displayName : "O'chirilgan"}</span>
+                            {on && <TickCircle size={16} variant="Linear" color="currentColor" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
               <button
                 type="button"
                 className="mp-btn mv-rate"
@@ -418,18 +517,29 @@ function Viewer({ media }: { media: ViewerMedia }) {
 
       <div className="mv-actions">
         {media.pageUrl ? (
-          <button
-            type="button"
-            className="mp-btn"
-            onClick={() => {
-              OpenMiniBrowser(media.pageUrl!);
-              closeMediaViewer();
-            }}
-            aria-label="Brauzerda ochish"
-            title="Brauzerda ochish"
-          >
-            <ExportSquare size={20} variant="Linear" color="currentColor" />
-          </button>
+          <>
+            <button
+              type="button"
+              className="mp-btn"
+              onClick={share}
+              aria-label="Havolani nusxalash"
+              title="Havolani nusxalash"
+            >
+              <Share size={20} variant="Linear" color="currentColor" />
+            </button>
+            <button
+              type="button"
+              className="mp-btn"
+              onClick={() => {
+                OpenMiniBrowser(media.pageUrl!);
+                closeMediaViewer();
+              }}
+              aria-label="Brauzerda ochish"
+              title="Brauzerda ochish"
+            >
+              <ExportSquare size={20} variant="Linear" color="currentColor" />
+            </button>
+          </>
         ) : (
           <button
             type="button"

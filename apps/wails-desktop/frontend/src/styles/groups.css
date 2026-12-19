@@ -133,128 +133,150 @@
   border-color: var(--accent);
 }
 
+/* ═══ UPDATE DIALOG ═══ */
+
 .update-dialog {
-  width: min(92vw, 560px);
-  max-width: 560px;
+  display: flex;
+  flex-direction: column;
   gap: 18px;
+  width: min(92vw, 420px);
+  max-height: 80vh;
+  padding: 22px;
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
 }
 
 .update-dialog-header {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  text-align: center;
+  gap: 14px;
+}
+
+.update-dialog-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .update-dialog-header h3 {
   margin: 0;
   font-size: 18px;
+  font-weight: 650;
+  line-height: 1.3;
 }
 
-.update-dialog-header p {
-  margin: 0;
-  color: var(--text-muted);
-  line-height: 1.45;
+.update-dialog-versions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.update-dialog-versions strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .update-dialog-notes {
-  font-size: 13px;
+  min-height: 0;
+  margin: 0;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+ul.update-dialog-notes {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+}
+ul.update-dialog-notes li::marker {
+  color: var(--accent-text);
 }
 
 .update-dialog-actions {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.update-dialog-primary-btn,
-.update-dialog-secondary-btn {
-  flex: 0 0 132px;
-  min-height: 58px;
+.update-dialog-install,
+.update-dialog-later {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 0;
   border-radius: 12px;
-  padding: 12px 14px;
+  font: inherit;
   font-size: 14px;
   font-weight: 600;
-  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s;
 }
-
-.update-dialog-secondary-btn {
-  border: 1px solid var(--line);
+.update-dialog-install {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.update-dialog-install:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+.update-dialog-later {
   background: transparent;
   color: var(--text);
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-
-.update-dialog-secondary-btn:hover:not(:disabled) {
+.update-dialog-later:hover {
   background: var(--panel-hover);
-  border-color: var(--accent);
-  color: var(--accent-text);
+}
+.update-dialog-install:focus-visible,
+.update-dialog-later:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
 }
 
-.update-dialog-secondary-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.update-progress-panel {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.update-progress-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.update-progress-head strong {
-  color: var(--text);
-  font-size: 13px;
-}
-
-.update-progress-track {
-  position: relative;
-  height: 12px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--panel-hover);
-  border: 1px solid var(--line);
-}
-
-.update-progress-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: inherit;
-  background: var(--accent);
-  will-change: width;
-}
-
+.update-progress-head,
 .update-progress-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.update-progress-head {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.update-progress-foot {
+  margin-top: 6px;
   color: var(--muted);
+  font-size: 13px;
+}
+.update-progress-foot .update-dialog-later {
+  min-height: 36px;
+  margin-right: -10px;
+  padding: 0 10px;
+  font-size: 13px;
 }
 
-@keyframes update-flow {
-  from {
-    background-position: 0% 50%;
-  }
-
-  to {
-    background-position: 200% 50%;
-  }
+.update-progress-track {
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+.update-progress-track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 0.3s linear;
 }
 
 .group-member-select {

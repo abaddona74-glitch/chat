@@ -135,6 +135,8 @@ import { CallOverlay } from "./components/call/CallOverlay";
 import { IncomingCallBanner } from "./components/call/IncomingCallBanner";
 import { SettingsModal } from "./components/settings/SettingsModal";
 import { DevBridge } from "./components/dev/DevBridge";
+import { groupAlbums } from "./utils/albums";
+import { isImageFile } from "./utils/messageUtils";
 import { RightPanel } from "./components/chat/RightPanel";
 import { BurgerMenu } from "./components/navigation/BurgerMenu";
 import {
@@ -452,6 +454,23 @@ function App() {
     setEditingMessage(null);
   }, [selectedUserId, selectedGroupId, chatMode]);
   const [groupMessages, setGroupMessages] = useState<GroupMessage[]>([]);
+  // Photos of the open chat, for the arrows in the lightbox.
+  const chatImages = useMemo(
+    () =>
+      (chatMode === "group" ? groupMessages : messages).flatMap((m) =>
+        m.type === "FILE" && isImageFile(m) ? [normalizeFileUrl(m.fileUrl) ?? ""] : [],
+      ),
+    [chatMode, groupMessages, messages],
+  );
+  /** The album of the photo whose menu is open. */
+  const menuAlbumIds = useMemo(() => {
+    if (!msgContextMenu) return undefined;
+    const { message, isGroup } = msgContextMenu;
+    const album = groupAlbums<Message | GroupMessage>(isGroup ? groupMessages : messages).find(
+      (row) => row.some((m) => m.id === message.id),
+    );
+    return album && album.length > 1 ? album.map((m) => m.id) : undefined;
+  }, [msgContextMenu, groupMessages, messages]);
   const [isLoadingGroupMessages, setIsLoadingGroupMessages] = useState(false);
   const [groupTypingUserId, setGroupTypingUserId] = useState<string | null>(
     null,
@@ -887,6 +906,7 @@ function App() {
     composerDragActive,
     setComposerDragActive,
     uploadFile,
+    uploadFiles,
   } = useAttachments({
     setSelectedFile,
     setVoiceBlob,
@@ -933,11 +953,10 @@ function App() {
   // ── NIGHT MODE EFFECT ──
   // (useThemeSettings hook ichiga ko'chirildi)
 
+  const closeUpdateDialog = useCallback(() => setUpdateAvailable(null), [setUpdateAvailable]);
   const updateSpeedLabel = useMemo(() => {
     if (updateSpeedMbps === null) return "";
-    const mbps = Math.max(0, updateSpeedMbps);
-    const mbyte = mbps / 8;
-    return ` · ${mbps.toFixed(2)} Mbit/s (${mbyte.toFixed(2)} MB/s)`;
+    return `${(updateSpeedMbps / 8).toFixed(1)} MB/s`;
   }, [updateSpeedMbps]);
 
   useEffect(() => {
@@ -2382,6 +2401,7 @@ function App() {
     locationLat,
     locationLng,
     uploadFile,
+    uploadFiles,
     voiceBlob,
     voiceDurationSec,
     currentUserIdRef,
@@ -2814,7 +2834,8 @@ function App() {
           updateAvailable
             ? {
               updateAvailable,
-              onClose: () => setUpdateAvailable(null),
+              currentVersion: appVersion,
+              onClose: closeUpdateDialog,
               onInstall: handleUpdateInstall,
               isUpdating,
               updateActionLabel,
@@ -2827,34 +2848,50 @@ function App() {
     );
   }
 
+  const updateDialog = updateAvailable && !isSilentUpdatingRef.current && (
+    <UpdateModal
+      updateAvailable={updateAvailable}
+      currentVersion={appVersion}
+      onClose={closeUpdateDialog}
+      onInstall={handleUpdateInstall}
+      isUpdating={isUpdating}
+      updateActionLabel={updateActionLabel}
+      updateProgress={updateProgress}
+      updateSpeedLabel={updateSpeedLabel}
+    />
+  );
+
   if (!token || !currentUser) {
     return (
-      <AuthScreen
-        token={token}
-        isSessionBootstrapping={isSessionBootstrapping}
-        sessionBootstrapError={sessionBootstrapError}
-        onRetryBootstrap={() => setSessionBootstrapNonce((prev) => prev + 1)}
-        onAuthSuccess={applySession}
-        startGoogleLogin={startGoogleLogin}
-        googleAuthLoading={googleAuthLoading}
-        appVersion={appVersion}
-        onCheckForUpdate={async () => {
-          try {
-            const result: any = await CheckForUpdate();
-            void loadUpdateHistory();
-            if (result?.available) {
-              setUpdateAvailable({
-                newVersion: result.newVersion,
-                notes: result.notes || "",
-              });
-            } else {
-              toast.success("Eng so'nggi versiyadasiz!");
+      <>
+        <AuthScreen
+          token={token}
+          isSessionBootstrapping={isSessionBootstrapping}
+          sessionBootstrapError={sessionBootstrapError}
+          onRetryBootstrap={() => setSessionBootstrapNonce((prev) => prev + 1)}
+          onAuthSuccess={applySession}
+          startGoogleLogin={startGoogleLogin}
+          googleAuthLoading={googleAuthLoading}
+          appVersion={appVersion}
+          onCheckForUpdate={async () => {
+            try {
+              const result: any = await CheckForUpdate();
+              void loadUpdateHistory();
+              if (result?.available) {
+                setUpdateAvailable({
+                  newVersion: result.newVersion,
+                  notes: result.notes || "",
+                });
+              } else {
+                toast.success("Eng so'nggi versiyadasiz!");
+              }
+            } catch {
+              toast.error("Yangilanishni tekshirib bo'lmadi");
             }
-          } catch {
-            toast.error("Yangilanishni tekshirib bo'lmadi");
-          }
-        }}
-      />
+          }}
+        />
+        {updateDialog}
+      </>
     );
   }
 
@@ -3784,18 +3821,19 @@ function App() {
         onReply={handleStartReply}
         onEdit={handleStartEdit}
         currentUserId={currentUser?.id}
-        onForward={(messageId) => {
-          setSelectedMessageIds(new Set([messageId]));
+        albumIds={menuAlbumIds}
+        onForward={(messageIds) => {
+          setSelectedMessageIds(new Set(messageIds));
           setShowForwardModal(true);
         }}
-        onDelete={(message, isGroup) => {
+        onDelete={(message, isGroup, messageIds) => {
           const isMine = message.senderId === currentUser?.id;
           const activePartnerName =
             users.find((u) => u.id === selectedUserId)?.displayName ||
             "suhbatdosh";
           setDeleteModalState({
             isOpen: true,
-            messageIds: [message.id],
+            messageIds,
             canDeleteForEveryone: isMine && !isGroup,
             recipientName: activePartnerName,
             isGroup,
@@ -3914,6 +3952,7 @@ function App() {
         <ImageLightbox
           setLightboxUrl={setLightboxUrl}
           lightboxUrl={lightboxUrl}
+          gallery={chatImages}
         />
       )}
 
@@ -3949,18 +3988,7 @@ function App() {
         onAddMembers={addMembersToGroup}
       />
 
-      {/* ── AUTO-UPDATE DIALOG ── */}
-      {updateAvailable && !isSilentUpdatingRef.current && (
-        <UpdateModal
-          updateAvailable={updateAvailable}
-          onClose={() => setUpdateAvailable(null)}
-          onInstall={handleUpdateInstall}
-          isUpdating={isUpdating}
-          updateActionLabel={updateActionLabel}
-          updateProgress={updateProgress}
-          updateSpeedLabel={updateSpeedLabel}
-        />
-      )}
+      {updateDialog}
 
       {/* ── TELEGRAM STYLE DELETE CONFIRM MODAL ── */}
       <DeleteConfirmModal

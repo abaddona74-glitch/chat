@@ -57,3 +57,27 @@
 .voice-waveform-player.mine .wave-time {
   color: inherit;
 }
+
+.lightbox-arrow {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(10, 18, 26, 0.6);
+  color: #fff;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.lightbox-arrow:hover {
+  background: rgba(10, 18, 26, 0.85);
+}
+.lightbox-arrow.prev {
+  left: 16px;
+}
+.lightbox-arrow.next {
+  right: 16px;
+}

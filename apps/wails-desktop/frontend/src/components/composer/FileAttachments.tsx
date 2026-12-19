@@ -1,4 +1,4 @@
-import { DocumentUpload } from "iconsax-react";
+import { CloseCircle, DocumentUpload } from "iconsax-react";
 import { Dispatch, SetStateAction } from "react";
 import { PendingAttachment, MessageType } from "../../types";
 
@@ -26,42 +26,40 @@ export function FileAttachments({
       {pendingAttachments.length > 0 ? (
         <div className="composer-attachment-list">
           {pendingAttachments.map((item) => (
-            <div key={item.id} className="composer-attachment-item">
+            <div
+              key={item.id}
+              className={`composer-attachment-item${item.previewUrl ? " photo" : ""}`}
+            >
               {item.previewUrl ? (
                 <button
                   className="composer-attachment-preview"
                   type="button"
                   onClick={() => setLightboxUrl(item.previewUrl)}
-                  title="Ko'rish"
+                  aria-label="Rasmni ko'rish"
                 >
-                  <img src={item.previewUrl} alt={item.file.name} />
+                  <img src={item.previewUrl} alt="" />
                 </button>
               ) : (
-                <div className="composer-attachment-preview composer-attachment-file">
-                  <DocumentUpload size="18" variant="Linear" />
-                </div>
+                <>
+                  <DocumentUpload size="18" variant="Linear" color="currentColor" />
+                  <span className="composer-attachment-name" title={item.file.name}>
+                    {item.file.name}
+                  </span>
+                </>
               )}
               <button
-                className="composer-attachment-name"
                 type="button"
-                onClick={() =>
-                  item.previewUrl && setLightboxUrl(item.previewUrl)
-                }
-                title={item.file.name}
-              >
-                {item.file.name}
-              </button>
-              <button
-                className="attach-cancel"
+                className="composer-attachment-remove"
                 onClick={() => removePendingAttachment(item.id)}
+                aria-label={`Olib tashlash: ${item.file.name}`}
               >
-                ✕
+                <CloseCircle size="18" variant="Bold" color="currentColor" />
               </button>
             </div>
           ))}
         </div>
       ) : selectedFile ? (
-        <span>📎 {selectedFile.name}</span>
+        <span>{selectedFile.name}</span>
       ) : (
         <span>Fayl tanlang yoki Ctrl+V bilan rasm qo'ying</span>
       )}
@@ -72,8 +70,10 @@ export function FileAttachments({
           setSelectedFile(null);
           clearPendingAttachments();
         }}
+        title="Hammasini olib tashlash"
+        aria-label="Hammasini olib tashlash"
       >
-        ✕
+        <CloseCircle size="20" variant="Linear" color="currentColor" />
       </button>
     </div>
   );

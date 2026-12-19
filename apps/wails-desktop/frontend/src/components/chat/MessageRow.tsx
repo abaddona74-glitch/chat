@@ -8,6 +8,7 @@ import {
   hasUsableAvatar,
   normalizeFileUrl,
 } from "../../utils/formatters";
+import { PhotoAlbum } from "./PhotoAlbum";
 import { ReadTicks, bubbleClass, renderMessage } from "../../utils/messageUtils";
 
 export type ChatMessage = Message | GroupMessage;
@@ -28,7 +29,11 @@ export type MessageRowActions = {
 };
 
 type MessageRowProps = {
+  /** The newest one when the row is an album. */
   message: ChatMessage;
+  /** Photos sent together; `allReactions` comes only with it. */
+  album?: ChatMessage[];
+  allReactions?: Record<string, Record<string, string[]>>;
   isGroup: boolean;
   currentUserId: string;
   sender?: PublicUser;
@@ -63,8 +68,24 @@ function replyPreview(reply: Partial<ChatMessage>): string {
   return reply.text || "Xabar";
 }
 
+/** Reactions of every photo in the album, shown as the album's own. */
+function albumReactions(
+  album: ChatMessage[],
+  all: Record<string, Record<string, string[]>>,
+): Record<string, string[]> {
+  const merged: Record<string, string[]> = {};
+  for (const { id } of album) {
+    for (const [emoji, userIds] of Object.entries(all[id] ?? {})) {
+      merged[emoji] = [...new Set([...(merged[emoji] ?? []), ...userIds])];
+    }
+  }
+  return merged;
+}
+
 export const MessageRow = memo(function MessageRow({
   message,
+  album,
+  allReactions,
   isGroup,
   currentUserId,
   sender,
@@ -73,10 +94,20 @@ export const MessageRow = memo(function MessageRow({
   avatarBroken,
   isSelectionMode,
   isSelected,
-  reactions,
+  reactions: ownReactions,
   voiceQueue,
   actions,
 }: MessageRowProps) {
+  const reactions = album ? albumReactions(album, allReactions ?? {}) : ownReactions;
+  const react = (emoji: string) => {
+    const has = (id: string, userId?: string) => {
+      const userIds = allReactions?.[id]?.[emoji];
+      return userId ? userIds?.includes(userId) : userIds?.length;
+    };
+    const target =
+      album?.find((m) => has(m.id, currentUserId)) ?? album?.find((m) => has(m.id)) ?? message;
+    actions.react(target.id, emoji);
+  };
   const isMine = message.senderId === currentUserId;
   const groupMessage = isGroup ? (message as GroupMessage) : null;
   const readAt = isGroup ? null : (message as Message).readAt;
@@ -124,7 +155,7 @@ export const MessageRow = memo(function MessageRow({
 
   return (
     <div
-      id={`msg-${message.id}`}
+      id={album ? undefined : `msg-${message.id}`}
       className={`message-row${isGroup ? " in-group" : ""}${isMine ? " mine" : ""}${isSelectionMode ? " selectable" : ""}${isSelected ? " selected" : ""}`}
       onClick={(e) => {
         if (isSelectionMode) actions.select(message.id, e.shiftKey);
@@ -190,13 +221,17 @@ export const MessageRow = memo(function MessageRow({
             </small>
           )}
           {isGroup && quote}
-          {renderMessage(
-            message as Message,
-            actions.openImage,
-            isMine,
-            actions.openMention,
-            voiceQueue,
-            isMine ? "Siz" : senderName,
+          {album ? (
+            <PhotoAlbum photos={album} actions={actions} />
+          ) : (
+            renderMessage(
+              message as Message,
+              actions.openImage,
+              isMine,
+              actions.openMention,
+              voiceQueue,
+              isMine ? "Siz" : senderName,
+            )
           )}
           <time title={timeTitle}>
             {message.editedAt && (
@@ -228,7 +263,7 @@ export const MessageRow = memo(function MessageRow({
                 className={`msg-reaction-badge${userIds.includes(currentUserId) ? " active" : ""}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  actions.react(message.id, emoji);
+                  react(emoji);
                 }}
               >
                 <span>{emoji}</span>

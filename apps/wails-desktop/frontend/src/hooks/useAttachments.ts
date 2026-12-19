@@ -102,22 +102,41 @@ export function useAttachments({
     }
   };
 
-  const uploadFile = async (file: File) => {
-    const formData = new FormData();
-    formData.append("file", file);
-    setUploadProgress(0);
-    const response = await api.post<UploadResponse>("/upload", formData, {
-      onUploadProgress: (progressEvent) => {
-        if (progressEvent.total) {
-          setUploadProgress(
-            Math.round((progressEvent.loaded * 100) / progressEvent.total),
-          );
+  /** Uploads a few at a time, showing one progress for all. Results keep the order of `files`. */
+  const uploadFiles = async (files: File[]): Promise<UploadResponse[]> => {
+    const results: UploadResponse[] = [];
+    const fractions = files.map(() => 0);
+    const totalSize = files.reduce((sum, file) => sum + file.size, 0) || 1;
+    let nextIndex = 0;
+    let failed = false;
+    const worker = async () => {
+      while (nextIndex < files.length && !failed) {
+        const index = nextIndex++;
+        const formData = new FormData();
+        formData.append("file", files[index]);
+        try {
+          const response = await api.post<UploadResponse>("/upload", formData, {
+            onUploadProgress: ({ loaded, total }) => {
+              if (!total) return;
+              fractions[index] = loaded / total;
+              const done = files.reduce((sum, file, i) => sum + file.size * fractions[i], 0);
+              setUploadProgress(Math.round((done * 100) / totalSize));
+            },
+          });
+          results[index] = response.data;
+        } catch (error) {
+          failed = true;
+          throw error;
         }
-      },
-    });
+      }
+    };
     setUploadProgress(0);
-    return response.data;
+    await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
+    setUploadProgress(0);
+    return results;
   };
+
+  const uploadFile = async (file: File) => (await uploadFiles([file]))[0];
 
   return {
     pendingAttachments,
@@ -129,5 +148,6 @@ export function useAttachments({
     composerDragActive,
     setComposerDragActive,
     uploadFile,
+    uploadFiles,
   };
 }

@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useRef, type Dispatch, type SetStateAction } from "react";
 import type { GroupMember, PublicUser } from "../../types";
+import { groupAlbums } from "../../utils/albums";
 import { daySeparatorLabel, normalizeFileUrl } from "../../utils/formatters";
 import {
   MessageRow,
@@ -84,17 +85,23 @@ export function MessageList(props: MessageListProps) {
     return byId;
   }, [users, members]);
 
+  const rows = useMemo(() => groupAlbums(messages), [messages]);
+
   return (
     <>
-      {messages.map((message, idx) => {
-        const prev = messages[idx - 1];
-        const next = messages[idx + 1];
+      {rows.map((row, idx) => {
+        const message = row[row.length - 1];
+        const album = row.length > 1 ? row : undefined;
+        const prev = rows[idx - 1]?.[0];
+        const next = rows[idx + 1]?.[0];
         const dayLabel = daySeparatorLabel(message.createdAt, prev?.createdAt);
         return (
-          <Fragment key={message.id}>
+          <Fragment key={row[0].id}>
             {dayLabel && <div className="day-separator">{dayLabel}</div>}
             <MessageRow
               message={message}
+              album={album}
+              allReactions={album ? props.reactions : undefined}
               isGroup={isGroup}
               currentUserId={currentUserId}
               sender={

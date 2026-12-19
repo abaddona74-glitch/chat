@@ -19,6 +19,58 @@
   animation: msgSlide 0.2s ease;
 }
 
+/* Photos sent together. */
+.message:has(.album) {
+  max-width: min(90%, 560px);
+}
+.album {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 430px;
+  max-width: 100%;
+}
+.album-line {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 3px;
+}
+.album-photo {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: rgba(127, 127, 127, 0.2);
+  color: #fff;
+  cursor: pointer;
+}
+.album-line.n1 > .album-photo { aspect-ratio: 16 / 10; }
+.album-line.n2 > .album-photo { aspect-ratio: 1; }
+.album-line.n3 > .album-photo { aspect-ratio: 3 / 4; }
+.album-line.n4 > .album-photo { aspect-ratio: 2 / 3; }
+.message .bubble .album-photo img {
+  border-radius: 0;
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.album-photo:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+.album-photo.msg-highlighted::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  animation: msgPulseHighlight 2s ease-out;
+}
+
 @keyframes msgSlide {
   from {
     opacity: 0;

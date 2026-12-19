@@ -212,8 +212,10 @@ export interface MessageContextMenuProps {
   ) => void;
   onReply?: (message: Message | GroupMessage, isGroup: boolean) => void;
   onEdit?: (message: Message | GroupMessage, isGroup: boolean) => void;
-  onForward: (messageId: string) => void;
-  onDelete: (message: Message | GroupMessage, isGroup: boolean) => void;
+  /** Set when the message is a photo of an album. */
+  albumIds?: string[];
+  onForward: (messageIds: string[]) => void;
+  onDelete: (message: Message | GroupMessage, isGroup: boolean, messageIds: string[]) => void;
   /** Admins may delete any group message, others only their own. */
   canDeleteAnyGroupMessage: boolean;
   copyImageToClipboard: (url: string) => Promise<void>;
@@ -228,6 +230,7 @@ export function MessageContextMenu({
   onToggleReaction,
   onReply,
   onEdit,
+  albumIds,
   onForward,
   onDelete,
   canDeleteAnyGroupMessage,
@@ -331,12 +334,12 @@ export function MessageContextMenu({
         {/* Forward */}
         <button
           onClick={() => {
-            onForward(msgContextMenu.message.id);
+            onForward(albumIds ?? [msgContextMenu.message.id]);
             onClose();
           }}
         >
           <DirectSend size={16} color="currentColor" />
-          <span>Boshqaga yuborish</span>
+          <span>{albumIds ? "Albomni boshqaga yuborish" : "Boshqaga yuborish"}</span>
         </button>
 
         {/* Reply */}
@@ -428,17 +431,32 @@ export function MessageContextMenu({
         {(!msgContextMenu.isGroup ||
           canDeleteAnyGroupMessage ||
           msgContextMenu.message.senderId === currentUserId) && (
-          <button
-            className="context-menu-danger"
-            onClick={() => {
-              const { message, isGroup } = msgContextMenu;
-              onClose();
-              onDelete(message, isGroup);
-            }}
-          >
-            <Trash size={16} color="currentColor" />
-            <span>Xabarni o'chirish</span>
-          </button>
+          <>
+            <button
+              className="context-menu-danger"
+              onClick={() => {
+                const { message, isGroup } = msgContextMenu;
+                onClose();
+                onDelete(message, isGroup, [message.id]);
+              }}
+            >
+              <Trash size={16} color="currentColor" />
+              <span>{albumIds ? "Shu rasmni o'chirish" : "Xabarni o'chirish"}</span>
+            </button>
+            {albumIds && (
+              <button
+                className="context-menu-danger"
+                onClick={() => {
+                  const { message, isGroup } = msgContextMenu;
+                  onClose();
+                  onDelete(message, isGroup, albumIds);
+                }}
+              >
+                <Trash size={16} color="currentColor" />
+                <span>{`Albomni o'chirish (${albumIds.length})`}</span>
+              </button>
+            )}
+          </>
         )}
       </div>
     </>

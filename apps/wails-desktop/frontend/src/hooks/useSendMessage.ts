@@ -29,6 +29,7 @@ type SendMessageOptions = {
   locationLat: string;
   locationLng: string;
   uploadFile: (file: File) => Promise<UploadResponse>;
+  uploadFiles: (files: File[]) => Promise<UploadResponse[]>;
   voiceBlob: Blob | null;
   voiceDurationSec: number | null;
   currentUserIdRef: MutableRefObject<string>;
@@ -73,6 +74,7 @@ export function useSendMessage({
   locationLat,
   locationLng,
   uploadFile,
+  uploadFiles,
   voiceBlob,
   voiceDurationSec,
   currentUserIdRef,
@@ -210,8 +212,8 @@ export function useSendMessage({
               return;
             }
 
-            for (const file of files) {
-              const uploaded = await uploadFile(file);
+            // All are uploaded first, so the messages go out together and show as an album.
+            for (const uploaded of await uploadFiles(files)) {
               await withSocketAck<GroupMessage>("group:message:send", {
                 groupId: selectedGroupId,
                 type: "FILE",
@@ -357,8 +359,8 @@ export function useSendMessage({
               return;
             }
 
-            for (const file of files) {
-              const uploaded = await uploadFile(file);
+            // All are uploaded first, so the messages go out together and show as an album.
+            for (const uploaded of await uploadFiles(files)) {
               await withSocketAck<Message>("message:send", {
                 recipientId: selectedUserId,
                 type: "FILE",

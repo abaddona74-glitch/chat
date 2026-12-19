@@ -80,8 +80,9 @@ export async function removeFromGroup(io: Server, groupId: string, userId: strin
     const group = await prisma.group.update({ where: { id: groupId }, data: { updatedAt: new Date() } });
     const members = await prisma.groupMember.findMany({ where: { groupId }, select: { userId: true } });
     if (members.length) io.to(rooms(members.map((m) => m.userId))).emit("group:message:new", message);
-    void notifyBotMemberships(group, actorId, [{ userId, from: membership.role, to: null }]);
-    void notifyGroupChange(message, { left: userId });
+    void notifyBotMemberships(group, actorId, [{ userId, from: membership.role, to: null }]).then(() =>
+      notifyGroupChange(message, { left: userId })
+    );
   }
 
   const group = await announceGroup(io, groupId);

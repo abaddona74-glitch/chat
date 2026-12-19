@@ -127,7 +127,7 @@ export async function notifyGroupBots(
 
 type BotMembership = { userId: string; from: GroupRole | null; to: GroupRole | null };
 
-/** Tells bots that they were added, removed or given another role. */
+/** Tells bots that they were added, removed or given another role. Comes before notifyGroupChange, as in Telegram. */
 export async function notifyBotMemberships(
   group: { publicId: number; name: string },
   actorId: string,

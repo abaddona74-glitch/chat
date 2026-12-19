@@ -139,8 +139,7 @@ export function createGroupsRouter(io: Server) {
       group,
       me.id,
       joined.map((userId) => ({ userId, from: null, to: GroupRole.MEMBER }))
-    );
-    void notifyGroupChange(createMsg, { joined });
+    ).then(() => notifyGroupChange(createMsg, { joined }));
 
     return res.status(201).json({ group });
   });
@@ -332,8 +331,7 @@ export function createGroupsRouter(io: Server) {
         group,
         me.id,
         newMemberIds.map((userId) => ({ userId, from: null, to: GroupRole.MEMBER }))
-      );
-      void notifyGroupChange(systemMsg, { joined: newMemberIds });
+      ).then(() => notifyGroupChange(systemMsg, { joined: newMemberIds }));
     }
 
     return res.json({ group });

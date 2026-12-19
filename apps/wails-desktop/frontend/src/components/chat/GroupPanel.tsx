@@ -110,14 +110,26 @@ export function GroupPanel({
   const photo = group.avatarUrl ? normalizeFileUrl(group.avatarUrl) : undefined;
   const pickPhoto = () => photoInputRef.current?.click();
 
-  const memberActions = (userId: string, role: GroupRole, name: string): MenuItem[] => {
+  const memberActions = (userId: string, role: GroupRole, name: string, isBot: boolean): MenuItem[] => {
     if (userId === currentUser?.id || role === "OWNER") return [];
     const items: MenuItem[] = [];
     if (canAssignGroupAdmins) {
       items.push({
         label: role === "ADMIN" ? "Adminlikdan olish" : "Admin qilish",
         icon: <Crown1 size={18} variant="Linear" color="currentColor" />,
-        onSelect: () => void updateGroupMemberRole(userId, role === "ADMIN" ? "MEMBER" : "ADMIN"),
+        onSelect: () => {
+          const promote = role !== "ADMIN";
+          if (
+            promote &&
+            isBot &&
+            !window.confirm(
+              `${name} admin qilinsinmi? U barcha xabarlarni o'qiydi, ularni o'chira oladi va a'zolarni guruhdan chiqara oladi.`,
+            )
+          ) {
+            return;
+          }
+          void updateGroupMemberRole(userId, promote ? "ADMIN" : "MEMBER");
+        },
       });
     }
     if (myGroupRole === "OWNER" || (myGroupRole === "ADMIN" && role === "MEMBER")) {
@@ -226,7 +238,7 @@ export function GroupPanel({
         <ul className="gp-members">
           {members.map(({ id, userId, role, reads, user }) => {
             const name = user?.displayName ?? userId;
-            const actions = memberActions(userId, role, name);
+            const actions = memberActions(userId, role, name, reads !== null);
             return (
               <li key={id}>
                 <button

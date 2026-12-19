@@ -60,7 +60,7 @@ const ADMIN_RIGHTS = {
   can_manage_chat: true,
   can_delete_messages: true,
   can_manage_video_chats: false,
-  can_restrict_members: false,
+  can_restrict_members: true,
   can_promote_members: false,
   can_change_info: false,
   can_invite_users: false,

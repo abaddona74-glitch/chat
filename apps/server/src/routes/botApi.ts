@@ -535,6 +535,33 @@ export function createBotApiRouter(io: Server) {
     return prisma.groupMember.count({ where: { groupId: (await openGroup(call)).id } });
   }
 
+  /**
+   * Only an admin of the group can bring someone in, so whoever is removed stays out until then:
+   * there is no list of the banned to keep, and nothing to undo in unbanChatMember.
+   */
+  async function banChatMember(call: Call) {
+    const group = await openGroup(call);
+    const { user_id: publicId } = parse(z.object({ user_id: id }), call.params);
+    const [me, target] = await Promise.all([
+      prisma.groupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: call.bot.id } } }),
+      prisma.groupMember.findFirst({ where: { groupId: group.id, user: { publicId } } })
+    ]);
+    if (me?.role !== GroupRole.ADMIN) throw badRequest("not enough rights to restrict/unrestrict chat member");
+    if (!target) throw badRequest("user not found");
+    if (target.userId === call.bot.id) throw badRequest("can't restrict self");
+    if (target.role === GroupRole.OWNER) throw badRequest("can't remove chat owner");
+    if (target.role === GroupRole.ADMIN) throw badRequest("user is an administrator of the chat");
+    checkRate(call.bot.id, group.id);
+    await removeFromGroup(io, group.id, target.userId, call.bot.id);
+    return true;
+  }
+
+  async function unbanChatMember(call: Call) {
+    await openGroup(call);
+    parse(z.object({ user_id: id }), call.params);
+    return true;
+  }
+
   async function leaveChat(call: Call) {
     await removeFromGroup(io, (await openGroup(call)).id, call.bot.id, call.bot.id);
     return true;
@@ -562,6 +589,9 @@ export function createBotApiRouter(io: Server) {
     getchatadministrators: getChatAdministrators,
     getchatmembercount: getChatMemberCount,
     leavechat: leaveChat,
+    banchatmember: banChatMember,
+    kickchatmember: banChatMember,
+    unbanchatmember: unbanChatMember,
     editmessagetext: edit("text"),
     editmessagecaption: edit("caption"),
     editmessagereplymarkup: edit("reply_markup"),

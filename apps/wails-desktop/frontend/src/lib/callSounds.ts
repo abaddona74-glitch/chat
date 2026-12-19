@@ -13,7 +13,7 @@ const DIAL_TONE_SOURCE_KEY = "dialtone_source_url";
 const DIAL_TONE_LABEL_KEY = "dialtone_source_label";
 
 export const DEFAULT_RINGTONE_URL = `${API_URL}/uploads/ringtones/ringtone.mp3`;
-const DEFAULT_DIAL_TONE_LABEL = "Default dial tone";
+const DEFAULT_DIAL_TONE_LABEL = "Standart ovoz";
 
 let audioCtx: AudioContext | null = null;
 let ringtoneInterval: ReturnType<typeof setInterval> | null = null;

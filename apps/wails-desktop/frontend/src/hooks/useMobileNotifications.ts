@@ -48,8 +48,8 @@ export function useMobileNotifications({
           {
             id: MOBILE_CALL_ACTION_TYPE_ID,
             actions: [
-              { id: MOBILE_CALL_ACCEPT_ACTION_ID, title: "Accept" },
-              { id: MOBILE_CALL_DECLINE_ACTION_ID, title: "Deny" },
+              { id: MOBILE_CALL_ACCEPT_ACTION_ID, title: "Javob berish" },
+              { id: MOBILE_CALL_DECLINE_ACTION_ID, title: "Rad etish" },
             ],
           },
         ],
@@ -57,8 +57,8 @@ export function useMobileNotifications({
 
       await LocalNotifications.createChannel({
         id: MOBILE_CALL_CHANNEL_ID,
-        name: "Incoming Calls",
-        description: "Incoming call alerts",
+        name: "Kiruvchi qo'ng'iroqlar",
+        description: "Kiruvchi qo'ng'iroq bildirishnomalari",
         importance: 5,
         visibility: 1,
         vibration: true,
@@ -67,8 +67,8 @@ export function useMobileNotifications({
 
       await LocalNotifications.createChannel({
         id: MOBILE_MESSAGE_CHANNEL_ID,
-        name: "Messages",
-        description: "New message alerts",
+        name: "Xabarlar",
+        description: "Yangi xabar bildirishnomalari",
         importance: 4,
         visibility: 1,
         vibration: true,
@@ -76,8 +76,8 @@ export function useMobileNotifications({
 
       await LocalNotifications.createChannel({
         id: MOBILE_UPDATE_CHANNEL_ID,
-        name: "Updates",
-        description: "App update alerts",
+        name: "Yangilanishlar",
+        description: "Ilova yangilanishi bildirishnomalari",
         importance: 5,
         visibility: 1,
         vibration: true,

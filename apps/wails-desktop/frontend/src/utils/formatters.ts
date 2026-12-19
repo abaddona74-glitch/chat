@@ -94,9 +94,31 @@ export function shiftHexColor(hex: string, offset: number): string {
   return `#${toHex(rgb.r + offset)}${toHex(rgb.g + offset)}${toHex(rgb.b + offset)}`;
 }
 
+/** White on an accent fill, or near-black when white would fall below 4.5:1. */
+export function readableOn(hex: string): "#ffffff" | "#0b1014" {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return "#ffffff";
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const lum = 0.2126 * lin(rgb.r) + 0.7152 * lin(rgb.g) + 0.0722 * lin(rgb.b);
+  return 1.05 / (lum + 0.05) >= 4.5 ? "#ffffff" : "#0b1014";
+}
+
 export function computeDarkBubbleMine(accentHex: string, layoutHex?: string): string {
   const clean = (hex: string) => (hex.startsWith("#") ? hex : `#${hex}`);
   const accent = clean(accentHex || "#0088cc").toLowerCase();
+  const layRgb = (layoutHex ? hexToRgb(layoutHex) : null) || { r: 23, g: 33, b: 43 };
+  // The presets below are dark; light themes have dark text and need the light blend.
+  const isLight = layRgb.r * 0.299 + layRgb.g * 0.587 + layRgb.b * 0.114 > 140;
+  const rgb = hexToRgb(accent);
+  const blend = (c: number, bg: number) => Math.max(0, Math.min(255, Math.round(c * 0.4 + bg * 0.6)));
+  const toHex = (v: number) => v.toString(16).padStart(2, "0");
+  const mixed = rgb
+    ? `#${toHex(blend(rgb.r, layRgb.r))}${toHex(blend(rgb.g, layRgb.g))}${toHex(blend(rgb.b, layRgb.b))}`
+    : null;
+  if (isLight && mixed) return mixed;
   // Classic Telegram / Dark Slate Blue presets:
   if (
     accent === "#0088cc" ||
@@ -120,14 +142,8 @@ export function computeDarkBubbleMine(accentHex: string, layoutHex?: string): st
     return "#52261e";
   }
 
-  const rgb = hexToRgb(accent);
-  const layRgb = (layoutHex ? hexToRgb(layoutHex) : null) || { r: 23, g: 33, b: 43 };
-  if (!rgb) return "#2b5278";
-
-  // Blend 40% accent with 60% dark layout background to ensure soft, comfortable contrast
-  const blend = (c: number, bg: number) => Math.max(0, Math.min(255, Math.round(c * 0.4 + bg * 0.6)));
-  const toHex = (v: number) => v.toString(16).padStart(2, "0");
-  return `#${toHex(blend(rgb.r, layRgb.r))}${toHex(blend(rgb.g, layRgb.g))}${toHex(blend(rgb.b, layRgb.b))}`;
+  // 40% accent over 60% layout keeps the contrast soft
+  return mixed ?? "#2b5278";
 }
 
 export function formatCallDuration(sec: number): string {
@@ -172,12 +188,12 @@ export function normalizeLegacyCallLogText(text: string): string {
 
 export function formatLastSeen(lastSeenAt?: string | null): string {
   if (!lastSeenAt) {
-    return "offline";
+    return "oflayn";
   }
 
   const seenAt = new Date(lastSeenAt);
   if (Number.isNaN(seenAt.getTime())) {
-    return "offline";
+    return "oflayn";
   }
 
   const now = new Date();
@@ -199,11 +215,15 @@ export function formatLastSeen(lastSeenAt?: string | null): string {
     return time;
   }
 
-  const relativeDay = new Intl.RelativeTimeFormat("en", {
-    numeric: "auto",
-  }).format(-dayDiff, "day");
+  const relativeDay = dayDiff === 0 ? "bugun" : dayDiff === 1 ? "kecha" : `${dayDiff} kun oldin`;
   return `${relativeDay} ${time}`;
 }
+
+const WEEKDAYS = ["Yakshanba", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"];
+const MONTHS = [
+  "yanvar", "fevral", "mart", "aprel", "may", "iyun",
+  "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr",
+];
 
 /** Heading shown above the first message of each day; null when the day hasn't changed. */
 export function daySeparatorLabel(current: string, previous?: string | null): string | null {
@@ -216,17 +236,14 @@ export function daySeparatorLabel(current: string, previous?: string | null): st
       new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) /
       86400000,
   );
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days > 1 && days < 7) return d.toLocaleDateString("en", { weekday: "long" });
-  return d.toLocaleDateString("en", {
-    day: "numeric",
-    month: "long",
-    ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-  });
+  if (days === 0) return "Bugun";
+  if (days === 1) return "Kecha";
+  if (days > 1 && days < 7) return WEEKDAYS[d.getDay()];
+  const dayMonth = `${d.getDate()}-${MONTHS[d.getMonth()]}`;
+  return d.getFullYear() === now.getFullYear() ? dayMonth : `${dayMonth}, ${d.getFullYear()}`;
 }
 
-const AVATAR_TINTS = ["#1c7fc0", "#b0563f", "#2d8a6a", "#7a5fd0", "#b8437a", "#4f5bd5", "#0e7490"];
+const AVATAR_TINTS = ["#1a76b3", "#b0563f", "#27795d", "#7a5fd0", "#b8437a", "#4f5bd5", "#0e7490"];
 
 /** Stable avatar colour for people without a photo. */
 export function avatarTint(id?: string | null): string {

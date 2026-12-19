@@ -291,7 +291,7 @@ export function useChatSocketHandlers({
           }
           const senderName =
             usersRef.current.find((item) => item.id === message.senderId)
-              ?.displayName ?? "New message";
+              ?.displayName ?? "Yangi xabar";
           const body = buildMessagePreview(message);
           await notifyIncoming(senderName, body, {
             chatMode: "user",

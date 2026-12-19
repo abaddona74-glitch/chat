@@ -25,7 +25,7 @@
 }
 
 .sidebar-tab.active {
-  color: var(--accent);
+  color: var(--accent-text);
   border-bottom-color: var(--accent);
 }
 
@@ -191,7 +191,7 @@
 .update-dialog-secondary-btn:hover:not(:disabled) {
   background: var(--panel-hover);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .update-dialog-secondary-btn:disabled {

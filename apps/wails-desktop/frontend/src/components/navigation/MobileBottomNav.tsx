@@ -18,35 +18,35 @@ export function MobileBottomNav({
   return (
     <nav
       className={`mobile-bottom-nav${leftOpen || isMobileChatOpen ? " hidden" : ""}`}
-      aria-label="Mobile Navigation"
+      aria-label="Asosiy menyu"
     >
       <button
         className={`mobile-bottom-nav-btn${mobileBottomTab === "chats" ? " active" : ""}`}
         onClick={() => setMobileBottomTab("chats")}
       >
         <MessageText size="22" variant={mobileBottomTab === "chats" ? "Bold" : "Linear"} color="currentColor" />
-        <span>Chats</span>
+        <span>Suhbatlar</span>
       </button>
       <button
         className={`mobile-bottom-nav-btn${mobileBottomTab === "groups" ? " active" : ""}`}
         onClick={() => setMobileBottomTab("groups")}
       >
         <People size="22" variant={mobileBottomTab === "groups" ? "Bold" : "Linear"} color="currentColor" />
-        <span>Groups</span>
+        <span>Guruhlar</span>
       </button>
       <button
         className={`mobile-bottom-nav-btn${mobileBottomTab === "settings" ? " active" : ""}`}
         onClick={() => setMobileBottomTab("settings")}
       >
         <Setting2 size="22" variant={mobileBottomTab === "settings" ? "Bold" : "Linear"} color="currentColor" />
-        <span>Settings</span>
+        <span>Sozlamalar</span>
       </button>
       <button
         className={`mobile-bottom-nav-btn${mobileBottomTab === "profile" ? " active" : ""}`}
         onClick={() => setMobileBottomTab("profile")}
       >
         <User size="22" variant={mobileBottomTab === "profile" ? "Bold" : "Linear"} color="currentColor" />
-        <span>Profile</span>
+        <span>Profil</span>
       </button>
     </nav>
   );

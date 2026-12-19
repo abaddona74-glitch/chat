@@ -27,7 +27,7 @@ export function VideoMessagePlayer({
     <button
       type="button"
       className="video-thumb"
-      aria-label={`Play ${fileName ?? "video"}`}
+      aria-label={`Ijro etish: ${fileName ?? "video"}`}
       // Very wide or tall clips are cropped here; the viewer shows them whole.
       style={{ "--ratio": Math.max(0.5, Math.min(2.2, ratio ?? 16 / 9)) } as CSSProperties}
       onClick={() =>

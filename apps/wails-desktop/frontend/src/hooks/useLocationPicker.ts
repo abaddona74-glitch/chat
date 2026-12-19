@@ -19,7 +19,7 @@ export function useLocationPicker({
   const handleGetLocation = () => {
     setMessageType("LOCATION");
     setLocationAccuracy(null);
-    toast("Detecting location...");
+    toast("Joylashuv aniqlanmoqda...");
 
     const applyDetectedLocation = (
       lat: number,
@@ -32,7 +32,7 @@ export function useLocationPicker({
         accuracy > MAX_LOCATION_ACCURACY_M
       ) {
         toast.error(
-          `Location accuracy is too low (~${Math.round(accuracy)}m). Move to open area and try again.`,
+          `Joylashuv aniqligi past (~${Math.round(accuracy)} m). Ochiq joyga chiqib, qayta urinib ko'ring.`,
         );
         return false;
       }
@@ -46,9 +46,9 @@ export function useLocationPicker({
       );
       const accuracyText =
         typeof accuracy === "number" && Number.isFinite(accuracy)
-          ? ` (accuracy: ~${Math.round(accuracy)}m)`
+          ? ` (aniqlik: ~${Math.round(accuracy)} m)`
           : "";
-      toast.success(`Location detected!${accuracyText}`);
+      toast.success(`Joylashuv aniqlandi!${accuracyText}`);
       return true;
     };
 
@@ -85,20 +85,20 @@ export function useLocationPicker({
               )
             ) {
               toast.error(
-                "Could not detect precise location. Check GPS/location settings and try again.",
+                "Aniq joylashuv topilmadi. GPS sozlamasini tekshirib, qayta urinib ko'ring.",
               );
             }
           },
           () => {
             toast.error(
-              "Location not detected. Enable device location and try again.",
+              "Joylashuv aniqlanmadi. Qurilmada joylashuvni yoqib, qayta urinib ko'ring.",
             );
             setMessageType("TEXT");
           },
           { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
         );
       } else {
-        toast.error("Geolocation is not available on this device.");
+        toast.error("Bu qurilmada joylashuvni aniqlab bo'lmaydi.");
         setMessageType("TEXT");
       }
     };

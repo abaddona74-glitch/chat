@@ -63,7 +63,7 @@ export function useCallMicMute({
       }
     }
 
-    toast(nextMuted ? "Mic muted" : "Mic unmuted");
+    toast(nextMuted ? "Mikrofon o'chirildi" : "Mikrofon yoqildi");
   }, []);
 
   return {

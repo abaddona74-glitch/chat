@@ -28,16 +28,16 @@ export type DirectCallEndPayload = {
 export function getCallEndToastText(reason?: string) {
   switch (reason) {
     case "declined":
-      return "Call declined.";
+      return "Qo'ng'iroq rad etildi.";
     case "busy":
-      return "User is busy in another call.";
+      return "Suhbatdosh boshqa qo'ng'iroqda band.";
     case "window-unload":
-      return "Call ended (app closed).";
+      return "Qo'ng'iroq tugadi: ilova yopildi.";
     case "peer-disconnected":
-      return "Call ended (peer disconnected).";
+      return "Qo'ng'iroq tugadi: suhbatdosh uzildi.";
     case "update_restart":
       return "Suhbatdosh ilovasini yangilamoqda. Qayta ulanadi...";
     default:
-      return "Call ended.";
+      return "Qo'ng'iroq tugadi.";
   }
 }

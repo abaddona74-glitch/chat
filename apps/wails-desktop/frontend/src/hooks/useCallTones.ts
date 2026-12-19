@@ -32,7 +32,7 @@ export function useCallTones({
       const safeUrl = setRingtoneSource(sourceUrl, label);
       setRingtoneUrl(safeUrl);
       setRingtoneLabel(label);
-      toast.success("Ringtone applied");
+      toast.success("Qo'ng'iroq ovozi qo'yildi");
     },
     [],
   );
@@ -42,33 +42,33 @@ export function useCallTones({
       const safeUrl = setDialToneSource(sourceUrl, label);
       setDialToneUrl(safeUrl);
       setDialToneLabel(label);
-      toast.success("Outgoing tone applied");
+      toast.success("Chiquvchi qo'ng'iroq ovozi qo'yildi");
     },
     [],
   );
 
   const useServerRingtone = useCallback(async () => {
     await SaveFileFromURL(DEFAULT_RINGTONE_URL, "ringtone.mp3");
-    applyRingtoneSource(DEFAULT_RINGTONE_URL, "Server ringtone");
+    applyRingtoneSource(DEFAULT_RINGTONE_URL, "Serverdagi ovoz");
   }, [applyRingtoneSource]);
 
   const resetCustomRingtone = useCallback(() => {
     resetRingtoneSource();
     setRingtoneUrl(DEFAULT_RINGTONE_URL);
-    setRingtoneLabel("Server ringtone");
-    toast.success("Server ringtone restored");
+    setRingtoneLabel("Serverdagi ovoz");
+    toast.success("Serverdagi qo'ng'iroq ovozi qaytarildi");
   }, []);
 
   const resetCustomDialTone = useCallback(() => {
     resetDialToneSource();
     setDialToneUrl("");
-    setDialToneLabel("Default dial tone");
-    toast.success("Default outgoing tone restored");
+    setDialToneLabel("Standart ovoz");
+    toast.success("Standart chiquvchi ovoz qaytarildi");
   }, []);
 
   const handleRingtoneUpload = async (file: File) => {
     if (!file.type.startsWith("audio/")) {
-      toast.error("Audio file tanlang");
+      toast.error("Audio fayl tanlang");
       return;
     }
     setRingtoneUploading(true);
@@ -77,7 +77,7 @@ export function useCallTones({
       applyRingtoneSource(uploaded.url, uploaded.fileName || file.name);
     } catch (error) {
       console.error("Ringtone upload failed:", error);
-      toast.error("Ringtone upload bo'lmadi");
+      toast.error("Qo'ng'iroq ovozini yuklab bo'lmadi");
     } finally {
       setRingtoneUploading(false);
     }
@@ -85,7 +85,7 @@ export function useCallTones({
 
   const handleDialToneUpload = async (file: File) => {
     if (!file.type.startsWith("audio/")) {
-      toast.error("Audio file tanlang");
+      toast.error("Audio fayl tanlang");
       return;
     }
     setDialToneUploading(true);
@@ -94,7 +94,7 @@ export function useCallTones({
       applyDialToneSource(uploaded.url, uploaded.fileName || file.name);
     } catch (error) {
       console.error("Dial tone upload failed:", error);
-      toast.error("Outgoing tone upload bo'lmadi");
+      toast.error("Chiquvchi ovozni yuklab bo'lmadi");
     } finally {
       setDialToneUploading(false);
     }

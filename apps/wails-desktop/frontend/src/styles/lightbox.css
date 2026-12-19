@@ -55,5 +55,5 @@
 /* ═══ WAVEFORM MINE VARIANT ═══ */
 
 .voice-waveform-player.mine .wave-time {
-  color: #fff;
+  color: inherit;
 }

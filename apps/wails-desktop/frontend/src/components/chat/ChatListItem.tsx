@@ -81,7 +81,7 @@ function subtitleOf(
   const { user } = item;
   if (lastMessage) return chatPreview(lastMessage, currentUserId);
   if (!user.isOnline) return formatLastSeen(user.lastSeenAt);
-  return user.statusText ? `online • ${user.statusText}` : "online";
+  return user.statusText ? `onlayn • ${user.statusText}` : "onlayn";
 }
 
 /** One row of the sidebar: a direct chat or a group. */

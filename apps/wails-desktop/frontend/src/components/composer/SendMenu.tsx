@@ -34,7 +34,7 @@ export function SendMenu({
       >
         <span style={{ fontSize: 16 }}>⏱️</span>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <strong style={{ fontSize: 13 }}>Timer / Delay yuborish</strong>
+          <strong style={{ fontSize: 13 }}>Vaqtini belgilab yuborish</strong>
           <span style={{ fontSize: 11, opacity: 0.7 }}>
             Belgilangan vaqtda jo'natish
           </span>

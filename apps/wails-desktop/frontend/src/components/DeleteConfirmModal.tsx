@@ -187,7 +187,7 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
             style={{
               background: "transparent",
               border: "none",
-              color: "var(--accent, #e57373)",
+              color: "var(--accent-text)",
               fontSize: 14,
               fontWeight: 600,
               cursor: "pointer",
@@ -213,7 +213,7 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
             style={{
               background: "transparent",
               border: "none",
-              color: "var(--accent, #e57373)",
+              color: "var(--accent-text)",
               fontSize: 14,
               fontWeight: 600,
               cursor: "pointer",

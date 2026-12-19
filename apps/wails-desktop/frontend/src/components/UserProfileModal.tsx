@@ -84,7 +84,7 @@ export function UserProfileModal({
         aria-label={user.displayName}
         onClick={(e) => e.stopPropagation()}
       >
-        <button type="button" className="st-close" onClick={onClose} aria-label="Close">
+        <button type="button" className="st-close" onClick={onClose} aria-label="Yopish">
           <CloseCircle size={21} variant="Linear" color="currentColor" />
         </button>
         <div className="pf-body">
@@ -94,7 +94,7 @@ export function UserProfileModal({
                 type="button"
                 className="pf-avatar"
                 onClick={() => onOpenLightbox?.(avatarUrl)}
-                aria-label="Open photo"
+                aria-label="Rasmni ochish"
               >
                 <img src={avatarUrl} alt="" onError={() => onAvatarError(user.id)} />
               </button>
@@ -103,7 +103,7 @@ export function UserProfileModal({
             )}
             <strong>{user.displayName}</strong>
             <span className={user.isOnline ? "online" : undefined}>
-              {user.isOnline ? "Online" : formatLastSeen(user.lastSeenAt)}
+              {user.isOnline ? "onlayn" : formatLastSeen(user.lastSeenAt)}
             </span>
             {(user.statusText || user.statusEmoji) && (
               <p>
@@ -122,7 +122,7 @@ export function UserProfileModal({
               }}
             >
               <Message size={18} variant="Linear" color="currentColor" />
-              Message
+              Xabar yozish
             </button>
             {onCall && (
               <button
@@ -134,14 +134,14 @@ export function UserProfileModal({
                 }}
               >
                 <Call size={18} variant="Linear" color="currentColor" />
-                Call
+                Qo'ng'iroq
               </button>
             )}
           </div>
 
           {user.username && (
             <Group>
-              <Row label={`@${user.username}`} hint="Username">
+              <Row label={`@${user.username}`} hint="Foydalanuvchi nomi">
                 <CopyButton text={`@${user.username}`} />
               </Row>
             </Group>

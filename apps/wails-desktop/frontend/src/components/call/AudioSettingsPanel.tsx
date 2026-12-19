@@ -68,7 +68,7 @@ export function AudioSettingsPanel({
       <div className="device-settings-header">
         <div className="aud-title">
           <Setting4 size="18" variant="Linear" color="var(--accent)" />
-          <span>Audio</span>
+          <span>Ovoz</span>
         </div>
         <button
           className="device-settings-close"

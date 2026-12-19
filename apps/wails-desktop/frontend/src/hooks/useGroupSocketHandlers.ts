@@ -158,7 +158,7 @@ export function useGroupSocketHandlers({
               }));
             }
           }
-          const senderName = message.sender?.displayName ?? "Group message";
+          const senderName = message.sender?.displayName ?? "Guruh xabari";
           const body = buildMessagePreview(message as unknown as Message);
           await notifyIncoming(senderName, body, {
             chatMode: "group",
@@ -324,17 +324,17 @@ export function useGroupSocketHandlers({
             const callerUser = usersRef.current.find(
               (u) => u.id === payload.fromUserId,
             );
-            const callerName = callerUser?.displayName ?? "Group call";
+            const callerName = callerUser?.displayName ?? "Guruh qo'ng'irog'i";
             await notifyIncoming(
-              "Group Call",
-              `${callerName} - Incoming group call.`,
+              "Guruh qo'ng'irog'i",
+              `${callerName}: guruh qo'ng'irog'i boshlandi.`,
               { chatMode: "group", groupId: payload.groupId },
             );
             ShowCallNotif(callerName).catch(() => { });
             if (isNativeMobileRuntime) {
               await showMobileIncomingCallNotification(
-                "Group call",
-                `${callerName} started a group call.`,
+                "Guruh qo'ng'irog'i",
+                `${callerName} guruh qo'ng'irog'ini boshladi.`,
                 callerName,
               );
             }
@@ -468,7 +468,7 @@ export function useGroupSocketHandlers({
         if (payload.groupId !== callGroupIdRef.current) return;
         stopCall(true);
         playEndCallSound();
-        toast("Group call ended.");
+        toast("Guruh qo'ng'irog'i tugadi.");
       });
 
       // ── GROUP CALL PARTICIPANT TRACKING ──

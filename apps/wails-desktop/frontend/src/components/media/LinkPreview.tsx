@@ -99,11 +99,11 @@ export function LinkPreview({ url }: { url: string }) {
             close();
             OpenMiniBrowser(url);
           }}
-          title="Open in browser"
+          title="Brauzerda ochish"
         >
           <ExportSquare size={16} variant="Linear" color="currentColor" />
         </button>
-        <button type="button" className="mp-btn" onClick={close} title="Close player">
+        <button type="button" className="mp-btn" onClick={close} title="Pleyerni yopish">
           <CloseCircle size={17} variant="Linear" color="currentColor" />
         </button>
       </>
@@ -114,19 +114,19 @@ export function LinkPreview({ url }: { url: string }) {
           <iframe
             src={igEmbedUrl ?? undefined}
             allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
-            title={meta.title || "Instagram post"}
+            title={meta.title || "Instagram posti"}
             onLoad={() => setIgLoaded(true)}
           />
         </div>
         {igFailed && (
           <div className="instagram-inline-warning">
-            Instagram inline ochilmadi. Avval login talab qilinishi mumkin.
+            Instagram shu yerda ochilmadi. Avval hisobga kirish kerak bo'lishi mumkin.
             <button
               type="button"
               className="mp-text-btn"
               onClick={() => BrowserOpenURL("https://www.instagram.com/accounts/login/")}
             >
-              Login
+              Kirish
             </button>
           </div>
         )}

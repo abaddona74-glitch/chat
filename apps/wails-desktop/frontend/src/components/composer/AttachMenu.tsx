@@ -60,7 +60,7 @@ export function AttachMenu({
               style={{ display: "flex", alignItems: "center", gap: 8 }}
             >
               <DocumentUpload size="18" variant="Linear" />
-              <span>Fayl yuborish (Cloud)</span>
+              <span>Fayl yuborish (server orqali)</span>
             </button>
             {chatMode === "user" && isWails && (
               <button

@@ -105,7 +105,7 @@ export function extractMusicTitle(fileName: string | null | undefined): {
   artist: string;
   title: string;
 } {
-  if (!fileName) return { artist: "Unknown", title: "Unknown" };
+  if (!fileName) return { artist: "Noma'lum", title: "Noma'lum" };
   const name = fileName.replace(/\.[^.]+$/, "");
   const separators = [" – ", " - ", " — "];
   for (const sep of separators) {
@@ -155,7 +155,7 @@ export function MusicMessagePlayer({
         type="button"
         className="mp-round"
         onClick={togglePlay}
-        aria-label={isPlaying ? "Pause" : "Play"}
+        aria-label={isPlaying ? "To'xtatish" : "Ijro etish"}
       >
         <PlayIcon playing={isPlaying} size={18} />
       </button>
@@ -166,11 +166,11 @@ export function MusicMessagePlayer({
         <div className="music-artist">
           {isActiveTrack
             ? `${formatClock(currentTime)} / ${formatClock(duration)}`
-            : artist || "Music"}
+            : artist || "Musiqa"}
         </div>
         {isActiveTrack && (
           <RangeBar
-            label="Seek"
+            label="Vaqtni surish"
             value={progress}
             onChange={(ratio) => sendMusicCommand({ type: "seek", ratio })}
           />
@@ -403,7 +403,7 @@ export function GlobalMusicController() {
         src: nextItem.src,
         fileName: "voice",
         artist: "",
-        title: "Voice message",
+        title: "Ovozli xabar",
         isVoice: true,
         durationHintSec: nextItem.durationSec ?? undefined,
         voiceQueue: {
@@ -470,7 +470,7 @@ export function GlobalMusicController() {
             <span className="gmb-title" style={{ display: "flex", alignItems: "center", gap: 5 }}>
               {track.isVoice ? (
                 <>
-                  <Microphone size={14} variant="Linear" /> Voice message
+                  <Microphone size={14} variant="Linear" /> Ovozli xabar
                 </>
               ) : track.artist ? (
                 `${track.artist} – ${track.title}`
@@ -482,7 +482,7 @@ export function GlobalMusicController() {
           </div>
           <RangeBar
             className="gmb-progress"
-            label="Seek"
+            label="Vaqtni surish"
             value={playback.progress}
             onChange={(ratio) => sendMusicCommand({ type: "seek", ratio })}
           />
@@ -500,7 +500,7 @@ export function GlobalMusicController() {
                   sendMusicCommand({ type: "setVolume", volume: restore });
                 }
               }}
-              title="Volume"
+              title="Ovoz balandligi"
               style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
               {volume > 0 ? (
@@ -511,7 +511,7 @@ export function GlobalMusicController() {
             </button>
             <RangeBar
               className="gmb-volume"
-              label="Volume"
+              label="Ovoz balandligi"
               value={volume}
               onChange={(v) => {
                 setVolume(v);
@@ -525,7 +525,7 @@ export function GlobalMusicController() {
                 setRepeat(next);
                 sendMusicCommand({ type: "setRepeat", repeat: next });
               }}
-              title="Repeat"
+              title="Takrorlash"
               style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
               <RotateLeft size={15} variant="Linear" />
@@ -533,7 +533,7 @@ export function GlobalMusicController() {
             <button
               className="gmb-btn gmb-close"
               onClick={close}
-              title="Close"
+              title="Yopish"
               style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
               <CloseCircle size={16} variant="Linear" />

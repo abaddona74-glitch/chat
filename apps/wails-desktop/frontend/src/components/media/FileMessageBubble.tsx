@@ -33,9 +33,9 @@ export function FileMessageBubble({ message }: { message: Message }) {
       if (canRevealDownloadedFile) {
         setDownloaded(true);
       }
-      toast.success("File downloaded!");
+      toast.success("Fayl yuklab olindi!");
     } catch {
-      toast.error("Download error");
+      toast.error("Faylni yuklab bo'lmadi");
     } finally {
       setDownloading(false);
     }
@@ -46,7 +46,7 @@ export function FileMessageBubble({ message }: { message: Message }) {
       const path = await GetDownloadPath(fileName);
       if (path) await ShowInExplorer(path);
     } catch {
-      toast.error("Error opening file");
+      toast.error("Faylni ochib bo'lmadi");
     }
   };
 
@@ -65,7 +65,7 @@ export function FileMessageBubble({ message }: { message: Message }) {
             style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
           >
             <ArrowDown2 size={14} variant="Linear" />
-            <span>{downloading ? "Yuklanmoqda..." : "Download"}</span>
+            <span>{downloading ? "Yuklanmoqda..." : "Yuklab olish"}</span>
           </button>
         ) : (
           <button
@@ -74,7 +74,7 @@ export function FileMessageBubble({ message }: { message: Message }) {
             style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
           >
             <FolderOpen size={14} variant="Linear" />
-            <span>Show in folder</span>
+            <span>Papkada ko'rsatish</span>
           </button>
         )}
       </div>

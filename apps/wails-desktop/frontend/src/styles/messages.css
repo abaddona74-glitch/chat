@@ -127,18 +127,20 @@
 
 /* ── Link preview (Telegram-style) ── */
 .msg-link {
-  color: #5eaaff !important;
-  text-decoration: none !important;
+  color: var(--accent-text) !important;
+  text-decoration: underline !important;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent) !important;
+  text-underline-offset: 2px;
   cursor: pointer;
   word-break: break-all;
 }
 
 .msg-link:hover {
-  text-decoration: underline !important;
+  text-decoration-color: currentColor !important;
 }
 
 .message.mine .bubble .msg-link {
-  color: #a8d8ff !important;
+  color: color-mix(in srgb, var(--accent) 12%, var(--bubble-mine-text)) !important;
 }
 
 .link-preview {
@@ -147,7 +149,7 @@
   overflow: hidden;
   background: rgba(0, 0, 0, 0.15);
   cursor: pointer;
-  border-left: 3px solid #5eaaff;
+  border-left: 3px solid var(--accent);
   max-width: 340px;
   transition: background 0.15s;
 }
@@ -157,7 +159,7 @@
 }
 
 .message.mine .link-preview {
-  border-left-color: #a8d8ff;
+  border-left-color: var(--accent-text);
 }
 
 .message.mine .link-preview:hover {
@@ -175,7 +177,7 @@
   width: 18px;
   height: 18px;
   border: 2px solid rgba(255, 255, 255, 0.2);
-  border-top-color: #5eaaff;
+  border-top-color: var(--accent-text);
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
 }
@@ -207,7 +209,7 @@
 
 .link-preview-site {
   font-size: 11px;
-  color: #5eaaff;
+  color: var(--accent-text);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin-bottom: 2px;

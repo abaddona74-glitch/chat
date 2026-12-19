@@ -32,10 +32,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
             <RefreshCircle size={36} color="var(--accent, #0e7c66)" variant="Linear" />
           </div>
-          <h3>New version available</h3>
+          <h3>Yangi versiya chiqdi</h3>
           <p>
-            Version <strong>{updateAvailable.newVersion}</strong> is ready to
-            download
+            <strong>{updateAvailable.newVersion}</strong> versiyasini yuklab olish
+            mumkin
           </p>
           {updateAvailable.notes && (
             <p className="update-dialog-notes">{updateAvailable.notes}</p>
@@ -49,11 +49,11 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               void onInstall(updateAvailable.newVersion);
             }}
           >
-            {isUpdating ? "Downloading..." : updateActionLabel}
+            {isUpdating ? "Yuklab olinmoqda..." : updateActionLabel}
           </button>
           <div className="update-progress-panel">
             <div className="update-progress-head">
-              <span>Download progress</span>
+              <span>Yuklanish holati</span>
               <strong>{updateProgress}%</strong>
             </div>
             <div className="update-progress-track" aria-hidden="true">
@@ -69,7 +69,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </div>
             <div className="update-progress-foot">
               <span>0%</span>
-              <span>{updateSpeedLabel || "Waiting..."}</span>
+              <span>{updateSpeedLabel || "Kutilmoqda..."}</span>
               <span>100%</span>
             </div>
           </div>
@@ -78,7 +78,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             onClick={onClose}
             disabled={isUpdating}
           >
-            Later
+            Keyinroq
           </button>
         </div>
       </div>

@@ -37,13 +37,13 @@ export function TitleBar() {
       </span>
       <span className="titlebar-title">Chat Desktop</span>
       <div className="titlebar-controls" onDoubleClick={(e) => e.stopPropagation()}>
-        <button type="button" tabIndex={-1} aria-label="Minimize" onClick={WindowMinimise}>
+        <button type="button" tabIndex={-1} aria-label="Yig'ish" onClick={WindowMinimise}>
           <Minus size={16} variant="Linear" color="currentColor" />
         </button>
         <button
           type="button"
           tabIndex={-1}
-          aria-label={maximised ? "Restore" : "Maximize"}
+          aria-label={maximised ? "Asl o'lchamga qaytarish" : "Kattalashtirish"}
           onClick={WindowToggleMaximise}
         >
           {maximised ? (
@@ -57,7 +57,7 @@ export function TitleBar() {
           type="button"
           tabIndex={-1}
           className="titlebar-close"
-          aria-label="Close"
+          aria-label="Yopish"
           onClick={WindowHide}
         >
           <Add size={20} variant="Linear" color="currentColor" />

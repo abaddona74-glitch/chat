@@ -17,7 +17,7 @@ export function ScheduledBanner({
         <span style={{ fontSize: 18 }}>⏱️</span>
         <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <strong style={{ color: "var(--accent, #0088cc)" }}>
+            <strong style={{ color: "var(--accent-text)" }}>
               Kutilmoqda ({scheduledMessage.remainingSec}s):
             </strong>
             <span style={{ fontSize: 11, opacity: 0.75 }}>

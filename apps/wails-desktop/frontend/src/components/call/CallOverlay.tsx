@@ -391,7 +391,7 @@ export function CallOverlay({
           style={{ left: isMobileViewport ? 8 : sidebarWidth + 12 }}
         >
         <div className="call-strip">
-          <Call size={16} color="var(--primary, #38bdf8)" variant="Linear" />
+          <Call size={16} color="var(--accent-text)" variant="Linear" />
           <span
             style={{
               width: 8,
@@ -465,7 +465,7 @@ export function CallOverlay({
             style={{
               padding: "4px 10px",
               background: "var(--primary)",
-              color: "#fff",
+              color: "var(--on-accent)",
               border: "none",
               borderRadius: 6,
               cursor: "pointer",
@@ -477,7 +477,7 @@ export function CallOverlay({
             }}
             onClick={() => setCallMinimized(false)}
           >
-            Open
+            Ochish
           </button>
           <button
             style={{
@@ -496,14 +496,14 @@ export function CallOverlay({
               gap: 4,
             }}
             onClick={toggleCallMicMute}
-            title={callMicMuted ? "Mikrofonni yoqish (Unmute mic)" : "Mikrofonni o'chirish (Mute mic)"}
+            title={callMicMuted ? "Mikrofonni yoqish" : "Mikrofonni o'chirish"}
           >
             {callMicMuted ? (
               <MicrophoneSlash size="14" variant="Bold" color="#fff" />
             ) : (
               <Microphone size="14" variant="Linear" color="currentColor" />
             )}
-            <span className="call-strip-label">{callMicMuted ? "Unmute" : "Mute"}</span>
+            <span className="call-strip-label">Mikrofon</span>
           </button>
           {toggleCallRecording && (
             <button
@@ -531,7 +531,7 @@ export function CallOverlay({
               title={
                 isRecordingCall
                   ? "Yozuvni to'xtatish va saqlash"
-                  : "Suhbatni yozib olish (Record call)"
+                  : "Suhbatni yozib olish"
               }
             >
               <RecordCircle
@@ -597,7 +597,7 @@ export function CallOverlay({
             }}
           >
             <CallSlash size="14" variant="Bold" color="#fff" />
-            End
+            Tugatish
           </button>
         </div>
         </div>
@@ -640,7 +640,7 @@ export function CallOverlay({
             padding: "2px 0",
             userSelect: "none",
           }}
-          title="Ushlab surish mumkin (Drag to move)"
+          title="Ushlab surish mumkin"
         >
           <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
             <span style={{ opacity: 0.45, cursor: "grab", fontSize: 13, userSelect: "none", flexShrink: 0 }}>⠿</span>
@@ -652,11 +652,11 @@ export function CallOverlay({
                 textOverflow: "ellipsis",
               }}
             >
-              Call in progress
+              Qo'ng'iroq davom etmoqda
             </strong>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            <span style={{ color: "var(--primary)", fontSize: 13 }}>
+            <span style={{ color: "var(--accent-text)", fontSize: 13 }}>
               {formatCallDuration(callStats.durationSec)}
             </span>
             {isRecordingCall && (
@@ -699,7 +699,7 @@ export function CallOverlay({
                 alignItems: "center",
                 justifyContent: "center",
               }}
-              title="Close"
+              title="Yopish"
             >
               <CloseCircle size="18" variant="Linear" color="currentColor" />
             </button>
@@ -1051,7 +1051,7 @@ export function CallOverlay({
                             height: 28,
                             borderRadius: "50%",
                             background: "var(--primary)",
-                            color: "#fff",
+                            color: "var(--on-accent)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
@@ -1110,8 +1110,8 @@ export function CallOverlay({
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {u?.displayName ?? "Unknown"}
-                        {isMe ? " (me)" : ""}
+                        {u?.displayName ?? "Noma'lum"}
+                        {isMe ? " (siz)" : ""}
                       </span>
                       <span
                         style={{
@@ -1419,7 +1419,7 @@ export function CallOverlay({
                   boxShadow: "0 0 6px #4ade80",
                 }}
               />
-              Jonli subtitr (Live Captions)
+              Jonli subtitr
             </div>
             {setCaptionLang && (
               <div style={{ display: "flex", gap: 4 }}>
@@ -1437,7 +1437,7 @@ export function CallOverlay({
                         borderRadius: 4,
                         border: isSel ? "1px solid var(--primary)" : "1px solid rgba(255,255,255,0.1)",
                         background: isSel ? "var(--primary)" : "rgba(255,255,255,0.05)",
-                        color: isSel ? "#fff" : "var(--text-muted)",
+                        color: isSel ? "var(--on-accent)" : "var(--text-muted)",
                         cursor: "pointer",
                       }}
                     >
@@ -1471,7 +1471,7 @@ export function CallOverlay({
                 <span
                   style={{
                     fontWeight: 700,
-                    color: cap.speakerId === currentUser?.id ? "#38bdf8" : "#4ade80",
+                    color: cap.speakerId === currentUser?.id ? "var(--accent-text)" : "#4ade80",
                     marginRight: 6,
                   }}
                 >
@@ -1500,7 +1500,7 @@ export function CallOverlay({
             type="button"
             className={`call-ctrl-btn ${callMicMuted ? "muted" : "default"}`}
             onClick={toggleCallMicMute}
-            title={callMicMuted ? "Mikrofonni yoqish (Unmute)" : "Mikrofonni o'chirish (Mute)"}
+            title={callMicMuted ? "Mikrofonni yoqish" : "Mikrofonni o'chirish"}
           >
             <div className="call-ctrl-icon-wrap">
               {callMicMuted ? (
@@ -1509,7 +1509,7 @@ export function CallOverlay({
                 <Microphone size="20" variant="Linear" color="currentColor" />
               )}
             </div>
-            <span className="call-ctrl-label">{callMicMuted ? "Unmute" : "Mute"}</span>
+            <span className="call-ctrl-label">Mikrofon</span>
           </button>
 
           {toggleCallRecording && (
@@ -1520,7 +1520,7 @@ export function CallOverlay({
               title={
                 isRecordingCall
                   ? "Yozib olishni to'xtatish va saqlash"
-                  : "Suhbatni yozib olish (Record call)"
+                  : "Suhbatni yozib olish"
               }
             >
               <div className="call-ctrl-icon-wrap">
@@ -1533,7 +1533,7 @@ export function CallOverlay({
               <span className="call-ctrl-label">
                 {isRecordingCall
                   ? (callRecordDurationSec ? formatCallDuration(callRecordDurationSec) : "REC")
-                  : "Record"}
+                  : "Yozib olish"}
               </span>
             </button>
           )}
@@ -1549,7 +1549,7 @@ export function CallOverlay({
                 <Subtitle
                   size="20"
                   variant={captionsEnabled ? "Bold" : "Linear"}
-                  color={captionsEnabled ? "#38bdf8" : "currentColor"}
+                  color={captionsEnabled ? "var(--accent-text)" : "currentColor"}
                 />
               </div>
               <span className="call-ctrl-label">CC</span>
@@ -1561,7 +1561,7 @@ export function CallOverlay({
               type="button"
               className={`call-ctrl-btn ${isScreenSharing ? "active-green" : "default"}`}
               onClick={toggleScreenShare}
-              title={isScreenSharing ? "Ekran ulashishni to'xtatish" : "Ekranni ulashish (Share screen)"}
+              title={isScreenSharing ? "Ekran ulashishni to'xtatish" : "Ekranni ulashish"}
             >
               <div className="call-ctrl-icon-wrap">
                 <Screenmirroring
@@ -1570,7 +1570,7 @@ export function CallOverlay({
                   color={isScreenSharing ? "#10b981" : "currentColor"}
                 />
               </div>
-              <span className="call-ctrl-label">{isScreenSharing ? "Stop" : "Share"}</span>
+              <span className="call-ctrl-label">{isScreenSharing ? "To'xtatish" : "Ekran"}</span>
             </button>
             {!isMobileViewport && !isScreenSharing && (
               <ScreenRatePicker rate={screenRate} onChange={onScreenRateChange} className="sr-badge" />
@@ -1581,12 +1581,12 @@ export function CallOverlay({
             type="button"
             className="call-ctrl-btn end-call"
             onClick={() => stopCall(false)}
-            title="Qo'ng'iroqni tugatish (End call)"
+            title="Qo'ng'iroqni tugatish"
           >
             <div className="call-ctrl-icon-wrap">
               <CallSlash size="20" variant="Bold" color="#ffffff" />
             </div>
-            <span className="call-ctrl-label">End</span>
+            <span className="call-ctrl-label">Tugatish</span>
           </button>
         </div>
       </div>
@@ -1618,7 +1618,7 @@ export function CallOverlay({
               boxShadow: "0 4px 16px rgba(0,0,0,0.4)",
             }}
           >
-            <Screenmirroring size="18" variant="Linear" color="#38bdf8" />
+            <Screenmirroring size="18" variant="Linear" color="var(--accent-text)" />
             <span style={{ fontSize: 13, fontWeight: 600 }}>
               Ekran ulashilmoqda
             </span>
@@ -1782,7 +1782,7 @@ export function CallOverlay({
                   fontSize: 14,
                 }}
               >
-                End call
+                Qo'ng'iroqni tugatish
               </button>
             </div>
           </div>

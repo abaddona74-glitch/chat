@@ -27,7 +27,7 @@ export function useIceProbe() {
         const okCount = res.filter((r) => r.ok).length;
         if (okCount === 0) {
           toast.error(
-            "Hech qaysi ICE server ishlamadi! Internet/firewall tekshiring.",
+            "Hech qaysi ICE server ishlamadi! Internet va himoya devorini tekshiring.",
           );
         } else {
           console.info(`[ICE-Probe] ${okCount}/${res.length} server ishlaydi`);

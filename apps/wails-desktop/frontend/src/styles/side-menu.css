@@ -48,7 +48,7 @@
   border-radius: 50%;
   object-fit: cover;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 21px;
   font-weight: 600;
 }
@@ -111,7 +111,7 @@
   padding: 0 6px;
   border-radius: 10px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;

@@ -72,7 +72,7 @@
   font-size: 13px;
   font-weight: 600;
   background: var(--accent);
-  color: #ffffff !important;
+  color: var(--on-accent) !important;
   border: none;
   transition: all 0.15s;
   cursor: pointer;
@@ -80,8 +80,8 @@
 }
 
 .call-actions button svg {
-  color: #ffffff !important;
-  fill: #ffffff !important;
+  color: inherit !important;
+  fill: currentColor !important;
   flex-shrink: 0;
 }
 
@@ -96,6 +96,7 @@
 
 .call-actions .end-call-btn {
   background: var(--danger);
+  color: #ffffff !important;
 }
 
 .call-actions .end-call-btn:hover {

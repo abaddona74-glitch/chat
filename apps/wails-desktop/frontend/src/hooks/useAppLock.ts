@@ -44,7 +44,7 @@ export function useAppLock() {
       setAppLocked(false);
       setLockPasscodeInput("");
     } else {
-      toast.error("Incorrect password!");
+      toast.error("Kod noto'g'ri!");
       setLockPasscodeInput("");
     }
   };

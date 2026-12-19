@@ -100,7 +100,7 @@ export function ChatListPanel({
         <button
           className="burger-btn"
           onClick={() => setLeftOpen(!leftOpen)}
-          aria-label="Menu"
+          aria-label="Menyu"
           style={{ position: "relative" }}
         >
           <HambergerMenu size="20" color="currentColor" />
@@ -114,7 +114,7 @@ export function ChatListPanel({
                 height: "8px",
                 borderRadius: "50%",
                 background: "#f43f5e",
-                border: "2px solid var(--theme-layout, #18222d)",
+                border: "2px solid var(--panel)",
               }}
             />
           )}
@@ -124,7 +124,7 @@ export function ChatListPanel({
           <input
             type="text"
             className="chat-search-input"
-            placeholder="Search"
+            placeholder="Qidirish"
             value={chatSearch}
             onChange={(e) => setChatSearch(e.target.value)}
           />
@@ -167,25 +167,25 @@ export function ChatListPanel({
           className={`sidebar-tab${sidebarTab === "all" ? " active" : ""}`}
           onClick={() => setSidebarTab("all")}
         >
-          All
+          Hammasi
         </button>
         <button
           className={`sidebar-tab${sidebarTab === "contacts" ? " active" : ""}`}
           onClick={() => setSidebarTab("contacts")}
         >
-          Direct
+          Shaxsiy
         </button>
         <button
           className={`sidebar-tab${sidebarTab === "groups" ? " active" : ""}`}
           onClick={() => setSidebarTab("groups")}
         >
-          Groups
+          Guruhlar
         </button>
         <button
           className={`sidebar-tab${sidebarTab === "unread" ? " active" : ""}`}
           onClick={() => setSidebarTab("unread")}
         >
-          Unread
+          Yangi
           {Object.values(unreadCounts).reduce((a, b) => a + (b || 0), 0) > 0 && (
             <span className="unread-tab-badge">
               {Object.values(unreadCounts).reduce((a, b) => a + (b || 0), 0)}
@@ -201,7 +201,7 @@ export function ChatListPanel({
           onClick={() => setShowArchived(!showArchived)}
         >
           <Archive size="18" variant="Linear" color="currentColor" />
-          <span>{showArchived ? "Hide archive" : "Archived"}</span>
+          <span>{showArchived ? "Arxivni yopish" : "Arxiv"}</span>
           {!showArchived && <span className="archived-count">{archivedChats.size}</span>}
         </button>
       )}
@@ -211,7 +211,7 @@ export function ChatListPanel({
         {sidebarTab !== "unread" &&
           (!chatSearch.trim() ||
             "saved messages".includes(chatSearch.toLowerCase()) ||
-            "saqlangan".includes(chatSearch.toLowerCase())) && (
+            "saqlangan xabarlar".includes(chatSearch.toLowerCase())) && (
             <button
               className={`user-item saved-messages-entry${chatMode === "user" && currentUser.id === selectedUserId ? " active" : ""}`}
               onClick={() => {
@@ -227,8 +227,8 @@ export function ChatListPanel({
                 <Bookmark2 size={18} variant="Linear" color="#ffffff" />
               </div>
               <div className="user-meta">
-                <span>Saved Messages</span>
-                <small>your cloud storage</small>
+                <span>Saqlangan xabarlar</span>
+                <small>shaxsiy bulut xotirangiz</small>
               </div>
             </button>
           )}
@@ -267,7 +267,7 @@ export function ChatListPanel({
               textAlign: "center",
             }}
           >
-            {chatSearch ? "No results found" : "No chats yet"}
+            {chatSearch ? "Hech narsa topilmadi" : "Hali suhbat yo'q"}
           </p>
         )}
 
@@ -296,9 +296,9 @@ export function ChatListPanel({
                 type="button"
                 onClick={() => setIsAddFriendOpen(true)}
                 style={{
-                  background: "rgba(56, 189, 248, 0.15)",
-                  color: "var(--theme-accent, #38bdf8)",
-                  border: "1px solid rgba(56, 189, 248, 0.3)",
+                  background: "var(--accent-tint)",
+                  color: "var(--accent-text)",
+                  border: "1px solid var(--accent)",
                   borderRadius: "8px",
                   padding: "6px 12px",
                   fontSize: "12.5px",
@@ -321,7 +321,7 @@ export function ChatListPanel({
               textAlign: "center",
             }}
           >
-            {chatSearch ? "No results found" : "No groups yet"}
+            {chatSearch ? "Hech narsa topilmadi" : "Hali guruh yo'q"}
           </p>
         )}
 
@@ -334,7 +334,7 @@ export function ChatListPanel({
               textAlign: "center",
             }}
           >
-            No unread messages
+            O'qilmagan xabar yo'q
           </p>
         )}
       </div>

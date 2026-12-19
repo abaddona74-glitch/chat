@@ -32,7 +32,7 @@ export function FileAttachments({
                   className="composer-attachment-preview"
                   type="button"
                   onClick={() => setLightboxUrl(item.previewUrl)}
-                  title="Preview"
+                  title="Ko'rish"
                 >
                   <img src={item.previewUrl} alt={item.file.name} />
                 </button>

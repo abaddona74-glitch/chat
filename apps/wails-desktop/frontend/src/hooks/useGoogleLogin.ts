@@ -116,7 +116,7 @@ export function useGoogleLogin({
           if (googleAuthStateRef.current === state) {
             stopGoogleLoginPolling();
             setGoogleAuthLoading(false);
-            toast.error("Google login vaqti tugadi.");
+            toast.error("Google orqali kirish vaqti tugadi.");
           }
         },
         2 * 60 * 1000,
@@ -142,7 +142,7 @@ export function useGoogleLogin({
       BrowserOpenURL(url);
       void pollGoogleLoginOnce(state);
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Google login xatolik."));
+      toast.error(readAxiosMessage(error, "Google orqali kirib bo'lmadi."));
       setGoogleAuthLoading(false);
       stopGoogleLoginPolling();
     }

@@ -35,8 +35,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
           <div className="auth-logo" style={{ display: "flex", justifyContent: "center", alignItems: "center" }}>
             <Lock size={36} color="var(--accent, #0e7c66)" variant="Linear" />
           </div>
-          <h1>App Locked</h1>
-          <p>Enter passcode to continue</p>
+          <h1>Ilova qulflangan</h1>
+          <p>Davom etish uchun kodni kiriting</p>
           <form
             className="form"
             onSubmit={(e) => {
@@ -47,7 +47,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
             <input
               ref={lockPasscodeInputRef}
               type="password"
-              placeholder="Enter passcode"
+              placeholder="Kodni kiriting"
               value={lockPasscodeInput}
               onChange={(e) =>
                 setLockPasscodeInput(
@@ -70,11 +70,11 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               }
             >
               {unlockKeyboardMode === "numeric"
-                ? "Old passcode (harf) uchun ABC keyboard"
-                : "Raqamli keyboardga qaytish (123)"}
+                ? "Harfli kod uchun klaviatura"
+                : "Raqamli klaviaturaga qaytish"}
             </button>
             <button className="btn-primary" type="submit">
-              Unlock
+              Ochish
             </button>
           </form>
         </div>

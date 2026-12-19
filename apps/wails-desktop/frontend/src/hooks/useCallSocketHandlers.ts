@@ -185,7 +185,7 @@ export function useCallSocketHandlers({
         setIncomingCall(payload);
         setCallPeerId(payload.fromUserId);
         setCallStatus("ringing");
-        await notifyIncoming("Incoming call", `${callerName} is calling you.`, {
+        await notifyIncoming("Kiruvchi qo'ng'iroq", `${callerName} sizga qo'ng'iroq qilmoqda.`, {
           chatMode: "user",
           userId: payload.fromUserId,
           kind: "incoming-call",
@@ -234,8 +234,8 @@ export function useCallSocketHandlers({
         }
         if (isNativeMobileRuntime) {
           await showMobileIncomingCallNotification(
-            "Incoming call",
-            `${callerName} is calling you.`,
+            "Kiruvchi qo'ng'iroq",
+            `${callerName} sizga qo'ng'iroq qilmoqda.`,
             callerName,
           );
         }
@@ -501,7 +501,7 @@ export function useCallSocketHandlers({
               callDisconnectedTimerRef.current = null;
               if (callStatusRef.current !== "idle" && !socketRef.current?.connected) {
                 stopCall(true);
-                toast.error("Aloqa uzildi (3 daqiqa kutildi). Call tugatildi.");
+                toast.error("Aloqa uzildi (3 daqiqa kutildi). Qo'ng'iroq tugatildi.");
               }
             }, 180000);
           }

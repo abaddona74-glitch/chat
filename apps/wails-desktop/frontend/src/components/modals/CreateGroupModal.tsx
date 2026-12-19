@@ -26,16 +26,16 @@ export function CreateGroupModal({
   return (
     <div className="lightbox-overlay" onClick={onClose}>
       <div className="create-group-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>Create New Group</h3>
+        <h3>Yangi guruh</h3>
         <input
           type="text"
-          placeholder="Group name"
+          placeholder="Guruh nomi"
           value={newGroupName}
           onChange={(e) => setNewGroupName(e.target.value)}
           autoFocus
         />
         <div className="group-member-select">
-          <h4>Select members:</h4>
+          <h4>A'zolarni tanlang:</h4>
           {users.map((user) => (
             <label key={user.id} className="group-member-checkbox">
               <input
@@ -61,7 +61,7 @@ export function CreateGroupModal({
             style={{ flex: 1, padding: 10, borderRadius: 10 }}
             onClick={onCreateGroup}
           >
-            Create ({newGroupMembers.length} members)
+            Yaratish ({newGroupMembers.length} a'zo)
           </button>
           <button
             style={{
@@ -72,7 +72,7 @@ export function CreateGroupModal({
             }}
             onClick={onClose}
           >
-            Cancel
+            Bekor qilish
           </button>
         </div>
       </div>

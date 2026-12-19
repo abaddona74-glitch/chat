@@ -90,9 +90,9 @@ export function RightPanel(props: RightPanelProps) {
           onClick={onClose}
         />
       )}
-      <aside className={`right-panel${isOpen ? " open" : ""}`} aria-label="Profile">
+      <aside className={`right-panel${isOpen ? " open" : ""}`} aria-label="Profil">
         {isOpen && !docked && (
-          <button type="button" className="hdr-ic right-panel-close" onClick={onClose} aria-label="Close profile">
+          <button type="button" className="hdr-ic right-panel-close" onClick={onClose} aria-label="Profilni yopish">
             <CloseCircle size={20} color="currentColor" variant="Linear" />
           </button>
         )}
@@ -127,9 +127,9 @@ export function RightPanel(props: RightPanelProps) {
             )}
             <small>
               {activeUser.isOnline ? (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#22c55e" }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "color-mix(in srgb, #22c55e 55%, var(--text))" }}>
                   <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22c55e", display: "inline-block" }} />
-                  Online
+                  onlayn
                 </span>
               ) : (
                 formatLastSeen(activeUser.lastSeenAt)
@@ -160,7 +160,7 @@ export function RightPanel(props: RightPanelProps) {
             disabled={callStatus !== "idle"}
           >
             <Call size={18} color="currentColor" variant="Linear" />
-            Call
+            Qo'ng'iroq
           </button>
         )}
 

@@ -138,11 +138,11 @@ export function useSendMessage({
     }
 
     if (chatMode === "user" && !selectedUserId) {
-      toast("Select a user first.");
+      toast("Avval suhbatdoshni tanlang.");
       return;
     }
     if (chatMode === "group" && !selectedGroupId) {
-      toast("Select a group first.");
+      toast("Avval guruhni tanlang.");
       return;
     }
     if (
@@ -182,14 +182,14 @@ export function useSendMessage({
             locationAccuracy > MAX_LOCATION_ACCURACY_M
           ) {
             toast.error(
-              `Location is too approximate (~${Math.round(locationAccuracy)}m). Try again.`,
+              `Joylashuv juda taxminiy (~${Math.round(locationAccuracy)} m). Qayta urinib ko'ring.`,
             );
             return;
           }
           const latitude = Number(locationLat);
           const longitude = Number(locationLng);
           if (Number.isNaN(latitude) || Number.isNaN(longitude)) {
-            toast.error("Invalid location values.");
+            toast.error("Joylashuv qiymatlari noto'g'ri.");
             return;
           }
           groupPayload.latitude = latitude;
@@ -207,7 +207,7 @@ export function useSendMessage({
                   ? [selectedFile]
                   : [];
             if (files.length === 0) {
-              toast.error("No file selected.");
+              toast.error("Fayl tanlanmagan.");
               return;
             }
 
@@ -232,7 +232,7 @@ export function useSendMessage({
               });
             }
             if (!file) {
-              toast.error("No file selected.");
+              toast.error("Fayl tanlanmagan.");
               return;
             }
             const uploaded = await uploadFile(file);
@@ -328,14 +328,14 @@ export function useSendMessage({
             locationAccuracy > MAX_LOCATION_ACCURACY_M
           ) {
             toast.error(
-              `Location is too approximate (~${Math.round(locationAccuracy)}m). Try again.`,
+              `Joylashuv juda taxminiy (~${Math.round(locationAccuracy)} m). Qayta urinib ko'ring.`,
             );
             return;
           }
           const latitude = Number(locationLat);
           const longitude = Number(locationLng);
           if (Number.isNaN(latitude) || Number.isNaN(longitude)) {
-            toast.error("Invalid location values.");
+            toast.error("Joylashuv qiymatlari noto'g'ri.");
             return;
           }
           payload = {
@@ -354,7 +354,7 @@ export function useSendMessage({
                   ? [selectedFile]
                   : [];
             if (files.length === 0) {
-              toast.error("No file selected.");
+              toast.error("Fayl tanlanmagan.");
               return;
             }
 
@@ -379,7 +379,7 @@ export function useSendMessage({
               });
             }
             if (!file) {
-              toast.error("No file selected.");
+              toast.error("Fayl tanlanmagan.");
               return;
             }
             const uploaded = await uploadFile(file);
@@ -446,7 +446,7 @@ export function useSendMessage({
       }
       if (!options?.silent && sendSound) playMessageSentSound();
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Message not sent."));
+      toast.error(readAxiosMessage(error, "Xabar yuborilmadi."));
     } finally {
       setIsSending(false);
       setUploadProgress(0);

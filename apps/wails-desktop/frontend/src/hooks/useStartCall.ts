@@ -58,15 +58,15 @@ export function useStartCall({
   ) => {
     const targetPeerId = overridePeerId || selectedUserId;
     if (!targetPeerId) {
-      toast("Select a chat user first.");
+      toast("Avval suhbatdoshni tanlang.");
       return;
     }
     if (targetPeerId === currentUserIdRef.current) {
-      toast.error("You cannot call yourself.");
+      toast.error("O'zingizga qo'ng'iroq qila olmaysiz.");
       return;
     }
     if (!socketRef.current) {
-      toast.error("Socket not connected.");
+      toast.error("Serverga ulanmagan. Birozdan keyin urinib ko'ring.");
       return;
     }
 
@@ -152,7 +152,7 @@ export function useStartCall({
         if (callStatusRef.current === "calling") {
           console.warn("[Call] ⏱ No call:answer in 30s — aborting");
           toast.error(
-            "Boshqa tomon javob bermadi (30s). Versiyasi eski yoki offline bo'lishi mumkin.",
+            "Suhbatdosh 30 soniyada javob bermadi. U oflayn yoki ilovasi eski bo'lishi mumkin.",
           );
           // Tell the server: it stops the callee's ringing (also the push notification on a closed app)
           // and logs a missed call. stopCall(true) alone would leave the call ringing on the other side.
@@ -167,7 +167,7 @@ export function useStartCall({
       }, 30000);
     } catch (err) {
       console.error("Call start error:", err);
-      toast.error("Failed to start call. Check microphone permission.");
+      toast.error("Qo'ng'iroqni boshlab bo'lmadi. Mikrofon ruxsatini tekshiring.");
       stopCall(true);
     }
   };

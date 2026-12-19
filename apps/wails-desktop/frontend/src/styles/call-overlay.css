@@ -138,15 +138,14 @@
 
 /* Captions / CC active state */
 .call-ctrl-btn.active-blue {
-  background: rgba(14, 165, 233, 0.16);
-  border-color: rgba(14, 165, 233, 0.45);
-  color: #38bdf8;
-  box-shadow: 0 0 12px rgba(14, 165, 233, 0.2);
+  background: var(--accent-tint);
+  border-color: var(--accent);
+  color: var(--accent-text);
 }
 
 .call-ctrl-btn.active-blue:hover {
-  background: rgba(14, 165, 233, 0.24);
-  border-color: rgba(14, 165, 233, 0.6);
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
+  border-color: var(--accent-text);
 }
 
 /* Screen sharing active state */

@@ -15,7 +15,7 @@ export function ImageLightbox({
     <div className="lightbox-overlay" onClick={() => setLightboxUrl(null)}>
       <img
         src={lightboxUrl}
-        alt="Preview"
+        alt="Ko'rish"
         className="lightbox-image"
         onClick={(e) => e.stopPropagation()}
       />
@@ -25,7 +25,7 @@ export function ImageLightbox({
           e.stopPropagation();
           copyImageToClipboard(lightboxUrl);
         }}
-        title="Copy Image"
+        title="Rasmni nusxalash"
         style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
       >
         <Copy size={18} variant="Linear" />
@@ -33,7 +33,7 @@ export function ImageLightbox({
       <button
         className="lightbox-close"
         onClick={() => setLightboxUrl(null)}
-        title="Close"
+        title="Yopish"
         style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
       >
         <CloseCircle size={22} variant="Linear" />

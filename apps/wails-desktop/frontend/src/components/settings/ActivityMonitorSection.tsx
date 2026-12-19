@@ -24,10 +24,11 @@ const EMPTY: ActivityMonitorStatus = {
 };
 
 function stateLabel(status: ActivityMonitorStatus) {
-  if (status.running) return "Running";
-  if (status.installed) return "Installed · stopped";
-  if (status.state === "not_installed") return "Not installed";
-  return status.state || "Unknown";
+  if (status.running) return "Ishlayapti";
+  if (status.installed) return "O'rnatilgan, to'xtagan";
+  if (status.state === "not_installed") return "O'rnatilmagan";
+  if (status.state === "unsupported") return "Bu kompyuterda ishlamaydi";
+  return status.state || "Noma'lum";
 }
 
 export function ActivityMonitorSection() {
@@ -59,14 +60,14 @@ export function ActivityMonitorSection() {
 
   const handleEnable = async () => {
     setBusy(true);
-    const t = toast.loading("Installing background monitor…");
+    const t = toast.loading("Fon kuzatuvchisi o'rnatilmoqda…");
     try {
       const result = await InstallActivityMonitor();
       setStatus(result.status);
       if (result.error) {
         toast.error(result.error, { id: t });
       } else {
-        toast.success("Background monitor installed", { id: t });
+        toast.success("Fon kuzatuvchisi o'rnatildi", { id: t });
       }
     } finally {
       setBusy(false);
@@ -75,14 +76,14 @@ export function ActivityMonitorSection() {
 
   const handleDisable = async () => {
     setBusy(true);
-    const t = toast.loading("Removing background monitor…");
+    const t = toast.loading("Fon kuzatuvchisi o'chirilmoqda…");
     try {
       const result = await UninstallActivityMonitor();
       setStatus(result.status);
       if (result.error) {
         toast.error(result.error, { id: t });
       } else {
-        toast.success("Background monitor removed", { id: t });
+        toast.success("Fon kuzatuvchisi o'chirildi", { id: t });
       }
     } finally {
       setBusy(false);
@@ -91,14 +92,14 @@ export function ActivityMonitorSection() {
 
   const handleRestart = async () => {
     setBusy(true);
-    const t = toast.loading("Restarting monitor…");
+    const t = toast.loading("Kuzatuvchi qayta ishga tushmoqda…");
     try {
       const result = await RestartActivityMonitor();
       setStatus(result.status);
       if (result.error) {
         toast.error(result.error, { id: t });
       } else {
-        toast.success("Monitor restarted", { id: t });
+        toast.success("Kuzatuvchi qayta ishga tushdi", { id: t });
       }
     } finally {
       setBusy(false);
@@ -108,10 +109,10 @@ export function ActivityMonitorSection() {
   const enabled = status.installed;
 
   return (
-    <Group title="Activity monitoring">
+    <Group title="Faollik kuzatuvi">
       <SwitchRow
-        label="Track activity"
-        hint="Records the active app, window title and idle time every 15 seconds, even when the app is closed"
+        label="Faollikni kuzatish"
+        hint="Har 15 soniyada faol dastur, oyna nomi va bo'sh turgan vaqtni yozib boradi, ilova yopiq bo'lsa ham"
         checked={enabled}
         disabled={busy}
         onChange={() => {
@@ -127,7 +128,7 @@ export function ActivityMonitorSection() {
           }
           hint={
             status.error ||
-            `${status.hasAuth ? "Authorized" : "Sign in to sync"}, ${status.queued} queued`
+            `${status.hasAuth ? "Ulangan" : "Sinxronlash uchun hisobga kiring"}, navbatda ${status.queued} ta`
           }
         >
           {enabled && (
@@ -138,7 +139,7 @@ export function ActivityMonitorSection() {
               disabled={busy}
               title={status.lastLog || undefined}
             >
-              Restart
+              Qayta ishga tushirish
             </button>
           )}
           <button
@@ -146,7 +147,7 @@ export function ActivityMonitorSection() {
             className="st-btn"
             onClick={() => BrowserOpenURL(`${API_URL}/monitor`)}
           >
-            View history
+            Tarixni ko'rish
           </button>
         </Row>
       )}

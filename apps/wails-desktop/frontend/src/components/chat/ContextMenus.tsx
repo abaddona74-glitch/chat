@@ -108,12 +108,12 @@ export function ChatContextMenu({
           {isPinned ? (
             <>
               <Bookmark2 size={16} color="currentColor" />
-              <span>Unpin chat</span>
+              <span>Suhbatni bo'shatish</span>
             </>
           ) : (
             <>
               <Bookmark size={16} color="currentColor" />
-              <span>Pin chat</span>
+              <span>Suhbatni qadash</span>
             </>
           )}
         </button>
@@ -127,12 +127,12 @@ export function ChatContextMenu({
           {isArchived ? (
             <>
               <ArchiveMinus size={16} color="currentColor" />
-              <span>Unarchive chat</span>
+              <span>Arxivdan chiqarish</span>
             </>
           ) : (
             <>
               <ArchiveAdd size={16} color="currentColor" />
-              <span>Archive chat</span>
+              <span>Arxivga olish</span>
             </>
           )}
         </button>
@@ -161,7 +161,7 @@ export function ChatContextMenu({
                 onClick={() => setConfirmClear(true)}
               >
                 <Brush2 size={16} color="currentColor" />
-                <span>Clear chat history</span>
+                <span>Suhbat tarixini tozalash</span>
               </button>
             ) : (
               <button
@@ -191,7 +191,7 @@ export function ChatContextMenu({
           <Trash size={16} color="currentColor" />
           <span>
             {contextMenu.type !== "group"
-              ? "Hide chat"
+              ? "Suhbatni yashirish"
               : isGroupOwner
                 ? "Guruhni o'chirish"
                 : "Guruhdan chiqish"}
@@ -352,7 +352,7 @@ export function MessageContextMenu({
           }}
         >
           <DirectSend size={16} color="currentColor" />
-          <span>Forward message</span>
+          <span>Boshqaga yuborish</span>
         </button>
 
         {/* Link Actions */}
@@ -407,7 +407,7 @@ export function MessageContextMenu({
             }}
           >
             <Copy size={16} color="currentColor" />
-            <span>Copy text</span>
+            <span>Matnni nusxalash</span>
           </button>
         )}
 
@@ -421,7 +421,7 @@ export function MessageContextMenu({
             }}
           >
             <Copy size={16} color="currentColor" />
-            <span>Copy image</span>
+            <span>Rasmni nusxalash</span>
           </button>
         )}
 
@@ -437,7 +437,7 @@ export function MessageContextMenu({
             }}
           >
             <Trash size={16} color="currentColor" />
-            <span>Delete message</span>
+            <span>Xabarni o'chirish</span>
           </button>
         )}
       </div>

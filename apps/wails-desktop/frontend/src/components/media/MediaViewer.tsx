@@ -312,8 +312,8 @@ function Viewer({ media }: { media: ViewerMedia }) {
         type="button"
         className="mp-btn mv-close"
         onClick={closeMediaViewer}
-        aria-label="Close"
-        title="Close (Esc)"
+        aria-label="Yopish"
+        title="Yopish (Esc)"
       >
         <CloseCircle size={24} variant="Linear" color="currentColor" />
       </button>
@@ -331,7 +331,7 @@ function Viewer({ media }: { media: ViewerMedia }) {
                 type="button"
                 className="mp-btn"
                 onClick={toggleMute}
-                aria-label={volume > 0 ? "Mute" : "Unmute"}
+                aria-label={volume > 0 ? "Ovozni o'chirish" : "Ovozni yoqish"}
               >
                 {volume > 0 ? (
                   <VolumeHigh size={19} variant="Linear" color="currentColor" />
@@ -341,7 +341,7 @@ function Viewer({ media }: { media: ViewerMedia }) {
               </button>
               <RangeBar
                 className="mp-volume"
-                label="Volume"
+                label="Ovoz balandligi"
                 value={volume}
                 onChange={changeVolume}
               />
@@ -350,7 +350,7 @@ function Viewer({ media }: { media: ViewerMedia }) {
               type="button"
               className="mp-btn mv-play"
               onClick={() => engine.current?.toggle()}
-              aria-label={state.playing ? "Pause" : "Play"}
+              aria-label={state.playing ? "To'xtatish" : "Ijro etish"}
             >
               <PlayIcon playing={state.playing} size={26} />
             </button>
@@ -358,8 +358,8 @@ function Viewer({ media }: { media: ViewerMedia }) {
               <button
                 type="button"
                 className="mp-btn mv-rate"
-                title="Playback speed"
-                aria-label={`Playback speed ${rate}`}
+                title="Ijro tezligi"
+                aria-label={`Ijro tezligi ${rate}`}
                 onClick={() => {
                   const next = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
                   setRate(next);
@@ -373,8 +373,8 @@ function Viewer({ media }: { media: ViewerMedia }) {
                   type="button"
                   className="mp-btn"
                   onClick={() => engine.current?.pip?.()}
-                  aria-label="Picture in picture"
-                  title="Picture in picture"
+                  aria-label="Alohida oynachada"
+                  title="Alohida oynachada"
                 >
                   <svg
                     width="19"
@@ -394,8 +394,8 @@ function Viewer({ media }: { media: ViewerMedia }) {
                 type="button"
                 className="mp-btn"
                 onClick={() => changeFullscreen(!fullscreen)}
-                aria-label="Fullscreen"
-                title="Fullscreen (F)"
+                aria-label="To'liq ekran"
+                title="To'liq ekran (F)"
               >
                 <Maximize4 size={18} variant="Linear" color="currentColor" />
               </button>
@@ -404,7 +404,7 @@ function Viewer({ media }: { media: ViewerMedia }) {
           <div className="mv-row">
             <span className="mv-time">{formatClock(state.currentTime)}</span>
             <RangeBar
-              label="Seek"
+              label="Vaqtni surish"
               value={known ? state.currentTime / state.duration : 0}
               disabled={!known}
               onChange={(r) => seek(r * state.duration)}
@@ -425,8 +425,8 @@ function Viewer({ media }: { media: ViewerMedia }) {
               OpenMiniBrowser(media.pageUrl!);
               closeMediaViewer();
             }}
-            aria-label="Open in browser"
-            title="Open in browser"
+            aria-label="Brauzerda ochish"
+            title="Brauzerda ochish"
           >
             <ExportSquare size={20} variant="Linear" color="currentColor" />
           </button>
@@ -435,8 +435,8 @@ function Viewer({ media }: { media: ViewerMedia }) {
             type="button"
             className="mp-btn"
             onClick={save}
-            aria-label="Download"
-            title="Download"
+            aria-label="Yuklab olish"
+            title="Yuklab olish"
           >
             <ReceiveSquare size={20} variant="Linear" color="currentColor" />
           </button>

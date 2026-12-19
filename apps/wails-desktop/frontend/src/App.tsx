@@ -75,7 +75,7 @@ import { AudioSettingsPanel } from "./components/call/AudioSettingsPanel";
 import {
   MutableRefObject,
   useCallback,
-  useEffect,
+  useEffect, useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -761,7 +761,7 @@ function App() {
   const canAssignGroupAdmins = myGroupRole === "OWNER";
 
   const isWails = isWailsRuntime;
-  const updateActionLabel = isNativeMobileRuntime ? "Install Update" : "Update";
+  const updateActionLabel = isNativeMobileRuntime ? "Yangilashni o'rnatish" : "Yangilash";
 
   // ── AUTO-SCROLL TO BOTTOM ──
   const scrollToBottom = useCallback((smooth = false) => {
@@ -781,6 +781,15 @@ function App() {
     if (groupMessages.length > 0) scrollToBottom(true);
   }, [groupMessages, scrollToBottom]);
 
+  // Bring the "typing" row into view, but only for someone already reading the newest messages
+  useEffect(() => {
+    if (!typingFromUserId && !groupTypingUserId) return;
+    const box = messagesEndRef.current?.parentElement;
+    if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 120) {
+      box.scrollTop = box.scrollHeight;
+    }
+  }, [typingFromUserId, groupTypingUserId]);
+
   // Scroll when switching to a different chat
   useEffect(() => {
     scrollToBottom();
@@ -788,6 +797,12 @@ function App() {
   useEffect(() => {
     scrollToBottom();
   }, [selectedGroupId, scrollToBottom]);
+
+  // On phones the list is hidden until the chat opens, so earlier scrolls had no effect
+  useLayoutEffect(() => {
+    const box = messagesEndRef.current?.parentElement;
+    if (isMobileChatOpen && box) box.scrollTop = box.scrollHeight;
+  }, [isMobileChatOpen]);
 
   // Desktop UX: focus composer after chat selection.
   useEffect(() => {
@@ -1299,7 +1314,7 @@ function App() {
   const withSocketAck = useCallback(<T,>(event: string, payload: unknown) => {
     const socket = socketRef.current;
     if (!socket) {
-      return Promise.reject(new Error("Socket not connected."));
+      return Promise.reject(new Error("Serverga ulanmagan. Birozdan keyin urinib ko'ring."));
     }
     return new Promise<T>((resolve, reject) => {
       socket.emit(
@@ -1307,7 +1322,7 @@ function App() {
         payload,
         (ack: { ok: boolean; message?: T; error?: string }) => {
           if (!ack?.ok) {
-            reject(new Error(ack?.error ?? "Socket error."));
+            reject(new Error(ack?.error ?? "Server bilan aloqada xatolik."));
             return;
           }
           resolve(ack.message as T);
@@ -2156,7 +2171,7 @@ function App() {
         const status = error?.response?.status;
         if (status === 401 || status === 403) {
           setIsSessionBootstrapping(false);
-          toast.error("Session expired. Please log in again.");
+          toast.error("Seans muddati tugadi. Qaytadan kiring.");
           clearSession();
         } else if (attempt < 5) {
           await new Promise((r) => setTimeout(r, 2000));
@@ -2164,7 +2179,7 @@ function App() {
         } else {
           setIsSessionBootstrapping(false);
           setSessionBootstrapError(
-            "Serverga ulanib bo'lmadi. Session saqlandi, qayta urinib ko'ring.",
+            "Serverga ulanib bo'lmadi. Hisobingiz saqlangan, qayta urinib ko'ring.",
           );
           toast.error("Serverga ulanib bo'lmadi. Internetni tekshiring.");
         }
@@ -2212,7 +2227,7 @@ function App() {
     }
     fetchMessages(selectedUserId).catch((error) => {
       console.error(error);
-      toast.error("Failed to load messages.");
+      toast.error("Xabarlarni yuklab bo'lmadi.");
     });
   }, [fetchMessages, selectedUserId, token, chatMode]);
 
@@ -2223,7 +2238,7 @@ function App() {
     requestGroupCallStatus(selectedGroupId);
     fetchGroupMessages(selectedGroupId).catch((error) => {
       console.error(error);
-      toast.error("Failed to load group messages.");
+      toast.error("Guruh xabarlarini yuklab bo'lmadi.");
     });
   }, [
     fetchGroupMessages,
@@ -3169,7 +3184,7 @@ function App() {
             <button
               className="mobile-chat-back-btn"
               onClick={() => setIsMobileChatOpen(false)}
-              aria-label="Back to chats"
+              aria-label="Suhbatlarga qaytish"
             >
               <ArrowLeft size="18" color="currentColor" />
             </button>
@@ -3190,7 +3205,7 @@ function App() {
               <div
                 className="chat-header-avatar"
                 onClick={() => setRightOpen(!rightOpen)}
-                title="View profile"
+                title="Profilni ko'rish"
               >
                 <img
                   src={`${API_URL}${activeUser.avatarUrl}`}
@@ -3210,7 +3225,7 @@ function App() {
                 className="chat-header-avatar"
                 style={{ background: avatarTint(activeUser.id) }}
                 onClick={() => setRightOpen(!rightOpen)}
-                title="View profile"
+                title="Profilni ko'rish"
               >
                 {getInitialLetter(activeUser.displayName)}
                 {activeUser.isOnline && <span className="online-dot" />}
@@ -3223,7 +3238,7 @@ function App() {
               <div
                 className="chat-header-avatar group-avatar"
                 onClick={() => setRightOpen(!rightOpen)}
-                title="View profile"
+                title="Profilni ko'rish"
               >
                 <img
                   src={normalizeFileUrl(activeGroup.avatarUrl) ?? ""}
@@ -3235,7 +3250,7 @@ function App() {
               <div
                 className="chat-header-avatar group-avatar"
                 onClick={() => setRightOpen(!rightOpen)}
-                title="View profile"
+                title="Profilni ko'rish"
               >
                 {activeGroup.name.charAt(0).toUpperCase()}
               </div>
@@ -3328,7 +3343,7 @@ function App() {
             <>
               {isLoadingMessages && (
                 <p style={{ color: "var(--muted)", textAlign: "center" }}>
-                  Loading...
+                  Yuklanmoqda...
                 </p>
               )}
               {!isLoadingMessages && (
@@ -3368,7 +3383,7 @@ function App() {
             <>
               {isLoadingGroupMessages && (
                 <p style={{ color: "var(--muted)", textAlign: "center" }}>
-                  Loading...
+                  Yuklanmoqda...
                 </p>
               )}
               {!isLoadingGroupMessages && (
@@ -3466,8 +3481,8 @@ function App() {
               <span>
                 📍{" "}
                 {locationLat && locationLng
-                  ? `Location: ${Number(locationLat).toFixed(5)}, ${Number(locationLng).toFixed(5)}`
-                  : "Detecting location..."}
+                  ? `Joylashuv: ${Number(locationLat).toFixed(5)}, ${Number(locationLng).toFixed(5)}`
+                  : "Joylashuv aniqlanmoqda..."}
               </span>
               <button
                 className="attach-cancel"
@@ -3485,7 +3500,7 @@ function App() {
 
           {messageType === "VOICE" && !isRecordingVoice && voiceBlob && (
             <div className="composer-attach-area">
-              <span>🎤 Voice yozuv ({voiceDurationSec}s)</span>
+              <span>Ovozli xabar ({voiceDurationSec}s)</span>
               <button
                 className="attach-cancel"
                 onClick={() => {
@@ -3619,7 +3634,7 @@ function App() {
                       setShowSendMenu(true);
                     }}
                     disabled={isSending}
-                    title="Xabar yuborish (O'ng tugma: Timer / Rejalashtirish yoki Ovozsiz)"
+                    title="Xabar yuborish (o'ng tugma: vaqtini belgilash yoki ovozsiz)"
                   >
                     {isSending ? (
                       uploadProgress > 0 ? (
@@ -3643,7 +3658,7 @@ function App() {
                         void startVoiceRecording();
                       }
                     }}
-                    title="Ovozli xabar: ushlab turing yoki bosing (toggle)"
+                    title="Ovozli xabar: bosing yoki ushlab turing"
                   >
                     <Microphone2 size="19" variant="Bold" />
                   </button>
@@ -3689,7 +3704,7 @@ function App() {
             if (activeUser?.id === chatId) {
               setMessages([]);
             }
-            toast.success("Chat tarixi tozalandi");
+            toast.success("Suhbat tarixi tozalandi");
           } catch {
             toast.error("O'chirishda xatolik yuz berdi");
           }

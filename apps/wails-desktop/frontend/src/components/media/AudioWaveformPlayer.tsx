@@ -65,14 +65,24 @@ export function AudioWaveformPlayer({
     };
   }, [src]);
 
+  // The canvas has no size while its chat is hidden (phones), so redraw when it gets one
+  const [canvasWidth, setCanvasWidth] = useState(0);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(() => setCanvasWidth(canvas.clientWidth));
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, []);
+
   // Draw waveform on canvas
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || waveformData.length === 0) return;
+    if (!canvas || waveformData.length === 0 || canvasWidth === 0) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const dpr = window.devicePixelRatio || 1;
-    const w = canvas.clientWidth;
+    const w = canvasWidth;
     const h = canvas.clientHeight;
     canvas.width = w * dpr;
     canvas.height = h * dpr;
@@ -84,20 +94,22 @@ export function AudioWaveformPlayer({
       (w - barW * waveformData.length) / (waveformData.length - 1 || 1);
     const progressBars = Math.floor(progress * waveformData.length);
 
-    const accent = getComputedStyle(canvas).getPropertyValue("--accent").trim();
-    const playedColor = isMine || !accent ? "#ffffff" : accent;
-    const unplayedColor = "rgba(255,255,255,0.32)";
+    const style = getComputedStyle(canvas);
+    const accent = style.getPropertyValue("--accent").trim();
+    const playedColor = isMine || !accent ? style.color : accent;
 
     for (let i = 0; i < waveformData.length; i++) {
       const barH = Math.max(3, waveformData[i] * (h - 4));
       const x = i * (barW + gap);
       const y = (h - barH) / 2;
-      ctx.fillStyle = i < progressBars ? playedColor : unplayedColor;
+      const played = i < progressBars;
+      ctx.fillStyle = played ? playedColor : style.color;
+      ctx.globalAlpha = played ? 1 : 0.38;
       ctx.beginPath();
       ctx.roundRect(x, y, barW, barH, 1.5);
       ctx.fill();
     }
-  }, [waveformData, progress, isMine]);
+  }, [waveformData, progress, isMine, canvasWidth]);
 
   const playbackSpeed = useVoiceSpeed();
 
@@ -110,7 +122,7 @@ export function AudioWaveformPlayer({
         src,
         fileName: "voice",
         artist: "",
-        title: "Voice message",
+        title: "Ovozli xabar",
         isVoice: true,
         durationHintSec: durationSec ?? undefined,
         voiceQueue:
@@ -135,7 +147,7 @@ export function AudioWaveformPlayer({
         type="button"
         className="mp-round"
         onClick={togglePlay}
-        aria-label={isPlaying ? "Pause" : "Play"}
+        aria-label={isPlaying ? "To'xtatish" : "Ijro etish"}
       >
         <PlayIcon playing={isPlaying} />
       </button>

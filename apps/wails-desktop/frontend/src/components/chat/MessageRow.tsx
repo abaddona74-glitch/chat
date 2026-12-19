@@ -155,7 +155,7 @@ export const MessageRow = memo(function MessageRow({
             <button
               type="button"
               className="gp-avatar"
-              aria-label={senderName ?? "Profile"}
+              aria-label={senderName ?? "Profil"}
               onClick={() => {
                 if (!isSelectionMode && sender) actions.openProfile(sender);
               }}

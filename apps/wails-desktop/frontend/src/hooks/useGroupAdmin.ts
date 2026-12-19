@@ -42,11 +42,11 @@ export function useGroupAdmin({
 
   const createGroup = async () => {
     if (!newGroupName.trim()) {
-      toast.error("Enter group name.");
+      toast.error("Guruh nomini kiriting.");
       return;
     }
     if (newGroupMembers.length === 0) {
-      toast.error("Select at least 1 member.");
+      toast.error("Kamida 1 a'zoni tanlang.");
       return;
     }
     try {
@@ -65,19 +65,19 @@ export function useGroupAdmin({
       setSelectedGroupId(response.data.group.id);
       setSelectedUserId("");
       setSidebarTab("groups");
-      toast.success("Group created!");
+      toast.success("Guruh yaratildi!");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Failed to create group."));
+      toast.error(readAxiosMessage(error, "Guruhni yaratib bo'lmadi."));
     }
   };
 
   const addMembersToGroup = async () => {
     if (!selectedGroupId || addMemberIds.length === 0) {
-      toast.error("Select at least 1 member.");
+      toast.error("Kamida 1 a'zoni tanlang.");
       return;
     }
     if (!canManageGroupMembers) {
-      toast.error("You do not have permission to add members.");
+      toast.error("Sizda a'zo qo'shish huquqi yo'q.");
       return;
     }
     try {
@@ -94,9 +94,9 @@ export function useGroupAdmin({
       );
       setShowAddGroupMembers(false);
       setAddMemberIds([]);
-      toast.success("Members added!");
+      toast.success("A'zolar qo'shildi!");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Failed to add members."));
+      toast.error(readAxiosMessage(error, "A'zolarni qo'shib bo'lmadi."));
     }
   };
 
@@ -139,7 +139,7 @@ export function useGroupAdmin({
   const saveGroupName = async () => {
     const nextName = editGroupName.trim();
     if (!selectedGroupId || !nextName) {
-      toast.error("Enter group name.");
+      toast.error("Guruh nomini kiriting.");
       return;
     }
     if (activeGroup?.name === nextName) {
@@ -149,9 +149,9 @@ export function useGroupAdmin({
     try {
       await updateGroupDetails({ name: nextName });
       setShowEditGroup(false);
-      toast.success("Group name updated.");
+      toast.success("Guruh nomi yangilandi.");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Failed to update group name."));
+      toast.error(readAxiosMessage(error, "Guruh nomini yangilab bo'lmadi."));
     }
   };
 
@@ -162,9 +162,9 @@ export function useGroupAdmin({
     try {
       const uploaded = await uploadFile(file);
       await updateGroupDetails({ avatarUrl: uploaded.url });
-      toast.success("Group photo updated.");
+      toast.success("Guruh rasmi yangilandi.");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Failed to update group photo."));
+      toast.error(readAxiosMessage(error, "Guruh rasmini yangilab bo'lmadi."));
     }
   };
 
@@ -174,9 +174,9 @@ export function useGroupAdmin({
     }
     try {
       await updateGroupDetails({ avatarUrl: null });
-      toast.success("Group photo removed.");
+      toast.success("Guruh rasmi olib tashlandi.");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Failed to remove group photo."));
+      toast.error(readAxiosMessage(error, "Guruh rasmini olib tashlab bo'lmadi."));
     }
   };
 
@@ -198,10 +198,10 @@ export function useGroupAdmin({
         ),
       );
       toast.success(
-        role === "ADMIN" ? "Member promoted to admin." : "Admin role removed.",
+        role === "ADMIN" ? "A'zo admin qilindi." : "Adminlik olib tashlandi.",
       );
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Failed to update member role."));
+      toast.error(readAxiosMessage(error, "A'zo rolini o'zgartirib bo'lmadi."));
     }
   };
 
@@ -220,9 +220,9 @@ export function useGroupAdmin({
           ),
         );
       }
-      toast.success("Member removed from group.");
+      toast.success("A'zo guruhdan chiqarildi.");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Failed to remove member."));
+      toast.error(readAxiosMessage(error, "A'zoni chiqarib bo'lmadi."));
     }
   };
 

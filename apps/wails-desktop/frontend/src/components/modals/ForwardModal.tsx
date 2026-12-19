@@ -30,12 +30,12 @@ export function ForwardModal({
         recipientId: targetUserId,
       });
       if (isSaved) {
-        toast.success(`${selectedMessageIds.size} message(s) saved`);
+        toast.success(`${selectedMessageIds.size} ta xabar saqlandi`);
       } else {
-        toast.success(`${selectedMessageIds.size} message(s) forwarded to ${targetName}`);
+        toast.success(`${targetName}: ${selectedMessageIds.size} ta xabar yuborildi`);
       }
     } catch (err) {
-      toast.error(readAxiosMessage(err, isSaved ? "Failed to save" : "Failed to forward"));
+      toast.error(readAxiosMessage(err, isSaved ? "Saqlab bo'lmadi" : "Yuborib bo'lmadi"));
     }
     onForwardComplete();
     onClose();
@@ -44,17 +44,17 @@ export function ForwardModal({
   return (
     <div className="forward-modal-overlay" onClick={onClose}>
       <div className="forward-modal" onClick={(e) => e.stopPropagation()}>
-        <h3>Forward to</h3>
+        <h3>Kimga yuborilsin</h3>
         <div className="forward-user-list">
           {/* Saved Messages (self) */}
           <button
             className="forward-user-item"
-            onClick={() => void handleForwardToUser(currentUser.id, "Saved Messages", true)}
+            onClick={() => void handleForwardToUser(currentUser.id, "Saqlangan xabarlar", true)}
           >
             <span className="forward-user-avatar saved-avatar" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
               <Bookmark2 size={16} variant="Linear" color="#ffffff" />
             </span>
-            <span className="forward-user-name">Saved Messages</span>
+            <span className="forward-user-name">Saqlangan xabarlar</span>
           </button>
           {users
             .filter((u) => u.id !== currentUser.id)
@@ -72,7 +72,7 @@ export function ForwardModal({
             ))}
         </div>
         <button className="forward-close-btn" onClick={onClose}>
-          Cancel
+          Bekor qilish
         </button>
       </div>
     </div>

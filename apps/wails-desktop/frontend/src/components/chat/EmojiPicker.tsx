@@ -16,7 +16,7 @@ interface EmojiCategory {
 const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: "smileys",
-    name: "Smileys & Emotion",
+    name: "Kulgichlar va hissiyotlar",
     icon: "😀",
     emojis: [
       { char: "😀", name: "grinning face smile happy" },
@@ -132,7 +132,7 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: "people",
-    name: "People & Gestures",
+    name: "Odamlar va imo-ishoralar",
     icon: "👋",
     emojis: [
       { char: "👋", name: "waving hand wave hello goodbye" },
@@ -273,7 +273,7 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: "animals",
-    name: "Animals & Nature",
+    name: "Hayvonlar va tabiat",
     icon: "🐶",
     emojis: [
       { char: "🐶", name: "dog face puppy pet animal bark" },
@@ -426,7 +426,7 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: "food",
-    name: "Food & Drink",
+    name: "Taom va ichimliklar",
     icon: "🍎",
     emojis: [
       { char: "🍏", name: "green apple fruit granny smith" },
@@ -543,7 +543,7 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: "activities",
-    name: "Activities & Travel",
+    name: "Mashg'ulot va sayohat",
     icon: "⚽️",
     emojis: [
       { char: "⚽️", name: "soccer ball football sport goal" },
@@ -637,7 +637,7 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: "objects",
-    name: "Objects & Tools",
+    name: "Buyumlar va asboblar",
     icon: "💡",
     emojis: [
       { char: "📱", name: "mobile phone smartphone iphone android cell call" },
@@ -765,7 +765,7 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: "symbols",
-    name: "Symbols & Flags",
+    name: "Belgilar va bayroqlar",
     icon: "❤️",
     emojis: [
       { char: "❤️", name: "red heart love romance passion favorite affection" },
@@ -990,14 +990,14 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onClose }) =
           className={`emoji-header-tab${activeTab === "stickers" ? " active" : ""}`}
           onClick={() => setActiveTab("stickers")}
         >
-          Stickers
+          Stikerlar
         </button>
         <button
           type="button"
           className={`emoji-header-tab${activeTab === "gifs" ? " active" : ""}`}
           onClick={() => setActiveTab("gifs")}
         >
-          GIFs
+          GIFlar
         </button>
       </div>
 
@@ -1009,7 +1009,7 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onClose }) =
             <input
               type="text"
               className="emoji-search-input"
-              placeholder="Search emoji..."
+              placeholder="Emoji qidirish..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               autoFocus
@@ -1089,7 +1089,7 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onClose }) =
                 type="button"
                 className={`category-nav-btn${activeCategory === "recent" ? " active" : ""}`}
                 onClick={() => scrollToCategory("recent")}
-                title="Recent"
+                title="Yaqinda ishlatilgan"
               >
                 🕒
               </button>

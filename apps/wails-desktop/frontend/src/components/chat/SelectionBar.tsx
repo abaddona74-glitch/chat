@@ -39,7 +39,7 @@ export function SelectionBar({
         className="sel-btn sel-forward"
         onClick={() => setShowForwardModal(true)}
       >
-        ⤳ Forward ({selectedMessageIds.size})
+        Boshqaga yuborish ({selectedMessageIds.size})
       </button>
       <button
         className="sel-btn sel-save"
@@ -50,16 +50,16 @@ export function SelectionBar({
               recipientId: currentUser.id,
             });
             toast.success(
-              `${selectedMessageIds.size} message(s) saved to Saved Messages`,
+              `${selectedMessageIds.size} ta xabar saqlandi`,
             );
           } catch (err) {
-            toast.error(readAxiosMessage(err, "Failed to save"));
+            toast.error(readAxiosMessage(err, "Saqlab bo'lmadi"));
           }
           setSelectedMessageIds(new Set());
           setIsSelectionMode(false);
         }}
       >
-        🔖 Save ({selectedMessageIds.size})
+        Saqlash ({selectedMessageIds.size})
       </button>
       {/* Show in Explorer — only when 1 file message selected and already downloaded */}
       {selectedMessageIds.size === 1 &&
@@ -81,11 +81,11 @@ export function SelectionBar({
                     );
                     await ShowInExplorer(savedPath);
                   } catch (err) {
-                    toast.error("Error opening file");
+                    toast.error("Faylni ochib bo'lmadi");
                   }
                 }}
               >
-                📂 Show in Explorer
+                Papkada ko'rsatish
               </button>
             </>
           ) : null;
@@ -116,7 +116,7 @@ export function SelectionBar({
           });
         }}
       >
-        🗑 Delete ({selectedMessageIds.size})
+        O'chirish ({selectedMessageIds.size})
       </button>
       <button
         className="sel-btn sel-cancel"
@@ -125,7 +125,7 @@ export function SelectionBar({
           setSelectedMessageIds(new Set());
         }}
       >
-        ✕ Cancel
+        Bekor qilish
       </button>
     </div>
   );

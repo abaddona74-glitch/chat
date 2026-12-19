@@ -126,9 +126,11 @@
 }
 .layout .group-avatar {
   background: #4a6580 !important;
+  color: #fff;
 }
 .unread-badge {
   background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Header icon buttons */
@@ -221,7 +223,7 @@
   margin: 5px 0 -2px 12px;
   padding: 0;
   gap: 3px;
-  color: color-mix(in srgb, var(--text) 62%, transparent);
+  color: color-mix(in srgb, currentColor 88%, transparent);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -302,6 +304,10 @@
   border-radius: 14px;
   background: var(--panel);
 }
+.composer-row textarea::placeholder {
+  color: color-mix(in srgb, var(--text) 75%, transparent);
+  opacity: 1;
+}
 .layout.dark .composer-row textarea:focus {
   border-color: var(--accent);
 }
@@ -320,7 +326,7 @@
   height: 46px;
   border-radius: 14px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .layout.dark .mic-btn:hover,
 .layout .send-btn-round:hover {

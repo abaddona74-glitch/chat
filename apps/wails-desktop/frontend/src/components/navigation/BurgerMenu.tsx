@@ -131,24 +131,24 @@ export function BurgerMenu(props: BurgerMenuProps) {
         <nav className="menu-rows">
           <MenuItem
             icon={Bookmark2}
-            label="Saved Messages"
+            label="Saqlangan xabarlar"
             onClick={run(onOpenSavedMessages)}
           />
-          <MenuItem icon={UserAdd} label="Add Friend" onClick={run(onOpenAddFriend)}>
+          <MenuItem icon={UserAdd} label="Do'st qo'shish" onClick={run(onOpenAddFriend)}>
             {requests > 0 && <span className="menu-badge">{requests}</span>}
           </MenuItem>
-          <MenuItem icon={Profile2User} label="Create Group" onClick={run(onOpenCreateGroup)} />
+          <MenuItem icon={Profile2User} label="Guruh yaratish" onClick={run(onOpenCreateGroup)} />
           <hr />
-          <MenuItem icon={Setting2} label="Settings" onClick={run(onOpenSettings)} />
+          <MenuItem icon={Setting2} label="Sozlamalar" onClick={run(onOpenSettings)} />
           <MenuItem
             icon={Lock1}
-            label={appLockEnabled ? "Lock" : "Set a passcode"}
+            label={appLockEnabled ? "Qulflash" : "Kod o'rnatish"}
             onClick={run(appLockEnabled ? onLockApp : onOpenSecurityPasscode)}
           />
         </nav>
 
         <div className="menu-footer">
-          <MenuItem icon={LogoutCurve} label="Logout" onClick={onLogout} danger />
+          <MenuItem icon={LogoutCurve} label="Chiqish" onClick={onLogout} danger />
           <small>v{appVersion}</small>
         </div>
       </aside>

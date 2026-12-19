@@ -59,7 +59,7 @@
 }
 .st-nav button.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .st-nav button.active svg {
   color: #fff;
@@ -233,7 +233,7 @@
 }
 .st-btn.primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .st-btn.primary:hover:not(:disabled) {
   background: var(--accent);

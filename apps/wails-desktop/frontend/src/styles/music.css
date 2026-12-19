@@ -85,12 +85,12 @@
 }
 
 .gmb-btn.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .gmb-play {
   font-size: 16px;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .gmb-info {
@@ -102,7 +102,7 @@
 }
 
 .gmb-title {
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;

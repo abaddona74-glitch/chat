@@ -125,7 +125,7 @@ export function useAppUpdate({
           return;
         }
         if (!result?.success) {
-          toast.error("Update error: " + (result?.error || "Unknown error"));
+          toast.error("Update error: " + (result?.error || "Noma'lum xatolik"));
           setIsUpdating(false);
           setUpdateProgress(0);
           setUpdateSpeedMbps(null);
@@ -158,7 +158,7 @@ export function useAppUpdate({
           toast("Ilova yangilanmoqda va qayta ishga tushmoqda. Qo'ng'iroq qayta ulanadi...");
         }
       } catch {
-        toast.error("Update error");
+        toast.error("Yangilashda xatolik");
         setIsUpdating(false);
         setUpdateProgress(0);
         setUpdateSpeedMbps(null);

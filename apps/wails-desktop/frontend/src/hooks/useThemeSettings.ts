@@ -7,6 +7,7 @@ import {
   downloadJsonFile,
   hexToRgb,
   normalizeHexColor,
+  readableOn,
   shiftHexColor,
 } from "../utils/formatters";
 import {
@@ -93,10 +94,13 @@ export function useThemeSettings({
     const accentRgb = hexToRgb(accent);
     const textRgb = hexToRgb(text);
 
+    const onAccent = readableOn(accent);
     root.style.setProperty("--custom-accent", accent);
+    root.style.setProperty("--custom-on-accent", onAccent);
+    // Hover moves away from the label colour, so the label never loses contrast
     root.style.setProperty(
       "--custom-accent-strong",
-      shiftHexColor(accent, -24),
+      shiftHexColor(accent, onAccent === "#ffffff" ? -24 : 20),
     );
     root.style.setProperty(
       "--custom-accent-light",
@@ -116,7 +120,7 @@ export function useThemeSettings({
     root.style.setProperty(
       "--custom-dark-muted",
       textRgb
-        ? `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.65)`
+        ? `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.74)`
         : "#94a3b8",
     );
     root.style.setProperty(
@@ -139,7 +143,7 @@ export function useThemeSettings({
     root.style.setProperty(
       "--custom-light-muted",
       textRgb
-        ? `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.68)`
+        ? `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.74)`
         : "#65676b",
     );
     root.style.setProperty(
@@ -242,7 +246,7 @@ export function useThemeSettings({
         }
       } catch {
         if (!cancelled && !silent) {
-          toast.error("Community colorlar yuklanmadi");
+          toast.error("Hamjamiyat mavzulari yuklanmadi");
         }
       } finally {
         if (!cancelled && !silent) {
@@ -323,7 +327,7 @@ export function useThemeSettings({
     };
     setLocalThemeProfiles((prev) => [profile, ...prev].slice(0, 300));
     setThemeProfileName("");
-    toast.success("Theme local saqlandi");
+    toast.success("Mavzu saqlandi");
   }, [getCurrentThemePalette, localThemeProfiles.length, themeProfileName]);
 
   const exportThemeProfilesToFile = useCallback(() => {
@@ -334,7 +338,7 @@ export function useThemeSettings({
     };
     const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
     downloadJsonFile(`theme-profiles-${stamp}.json`, payload);
-    toast.success("Theme profilelar JSON ga export qilindi");
+    toast.success("Mavzular JSON faylga saqlandi");
   }, [localThemeProfiles]);
 
   const importThemeProfilesFromFile = useCallback(async (file: File) => {
@@ -359,21 +363,21 @@ export function useThemeSettings({
         }));
 
       if (!imported.length) {
-        toast.error("Import faylda profile topilmadi");
+        toast.error("Faylda mavzu topilmadi");
         return;
       }
 
       setLocalThemeProfiles((prev) => [...imported, ...prev].slice(0, 300));
-      toast.success(`${imported.length} ta profile import qilindi`);
+      toast.success(`${imported.length} ta mavzu yuklandi`);
     } catch {
-      toast.error("Import fayl noto'g'ri");
+      toast.error("Fayl noto'g'ri");
     }
   }, []);
 
   const shareCurrentThemeProfile = useCallback(async () => {
     const name = themeProfileName.trim();
     if (!name) {
-      toast.error("Share qilish uchun nom kiriting");
+      toast.error("Ulashish uchun nom kiriting");
       return;
     }
     setThemeProfilesSharing(true);
@@ -392,9 +396,9 @@ export function useThemeSettings({
         setCommunityThemeProfiles((prev) => [created, ...prev]);
       }
       setThemeProfileName("");
-      toast.success("Theme community ga joylandi");
+      toast.success("Mavzu hamjamiyatga joylandi");
     } catch {
-      toast.error("Share bo'lmadi");
+      toast.error("Ulashib bo'lmadi");
     } finally {
       setThemeProfilesSharing(false);
     }

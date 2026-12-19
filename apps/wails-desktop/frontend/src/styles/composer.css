@@ -76,7 +76,7 @@
 }
 
 .composer-attachment-name:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .composer-attach-area span {
@@ -190,7 +190,7 @@
 
 .attach-btn:hover {
   background: var(--line);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .attach-menu-backdrop {
@@ -282,12 +282,12 @@
 
 .mic-btn:hover {
   background: var(--line);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .send-btn-round {
   background: var(--accent);
-  color: var(--white);
+  color: var(--on-accent);
 }
 
 .send-btn-round:hover {

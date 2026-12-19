@@ -10,6 +10,11 @@
   --input-bg: var(--custom-dark-input-bg, var(--bg));
   --accent: var(--custom-accent, #0e7c66);
   --accent-light: var(--custom-accent-light, rgba(14, 124, 102, 0.15));
+  /* Accent as text: leaned towards the text colour so it stays readable in every theme. */
+  --accent-text: color-mix(in srgb, var(--accent) 45%, var(--text));
+  --accent-tint: color-mix(in srgb, var(--accent) 24%, transparent);
+  /* Text on an accent fill: white, or dark when the chosen accent is too light for white. */
+  --on-accent: var(--custom-on-accent, #ffffff);
   --accent-strong: var(--custom-accent-strong, #0a9e7e);
   --danger: #e74c3c;
   --danger-light: rgba(231, 76, 60, 0.15);
@@ -177,7 +182,7 @@ input[type="range"].volume-slider {
 }
 
 .layout.dark .attach-btn:hover {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--panel-hover);
 }
 

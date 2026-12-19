@@ -122,7 +122,7 @@ export function YouTubeStage({
       src={`${YT_ORIGIN}/embed/${videoId}?${params}`}
       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
       allowFullScreen
-      title={media.title || "YouTube video"}
+      title={media.title || "YouTube videosi"}
       onLoad={() => setLoaded(true)}
     />
   );

@@ -101,9 +101,9 @@ export function MyProfileModal({
       });
       setBrokenAvatarIds(({ [currentUser.id]: _fixed, ...rest }) => rest);
       setCurrentUser({ ...currentUser, ...res.data.user });
-      toast.success("Profile photo updated!");
+      toast.success("Profil rasmi yangilandi!");
     } catch {
-      toast.error("Failed to upload photo");
+      toast.error("Rasmni yuklab bo'lmadi");
     } finally {
       setUploading(false);
     }
@@ -133,10 +133,10 @@ export function MyProfileModal({
         next = { ...next, ...status };
       }
       setCurrentUser(next);
-      toast.success("Profile updated!");
+      toast.success("Profil yangilandi!");
       if (!isInline) onClose();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? "An error occurred");
+      toast.error(err?.response?.data?.message ?? "Xatolik yuz berdi");
     } finally {
       setSaving(false);
     }
@@ -158,7 +158,7 @@ export function MyProfileModal({
                 type="button"
                 className="pf-avatar"
                 onClick={() => setLightboxUrl(avatarUrl)}
-                aria-label="Open photo"
+                aria-label="Rasmni ochish"
               >
                 <img
                   src={avatarUrl}
@@ -171,12 +171,12 @@ export function MyProfileModal({
             ) : (
               <div className="pf-avatar">{getInitialLetter(currentUser.displayName)}</div>
             )}
-            <label className={`pf-photo-edit${uploading ? " busy" : ""}`} title="Change photo">
+            <label className={`pf-photo-edit${uploading ? " busy" : ""}`} title="Rasmni almashtirish">
               <Camera size={17} variant="Linear" color="currentColor" />
               <input
                 type="file"
                 accept="image/*"
-                aria-label="Change photo"
+                aria-label="Rasmni almashtirish"
                 disabled={uploading}
                 onChange={changePhoto}
               />
@@ -187,28 +187,28 @@ export function MyProfileModal({
         </div>
 
         <Group
-          title="Account"
-          note="Username orqali sizni topishadi: lotin harflari, raqam va _"
+          title="Hisob"
+          note="Foydalanuvchi nomi orqali sizni topishadi: lotin harflari, raqam va _"
         >
           <label className="st-row">
-            <span className="st-row-text">Name</span>
+            <span className="st-row-text">Ism</span>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Display name"
+              placeholder="Ism"
               maxLength={40}
             />
           </label>
           <label className="st-row">
-            <span className="st-row-text">Username</span>
+            <span className="st-row-text">Foydalanuvchi nomi</span>
             <span className="pf-username">
               <i>@</i>
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))}
-                placeholder="username"
+                placeholder="foydalanuvchi_nomi"
                 maxLength={30}
                 autoCapitalize="none"
                 spellCheck={false}
@@ -217,7 +217,7 @@ export function MyProfileModal({
           </label>
         </Group>
 
-        <Group title="Status">
+        <Group title="Holat">
           <div className="pf-status">
             <input
               type="text"
@@ -225,15 +225,15 @@ export function MyProfileModal({
               value={statusEmoji}
               onChange={(e) => setStatusEmoji(e.target.value)}
               placeholder="🎯"
-              aria-label="Status emoji"
+              aria-label="Holat emojisi"
               maxLength={4}
             />
             <input
               type="text"
               value={statusText}
               onChange={(e) => setStatusText(e.target.value)}
-              placeholder="What are you up to?"
-              aria-label="Status text"
+              placeholder="Nima bilan bandsiz?"
+              aria-label="Holat matni"
               maxLength={100}
             />
             {(statusText || statusEmoji) && (
@@ -271,11 +271,11 @@ export function MyProfileModal({
         {onLogout && (
           <button type="button" className="st-btn danger" onClick={logout}>
             <LogoutCurve size={17} variant="Linear" color="currentColor" />
-            Log out
+            Hisobdan chiqish
           </button>
         )}
         <button type="submit" className="st-btn primary" disabled={!canSave}>
-          {saving ? "Saving..." : "Save"}
+          {saving ? "Saqlanmoqda..." : "Saqlash"}
         </button>
       </footer>
     </form>
@@ -285,7 +285,7 @@ export function MyProfileModal({
     return (
       <div className="mobile-standalone-tab-view">
         <div className="mobile-tab-header">
-          <h3>Profile</h3>
+          <h3>Profil</h3>
         </div>
         {form}
       </div>
@@ -298,10 +298,10 @@ export function MyProfileModal({
         className="pf-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="Profile"
+        aria-label="Profil"
         onClick={(e) => e.stopPropagation()}
       >
-        <button type="button" className="st-close" onClick={onClose} aria-label="Close">
+        <button type="button" className="st-close" onClick={onClose} aria-label="Yopish">
           <CloseCircle size={21} variant="Linear" color="currentColor" />
         </button>
         {form}

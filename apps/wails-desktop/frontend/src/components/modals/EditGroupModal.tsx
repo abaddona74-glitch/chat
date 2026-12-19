@@ -18,10 +18,10 @@ export function EditGroupModal({
   return (
     <div className="lightbox-overlay" onClick={onClose}>
       <div className="create-group-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>Edit Group</h3>
+        <h3>Guruhni tahrirlash</h3>
         <input
           type="text"
-          placeholder="Group name"
+          placeholder="Guruh nomi"
           value={editGroupName}
           onChange={(e) => setEditGroupName(e.target.value)}
           autoFocus
@@ -33,7 +33,7 @@ export function EditGroupModal({
             style={{ flex: 1, padding: 10, borderRadius: 10 }}
             onClick={() => void onSaveGroupName()}
           >
-            Save
+            Saqlash
           </button>
           <button
             style={{
@@ -44,7 +44,7 @@ export function EditGroupModal({
             }}
             onClick={onClose}
           >
-            Cancel
+            Bekor qilish
           </button>
         </div>
       </div>

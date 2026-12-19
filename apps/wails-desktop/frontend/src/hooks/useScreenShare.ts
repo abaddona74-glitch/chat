@@ -90,7 +90,7 @@ export function useScreenShare({
 
   const toggleScreenShare = async () => {
     if (callGroupIdRef.current) {
-      toast("Group call uchun ekran ulashish hozircha o'chirilgan.");
+      toast("Guruh qo'ng'irog'ida ekran ulashish hozircha o'chirilgan.");
       return;
     }
     if (

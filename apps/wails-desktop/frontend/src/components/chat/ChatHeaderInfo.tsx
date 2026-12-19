@@ -34,13 +34,13 @@ export function ChatHeaderInfo({
       {chatMode === "user" ? (
         selectedUserId === currentUser.id ? (
           <>
-            <strong>Saved Messages</strong>
-            <p>your notes &amp; saved content</p>
+            <strong>Saqlangan xabarlar</strong>
+            <p>eslatmalar va saqlangan xabarlar</p>
           </>
         ) : (
           <>
             <strong style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <span>{activeUser?.displayName ?? "Select a contact"}</span>
+              <span>{activeUser?.displayName ?? "Suhbatdoshni tanlang"}</span>
               {activeUser && autoAnswerConfig.selectedUserIds.includes(activeUser.id) && (
                 <span
                   title="Bu do'stingiz avto-javobgichda kutilmoqda"
@@ -70,9 +70,9 @@ export function ChatHeaderInfo({
             </strong>
             <p>
               {activeUser?.isOnline ? (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#22c55e" }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "color-mix(in srgb, #22c55e 55%, var(--text))" }}>
                   <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#22c55e", display: "inline-block" }} />
-                  online{activeUser.statusText ? ` • ${activeUser.statusText}` : ""}
+                  onlayn{activeUser.statusText ? ` • ${activeUser.statusText}` : ""}
                 </span>
               ) : activeUser ? (
                 formatLastSeen(activeUser.lastSeenAt)
@@ -84,7 +84,7 @@ export function ChatHeaderInfo({
         )
       ) : (
         <>
-          <strong>{activeGroup?.name ?? "Select a group"}</strong>
+          <strong>{activeGroup?.name ?? "Guruhni tanlang"}</strong>
           <p>
             {activeGroup
               ? `${activeGroup._count?.members ?? activeGroup.members?.length ?? 0} a'zo`

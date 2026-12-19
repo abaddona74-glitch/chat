@@ -77,7 +77,7 @@ export function FormatToolbar({
           <button
             type="button"
             className="format-btn bold"
-            title="Qalin / Bold (Ctrl+B)"
+            title="Qalin (Ctrl+B)"
             onClick={() => applyFormatting("bold")}
           >
             B
@@ -85,7 +85,7 @@ export function FormatToolbar({
           <button
             type="button"
             className="format-btn italic"
-            title="Qiya / Italic (Ctrl+I)"
+            title="Qiya (Ctrl+I)"
             onClick={() => applyFormatting("italic")}
           >
             I
@@ -99,7 +99,7 @@ export function FormatToolbar({
               title="Boshqa formatlar"
               onClick={() => setShowFormatDropdown((prev) => !prev)}
             >
-              Text <span style={{ fontSize: 9 }}>▼</span>
+              Matn <span style={{ fontSize: 9 }}>▼</span>
             </button>
             {showFormatDropdown && (
               <div className="format-dropdown-menu">
@@ -109,7 +109,7 @@ export function FormatToolbar({
                   onClick={() => applyFormatting("strike")}
                 >
                   <span style={{ textDecoration: "line-through" }}>
-                    Chizilgan (Strike)
+                    Ustidan chizilgan
                   </span>
                   <small
                     style={{ marginLeft: "auto", opacity: 0.6 }}
@@ -123,7 +123,7 @@ export function FormatToolbar({
                   onClick={() => applyFormatting("mono")}
                 >
                   <code style={{ fontFamily: "monospace" }}>
-                    Monospace
+                    Teng enli shrift
                   </code>
                   <small
                     style={{ marginLeft: "auto", opacity: 0.6 }}
@@ -137,7 +137,7 @@ export function FormatToolbar({
                   onClick={() => applyFormatting("spoiler")}
                 >
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <EyeSlash size={14} variant="Linear" /> Spoiler
+                    <EyeSlash size={14} variant="Linear" /> Yashirin matn
                   </span>
                   <small
                     style={{ marginLeft: "auto", opacity: 0.6 }}
@@ -165,7 +165,7 @@ export function FormatToolbar({
                   onClick={() => applyFormatting("quote")}
                 >
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <QuoteUp size={14} variant="Linear" /> Iqtibos (Quote)
+                    <QuoteUp size={14} variant="Linear" /> Iqtibos
                   </span>
                 </button>
                 <div

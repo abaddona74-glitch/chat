@@ -58,10 +58,10 @@ export function useStartupSettings({
       const result = await SetStartupEnabled(next, launchMinimizedOnStartup);
       setStartupEnabledState(result);
       toast.success(
-        next ? "Launch at startup enabled" : "Launch at startup disabled",
+        next ? "Kompyuter yonganda ishga tushadi" : "Kompyuter yonganda ishga tushmaydi",
       );
     } catch {
-      toast.error("Settings error");
+      toast.error("Sozlamani saqlab bo'lmadi");
     }
   };
 
@@ -78,12 +78,12 @@ export function useStartupSettings({
       toast.success(
         result
           ? next
-            ? "Startup will open minimized"
-            : "Startup will open normally"
-          : "Settings error",
+            ? "Trayga yig'ilgan holda ochiladi"
+            : "Oddiy holda ochiladi"
+          : "Sozlamani saqlab bo'lmadi",
       );
     } catch {
-      toast.error("Settings error");
+      toast.error("Sozlamani saqlab bo'lmadi");
     }
   };
 

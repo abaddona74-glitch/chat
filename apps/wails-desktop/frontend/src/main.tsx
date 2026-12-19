@@ -18,7 +18,7 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { err
     if (this.state.error) {
       return (
         <div style={{ padding: 40, color: "red", fontFamily: "monospace" }}>
-          <h2>App crashed!</h2>
+          <h2>Ilovada xatolik yuz berdi!</h2>
           <pre>{this.state.error.message}</pre>
           <pre>{this.state.error.stack}</pre>
         </div>
@@ -79,7 +79,7 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
       className="desktop-toast-window"
       role="button"
       tabIndex={0}
-      title="Open chat"
+      title="Suhbatni ochish"
       onClick={openTargetAndQuit}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -91,8 +91,8 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
       <button
         className="desktop-toast-close"
         type="button"
-        title="Hide"
-        aria-label="Hide notification"
+        title="Yashirish"
+        aria-label="Bildirishnomani yashirish"
         onClick={(event) => {
           event.stopPropagation();
           Quit();
@@ -100,8 +100,8 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
       >
         ×
       </button>
-      <div className="desktop-toast-title">{title || "New notification"}</div>
-      <div className="desktop-toast-body">{body || "Sanga notification keldi"}</div>
+      <div className="desktop-toast-title">{title || "Yangi bildirishnoma"}</div>
+      <div className="desktop-toast-body">{body || "Sizga bildirishnoma keldi"}</div>
       {isIncomingCall && (
         <div className="desktop-toast-actions" onClick={(event) => event.stopPropagation()}>
           <button
@@ -109,14 +109,14 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
             type="button"
             onClick={() => sendCallActionAndQuit("accept")}
           >
-            Accept
+            Javob berish
           </button>
           <button
             className="desktop-toast-action decline"
             type="button"
             onClick={() => sendCallActionAndQuit("decline")}
           >
-            Deny
+            Rad etish
           </button>
         </div>
       )}

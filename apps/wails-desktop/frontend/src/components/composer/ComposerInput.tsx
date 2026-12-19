@@ -106,7 +106,7 @@ export function ComposerInput({
         ref={textareaRef}
         rows={1}
         className={`${smoothCaret ? "smooth-caret" : ""}${cursorBlink ? " cursor-blink-phase" : " cursor-no-blink"}`}
-        placeholder="Write a message..."
+        placeholder="Xabar yozing..."
         spellCheck={false}
         autoCorrect="off"
         autoCapitalize="none"

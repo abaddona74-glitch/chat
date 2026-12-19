@@ -106,8 +106,8 @@ export function CallActions({
             className="hdr-ic"
             disabled={!activeUser}
             onClick={() => startCall()}
-            title="Call"
-            aria-label="Call"
+            title="Qo'ng'iroq"
+            aria-label="Qo'ng'iroq"
           >
             <Call size={20} color="currentColor" variant="Linear" />
           </button>
@@ -115,8 +115,8 @@ export function CallActions({
       {callStatus === "idle" && chatMode === "group" && activeGroup && (
         <button
           className={joinableActiveGroupUserIds.length > 0 ? "header-call-btn" : "hdr-ic"}
-          title={joinableActiveGroupUserIds.length > 0 ? "Join" : "Group Call"}
-          aria-label={joinableActiveGroupUserIds.length > 0 ? "Join" : "Group Call"}
+          title={joinableActiveGroupUserIds.length > 0 ? "Qo'shilish" : "Guruh qo'ng'irog'i"}
+          aria-label={joinableActiveGroupUserIds.length > 0 ? "Qo'shilish" : "Guruh qo'ng'irog'i"}
           onClick={async () => {
             if (!socketRef.current || !selectedGroupId) return;
             try {
@@ -178,13 +178,13 @@ export function CallActions({
               }
             } catch (err) {
               console.error("Group call start error:", err);
-              toast.error("Group callni boshlab bo'lmadi.");
+              toast.error("Guruh qo'ng'irog'ini boshlab bo'lmadi.");
               stopCall(true);
             }
           }}
         >
           <Call size={20} color="currentColor" variant="Linear" />
-          {joinableActiveGroupUserIds.length > 0 && <span>Join</span>}
+          {joinableActiveGroupUserIds.length > 0 && <span>Qo'shilish</span>}
         </button>
       )}
       {callStatus !== "idle" && !(callStatus === "ringing" && incomingCall) && (
@@ -194,7 +194,7 @@ export function CallActions({
             stopCall(false);
           }}
         >
-          End call ({callStatus})
+          Tugatish
         </button>
       )}
       <button
@@ -207,7 +207,7 @@ export function CallActions({
           }
           setShowDeviceSettings((prev) => !prev);
         }}
-        title="Ovoz sozlamalari (Audio Settings)"
+        title="Ovoz sozlamalari"
         style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
       >
         <Setting4 size="20" variant="Linear" color="currentColor" />
@@ -248,8 +248,8 @@ export function CallActions({
         <button
           className={`hdr-ic${rightOpen ? " on" : ""}`}
           onClick={() => setRightOpen(!rightOpen)}
-          title="Profile"
-          aria-label="Profile"
+          title="Profil"
+          aria-label="Profil"
           aria-pressed={rightOpen}
         >
           <SidebarRight size="20" variant="Linear" color="currentColor" />

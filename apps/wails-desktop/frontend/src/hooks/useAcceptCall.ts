@@ -211,7 +211,7 @@ export function useAcceptCall({
           startedAt: Date.now(),
           lastTickAt: Date.now(),
         });
-        toast.success("Call accepted.");
+        toast.success("Qo'ng'iroq qabul qilindi.");
         return;
       }
 
@@ -276,7 +276,7 @@ export function useAcceptCall({
         startedAt: Date.now(),
         lastTickAt: Date.now(),
       });
-      toast.success("Call accepted.");
+      toast.success("Qo'ng'iroq qabul qilindi.");
 
       if (isAutoAnsweringRef.current) {
         isAutoAnsweringRef.current = false;

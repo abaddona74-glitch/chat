@@ -7,6 +7,11 @@
   --muted: var(--custom-light-muted, #71717a);
   --accent: var(--custom-accent, #0e7c66);
   --accent-light: var(--custom-accent-light, #e6f5ef);
+  /* Accent as text: leaned towards the text colour so it stays readable in every theme. */
+  --accent-text: color-mix(in srgb, var(--accent) 45%, var(--text));
+  --accent-tint: color-mix(in srgb, var(--accent) 24%, transparent);
+  /* Text on an accent fill: white, or dark when the chosen accent is too light for white. */
+  --on-accent: var(--custom-on-accent, #ffffff);
   --accent-strong: var(--custom-accent-strong, #0a5e4d);
   --danger: #e74c3c;
   --danger-light: #fdf0ef;
@@ -219,4 +224,9 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--accent);
+}
+
+::placeholder {
+  color: color-mix(in srgb, var(--text) 75%, transparent);
+  opacity: 1;
 }

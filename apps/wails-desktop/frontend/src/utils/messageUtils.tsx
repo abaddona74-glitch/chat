@@ -37,14 +37,20 @@ export function parseCallLogMessage(text?: string | null): CallLogInfo | null {
     return {
       isCall: true,
       isMissed: true,
-      label: "Missed call" + (missedMatch[2] ? missedMatch[2].trim() : ""),
+      label: "Javobsiz qo'ng'iroq" + (missedMatch[2] ? missedMatch[2].trim() : ""),
     };
   }
 
   // Ended call patterns: "Call ended • 34s", "Call ended", "Qo'ng'iroq yakunlandi"
   const endedMatch = normalized.match(/^(?:📞\s*)?(Call ended(?:\s*•\s*.*)?|Qo'ng'iroq yakunlandi(?:\s*•\s*.*)?)$/i);
   if (endedMatch) {
-    const cleanLabel = endedMatch[1].replace(/^📞\s*/, "").trim();
+    const cleanLabel = endedMatch[1]
+      .replace(/^📞\s*/, "")
+      .replace(/^Call ended/i, "Qo'ng'iroq tugadi")
+      .replace(/(\d+)h\b/, "$1 soat")
+      .replace(/(\d+)m\b/, "$1 daq")
+      .replace(/(\d+)s\b/, "$1 s")
+      .trim();
     return {
       isCall: true,
       isMissed: false,
@@ -95,15 +101,15 @@ export function buildMessagePreview(message: Message) {
     if (callLog) {
       return callLog.label;
     }
-    return raw || "Text";
+    return raw || "Matn";
   }
   if (message.type === "LOCATION") {
-    return "Location yuborildi";
+    return "Joylashuv yuborildi";
   }
   if (message.type === "VOICE") {
-    return "Voice message";
+    return "Ovozli xabar";
   }
-  return message.fileName ?? "File";
+  return message.fileName ?? "Fayl";
 }
 
 export function isImageFile(message: FileInfo): boolean {
@@ -338,7 +344,7 @@ export function renderMessage(
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
       return (
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-          <Location size={14} variant="Linear" /> Location yuborildi
+          <Location size={14} variant="Linear" /> Joylashuv yuborildi
         </span>
       );
     }
@@ -354,7 +360,7 @@ export function renderMessage(
     return (
       <div className="location-preview">
         <iframe
-          title={`Location ${lat.toFixed(5)}, ${lng.toFixed(5)}`}
+          title={`Joylashuv ${lat.toFixed(5)}, ${lng.toFixed(5)}`}
           src={embedUrl}
           className="location-preview-map"
           loading="lazy"
@@ -418,7 +424,7 @@ export function renderMessage(
     return (
       <img
         src={imgUrl}
-        alt={message.fileName ?? "Image"}
+        alt={message.fileName ?? "Rasm"}
         style={{
           maxWidth: "100%",
           maxHeight: 300,

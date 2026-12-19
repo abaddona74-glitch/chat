@@ -108,14 +108,14 @@ export function GroupPanel({
     const items: MenuItem[] = [];
     if (canAssignGroupAdmins) {
       items.push({
-        label: role === "ADMIN" ? "Revoke admin" : "Make admin",
+        label: role === "ADMIN" ? "Adminlikdan olish" : "Admin qilish",
         icon: <Crown1 size={18} variant="Linear" color="currentColor" />,
         onSelect: () => void updateGroupMemberRole(userId, role === "ADMIN" ? "MEMBER" : "ADMIN"),
       });
     }
     if (myGroupRole === "OWNER" || (myGroupRole === "ADMIN" && role === "MEMBER")) {
       items.push({
-        label: "Remove from group",
+        label: "Guruhdan chiqarish",
         icon: <UserMinus size={18} variant="Linear" color="currentColor" />,
         danger: true,
         onSelect: () => {
@@ -135,7 +135,7 @@ export function GroupPanel({
               type="button"
               className="pf-avatar"
               onClick={() => setLightboxUrl(photo)}
-              aria-label="Open group photo"
+              aria-label="Guruh rasmini ochish"
             >
               <img src={photo} alt="" />
             </button>
@@ -146,18 +146,18 @@ export function GroupPanel({
             <button
               type="button"
               className="pf-photo-edit"
-              title="Change group photo"
-              aria-label="Change group photo"
+              title="Guruh rasmini almashtirish"
+              aria-label="Guruh rasmini almashtirish"
               onClick={(e) =>
                 photo
                   ? openMenu(e, [
                       {
-                        label: "Change photo",
+                        label: "Rasmni almashtirish",
                         icon: <Gallery size={18} variant="Linear" color="currentColor" />,
                         onSelect: pickPhoto,
                       },
                       {
-                        label: "Remove photo",
+                        label: "Rasmni olib tashlash",
                         icon: <Trash size={18} variant="Linear" color="currentColor" />,
                         danger: true,
                         onSelect: () => void removeGroupAvatar(),
@@ -188,15 +188,15 @@ export function GroupPanel({
               type="button"
               className="hdr-ic"
               onClick={() => setShowEditGroup(true)}
-              title="Edit group name"
-              aria-label="Edit group name"
+              title="Guruh nomini o'zgartirish"
+              aria-label="Guruh nomini o'zgartirish"
             >
               <Edit2 size={16} variant="Linear" color="currentColor" />
             </button>
           )}
         </div>
         <small>
-          {count} {count === 1 ? "member" : "members"}, {online} online
+          {count} a'zo, {online} onlayn
         </small>
       </div>
 
@@ -210,12 +210,12 @@ export function GroupPanel({
           }}
         >
           <UserAdd size={18} variant="Linear" color="currentColor" />
-          Add members
+          A'zo qo'shish
         </button>
       )}
 
       <div className="right-section">
-        <h4>Members</h4>
+        <h4>A'zolar</h4>
         <ul className="gp-members">
           {members.map(({ id, userId, role, user }) => {
             const name = user?.displayName ?? userId;
@@ -241,10 +241,10 @@ export function GroupPanel({
                   </span>
                   <span className="gp-text">
                     <span>{name}</span>
-                    <small>{isOnline(user) ? "online" : formatLastSeen(user?.lastSeenAt)}</small>
+                    <small>{isOnline(user) ? "onlayn" : formatLastSeen(user?.lastSeenAt)}</small>
                   </span>
                   {role !== "MEMBER" && (
-                    <span className="gp-role">{role === "OWNER" ? "owner" : "admin"}</span>
+                    <span className="gp-role">{role === "OWNER" ? "egasi" : "admin"}</span>
                   )}
                 </button>
                 {actions.length > 0 && (
@@ -252,7 +252,7 @@ export function GroupPanel({
                     type="button"
                     className="hdr-ic gp-more"
                     aria-haspopup="menu"
-                    aria-label={`${name}: actions`}
+                    aria-label={`${name}: amallar`}
                     onClick={(e) => openMenu(e, actions)}
                   >
                     <More size={18} variant="Linear" color="currentColor" />

@@ -100,7 +100,7 @@ export function useMobilePush({
               }
             }
 
-            const title = notification.title || "New update available";
+            const title = notification.title || "Yangi versiya chiqdi";
             const body =
               notification.body ||
               (version

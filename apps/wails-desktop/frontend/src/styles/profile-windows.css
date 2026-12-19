@@ -70,7 +70,7 @@
   border: 0;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 42px;
   font-weight: 600;
 }
@@ -94,7 +94,7 @@ button.pf-avatar {
   border: 3px solid var(--panel);
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   cursor: pointer;
   transition: filter 0.15s ease;
 }
@@ -185,7 +185,7 @@ button.pf-avatar {
 }
 .pf-presets button.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .pf-footer {
   display: flex;

@@ -84,7 +84,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onerror = () => reject(new Error("Rasm faylini o'qib bo'lmadi."));
     reader.readAsDataURL(file);
   });
 }
@@ -142,7 +142,7 @@ export interface TelegramThemePreset {
 export const TELEGRAM_THEMES: TelegramThemePreset[] = [
   {
     id: "classic",
-    name: "Classic",
+    name: "Klassik",
     previewBg: "#99b882",
     previewIncoming: "#ffffff",
     previewOutgoing: "#e2f7cb",
@@ -154,7 +154,7 @@ export const TELEGRAM_THEMES: TelegramThemePreset[] = [
   },
   {
     id: "day",
-    name: "Day",
+    name: "Kunduzgi",
     previewBg: "#70b1e8",
     previewIncoming: "#ffffff",
     previewOutgoing: "#55a4ec",
@@ -166,7 +166,7 @@ export const TELEGRAM_THEMES: TelegramThemePreset[] = [
   },
   {
     id: "tinted",
-    name: "Tinted",
+    name: "Tusli",
     previewBg: "#43323e",
     previewIncoming: "#2a2228",
     previewOutgoing: "#874d6c",
@@ -178,7 +178,7 @@ export const TELEGRAM_THEMES: TelegramThemePreset[] = [
   },
   {
     id: "night",
-    name: "Night",
+    name: "Tungi",
     previewBg: "#0e1621",
     previewIncoming: "#182533",
     previewOutgoing: "#2b5278",
@@ -448,7 +448,7 @@ export function SettingsModal(props: SettingsModalProps) {
     localStorage.setItem("dev_unlocked", "true");
     setSettingsCategory("developer");
     toast.success(
-      "Developer mode faollashdi! Endi istalgan joyda Alt+Shift+D yoki Ctrl+Shift+D bosib element tanlashingiz mumkin.",
+      "Dasturchi rejimi yoqildi! Endi istalgan joyda Alt+Shift+D yoki Ctrl+Shift+D bosib element tanlashingiz mumkin.",
       { duration: 5000 },
     );
   }, [developerUnlocked, developerTapCount]);
@@ -458,11 +458,11 @@ export function SettingsModal(props: SettingsModalProps) {
 
   const handleSetPasscode = () => {
     if (newPasscode.length < 4) {
-      toast.error("Password must be at least 4 characters.");
+      toast.error("Kod kamida 4 belgidan iborat bo'lsin.");
       return;
     }
     if (newPasscode !== confirmPasscode) {
-      toast.error("Passwords do not match.");
+      toast.error("Kodlar bir xil emas.");
       return;
     }
     localStorage.setItem("app_lock_hash", hashPasscode(newPasscode));
@@ -470,14 +470,14 @@ export function SettingsModal(props: SettingsModalProps) {
     setShowSetPasscode(false);
     setNewPasscode("");
     setConfirmPasscode("");
-    toast.success("App passcode set!");
+    toast.success("Ilova kodi o'rnatildi!");
   };
 
   const handleRemovePasscode = () => {
     localStorage.removeItem("app_lock_hash");
     setAppLockEnabled(false);
     setAppLocked(false);
-    toast.success("App passcode removed.");
+    toast.success("Ilova kodi olib tashlandi.");
   };
 
   // 2FA state
@@ -491,7 +491,7 @@ export function SettingsModal(props: SettingsModalProps) {
       setTwoFAQrDataUrl(response.data.qrDataUrl);
       setTwoFASetupCode("");
     } catch {
-      toast.error("Failed to start 2FA setup");
+      toast.error("2FA sozlashni boshlab bo'lmadi");
     }
   };
 
@@ -501,9 +501,9 @@ export function SettingsModal(props: SettingsModalProps) {
       setTwoFAQrDataUrl("");
       setTwoFASetupCode("");
       setCurrentUser((prev) => (prev ? { ...prev, isTwoFAEnabled: true } : null));
-      toast.success("2FA enabled successfully");
+      toast.success("2FA yoqildi");
     } catch {
-      toast.error("Failed to enable 2FA");
+      toast.error("2FA ni yoqib bo'lmadi");
     }
   };
 
@@ -512,9 +512,9 @@ export function SettingsModal(props: SettingsModalProps) {
       await api.post("/auth/2fa/disable", { code: twoFADisableCode.trim() });
       setTwoFADisableCode("");
       setCurrentUser((prev) => (prev ? { ...prev, isTwoFAEnabled: false } : null));
-      toast.success("2FA disabled successfully");
+      toast.success("2FA o'chirildi");
     } catch {
-      toast.error("Failed to disable 2FA");
+      toast.error("2FA ni o'chirib bo'lmadi");
     }
   };
 
@@ -679,7 +679,7 @@ export function SettingsModal(props: SettingsModalProps) {
       toast.success(message);
       return true;
     } catch {
-      toast.error("Failed to save proxy config");
+      toast.error("Proksi sozlamasini saqlab bo'lmadi");
       return false;
     } finally {
       setProxySaving(false);
@@ -687,15 +687,15 @@ export function SettingsModal(props: SettingsModalProps) {
   };
 
   const tabs: { id: SettingsTab; label: string; icon: typeof Setting2 }[] = [
-    { id: "general", label: "General", icon: Setting2 },
-    { id: "design", label: "Design", icon: Colorfilter },
-    { id: "call", label: "Calls", icon: Call },
-    { id: "security", label: "Security", icon: ShieldSecurity },
-    { id: "network", label: "Network", icon: Global },
-    { id: "updates", label: "Updates", icon: RefreshCircle },
-    { id: "mobile", label: "Mobile app", icon: Mobile },
+    { id: "general", label: "Umumiy", icon: Setting2 },
+    { id: "design", label: "Dizayn", icon: Colorfilter },
+    { id: "call", label: "Qo'ng'iroqlar", icon: Call },
+    { id: "security", label: "Xavfsizlik", icon: ShieldSecurity },
+    { id: "network", label: "Tarmoq", icon: Global },
+    { id: "updates", label: "Yangilanishlar", icon: RefreshCircle },
+    { id: "mobile", label: "Mobil ilova", icon: Mobile },
   ];
-  if (developerUnlocked) tabs.push({ id: "developer", label: "Developer", icon: Code });
+  if (developerUnlocked) tabs.push({ id: "developer", label: "Dasturchi", icon: Code });
   const activeTab = tabs.find((t) => t.id === settingsCategory) ?? tabs[0];
 
   const colorPickers: [string, string, (val: string) => void, string][] = [
@@ -708,35 +708,35 @@ export function SettingsModal(props: SettingsModalProps) {
   const general = (
     <>
       {isWails && (
-        <Group title="Startup">
+        <Group title="Ishga tushish">
           <SwitchRow
-            label="Launch at startup"
+            label="Kompyuter yonganda ishga tushsin"
             checked={startupEnabled}
             onChange={() => void toggleStartup()}
           />
           <SwitchRow
-            label="Start minimized to tray"
+            label="Trayga yig'ilgan holda ochilsin"
             checked={launchMinimizedOnStartup}
             onChange={() => void toggleLaunchMinimizedOnStartup()}
           />
           <SwitchRow
-            label="Close to tray"
-            hint="Closing the window keeps the app running"
+            label="Yopilganda trayda qolsin"
+            hint="Oyna yopilsa ham ilova ishlab turadi"
             checked={closeToTray}
             onChange={async () => {
               const next = !closeToTray;
               setCloseToTray(next);
               localStorage.setItem("close_to_tray", String(next));
               await SetCloseToTray(next);
-              toast.success(next ? "Close to tray enabled" : "App will fully close");
+              toast.success(next ? "Yopilganda trayda qoladi" : "Yopilganda ilova to'liq to'xtaydi");
             }}
           />
         </Group>
       )}
 
-      <Group title="Messages">
+      <Group title="Xabarlar">
         <SwitchRow
-          label="Message send sound"
+          label="Xabar yuborilganda ovoz"
           checked={sendSound}
           onChange={() => {
             setSendSound(!sendSound);
@@ -744,7 +744,7 @@ export function SettingsModal(props: SettingsModalProps) {
           }}
         />
         <SwitchRow
-          label="Smooth caret animation"
+          label="Kursor silliq harakatlansin"
           checked={smoothCaret}
           onChange={() => {
             setSmoothCaret(!smoothCaret);
@@ -752,7 +752,7 @@ export function SettingsModal(props: SettingsModalProps) {
           }}
         />
         <SwitchRow
-          label="Cursor blinking"
+          label="Kursor miltillasin"
           checked={cursorBlink}
           onChange={() => {
             setCursorBlink(!cursorBlink);
@@ -760,20 +760,20 @@ export function SettingsModal(props: SettingsModalProps) {
           }}
         />
         {isWails && (
-          <Row label="Notification corner">
+          <Row label="Bildirishnoma burchagi">
             <select
-              aria-label="Notification corner"
+              aria-label="Bildirishnoma burchagi"
               value={toastPosition}
               onChange={async (e) => {
                 const next = e.target.value as "bottom-left" | "bottom-right";
                 setToastPositionState(next);
                 const ok = await SetToastPosition(next);
-                if (ok) toast.success("Notification corner saved");
-                else toast.error("Could not save corner");
+                if (ok) toast.success("Bildirishnoma burchagi saqlandi");
+                else toast.error("Burchakni saqlab bo'lmadi");
               }}
             >
-              <option value="bottom-left">Bottom left</option>
-              <option value="bottom-right">Bottom right</option>
+              <option value="bottom-left">Pastda chapda</option>
+              <option value="bottom-right">Pastda o'ngda</option>
             </select>
           </Row>
         )}
@@ -803,18 +803,18 @@ export function SettingsModal(props: SettingsModalProps) {
         </Row>
       </Group>
 
-      <Group title="Incoming call ringtone">
+      <Group title="Kiruvchi qo'ng'iroq ovozi">
         <Row
-          label={ringtoneUrl === DEFAULT_RINGTONE_URL ? "Default ringtone" : ringtoneLabel || "Own ringtone"}
+          label={ringtoneUrl === DEFAULT_RINGTONE_URL ? "Standart ovoz" : ringtoneLabel || "O'z ovozingiz"}
         >
           <button type="button" className="st-btn" onClick={previewRingtone}>
-            <Play size={15} variant="Linear" color="currentColor" /> Preview
+            <Play size={15} variant="Linear" color="currentColor" /> Eshitish
           </button>
         </Row>
-        <Row label="Volume">
+        <Row label="Balandligi">
           <RangeBar
             className="st-volume"
-            label="Ringtone volume"
+            label="Qo'ng'iroq ovozi balandligi"
             value={ringVolume}
             onChange={(v) => {
               setRingVolume(v);
@@ -830,7 +830,7 @@ export function SettingsModal(props: SettingsModalProps) {
             disabled={ringtoneUploading}
             onClick={() => ringtoneFileInputRef.current?.click()}
           >
-            {ringtoneUploading ? "Uploading..." : "Upload own"}
+            {ringtoneUploading ? "Yuklanmoqda..." : "O'zingiznikini yuklash"}
           </button>
           <button
             type="button"
@@ -838,10 +838,10 @@ export function SettingsModal(props: SettingsModalProps) {
             disabled={ringtoneUploading}
             onClick={() => void useServerRingtone()}
           >
-            Use server ringtone
+            Serverdagini qo'yish
           </button>
           <button type="button" className="st-btn quiet" onClick={resetCustomRingtone}>
-            Reset
+            Asliga qaytarish
           </button>
         </div>
       </Group>
@@ -857,10 +857,10 @@ export function SettingsModal(props: SettingsModalProps) {
         }}
       />
 
-      <Group title="Outgoing call tone">
-        <Row label={dialToneUrl ? dialToneLabel || "Own tone" : "Default dial tone"}>
+      <Group title="Chiquvchi qo'ng'iroq ovozi">
+        <Row label={dialToneUrl ? dialToneLabel || "O'z ovozingiz" : "Standart ovoz"}>
           <button type="button" className="st-btn" onClick={previewDialTone}>
-            <Play size={15} variant="Linear" color="currentColor" /> Preview
+            <Play size={15} variant="Linear" color="currentColor" /> Eshitish
           </button>
         </Row>
         <div className="st-actions">
@@ -870,10 +870,10 @@ export function SettingsModal(props: SettingsModalProps) {
             disabled={dialToneUploading}
             onClick={() => dialToneFileInputRef.current?.click()}
           >
-            {dialToneUploading ? "Uploading..." : "Upload own"}
+            {dialToneUploading ? "Yuklanmoqda..." : "O'zingiznikini yuklash"}
           </button>
           <button type="button" className="st-btn quiet" onClick={resetCustomDialTone}>
-            Reset
+            Asliga qaytarish
           </button>
         </div>
       </Group>
@@ -969,15 +969,15 @@ export function SettingsModal(props: SettingsModalProps) {
               className={`tg-accent-swatch${themeAccentColor.toLowerCase() === color ? " active" : ""}`}
               style={{ background: color }}
               onClick={() => setThemeAccentColor(color)}
-              aria-label={`Accent ${color}`}
+              aria-label={`Asosiy rang ${color}`}
               title={color}
             />
           ))}
         </div>
-        <Row label="Boshqa aksent rang">
+        <Row label="Boshqa asosiy rang">
           <input
             type="color"
-            aria-label="Aksent rang"
+            aria-label="Asosiy rang"
             value={themeAccentColor}
             onChange={(e) => setThemeAccentColor(normalizeHexColor(e.target.value, "#0088cc"))}
           />
@@ -1002,26 +1002,26 @@ export function SettingsModal(props: SettingsModalProps) {
               setThemeTextColor("#d4d4d8");
               setThemeBackgroundColor("#17212b");
               setThemeInputColor("#17212b");
-              toast.success("Theme ranglari default holatga qaytdi");
+              toast.success("Mavzu ranglari asliga qaytdi");
             }}
           >
-            Reset theme colors
+            Ranglarni asliga qaytarish
           </button>
         </div>
       </Group>
 
-      <Group title="Chat background">
-        <Row label={chatBackgroundImage ? "Own image" : "No image"}>
+      <Group title="Suhbat foni">
+        <Row label={chatBackgroundImage ? "O'z rasmingiz" : "Rasm yo'q"}>
           {chatBackgroundImage && (
             <button
               type="button"
               className="st-btn quiet"
               onClick={() => {
                 setChatBackgroundImage("");
-                toast.success("Chat background removed");
+                toast.success("Suhbat foni olib tashlandi");
               }}
             >
-              Remove
+              Olib tashlash
             </button>
           )}
           <button
@@ -1029,7 +1029,7 @@ export function SettingsModal(props: SettingsModalProps) {
             className="st-btn"
             onClick={() => backgroundInputRef.current?.click()}
           >
-            Choose image
+            Rasm tanlash
           </button>
         </Row>
       </Group>
@@ -1044,19 +1044,19 @@ export function SettingsModal(props: SettingsModalProps) {
           if (!file) return;
           try {
             setChatBackgroundImage(await compressImageDataUrl(await readFileAsDataUrl(file)));
-            toast.success("Chat background updated");
+            toast.success("Suhbat foni yangilandi");
           } catch {
-            toast.error("Could not set background image");
+            toast.error("Fon rasmini qo'yib bo'lmadi");
           }
         }}
       />
 
-      <Group title="Saved themes">
+      <Group title="Saqlangan mavzular">
         <div className="st-actions">
           <input
             type="text"
-            placeholder="Nomi, masalan Night Ocean"
-            aria-label="Theme name"
+            placeholder="Nomi, masalan Tungi dengiz"
+            aria-label="Mavzu nomi"
             value={themeProfileName}
             onChange={(e) => setThemeProfileName(e.target.value.slice(0, 60))}
           />
@@ -1065,7 +1065,7 @@ export function SettingsModal(props: SettingsModalProps) {
             className="st-btn primary"
             onClick={saveCurrentThemeProfileLocally}
           >
-            Save
+            Saqlash
           </button>
           <button
             type="button"
@@ -1073,7 +1073,7 @@ export function SettingsModal(props: SettingsModalProps) {
             onClick={() => void shareCurrentThemeProfile()}
             disabled={themeProfilesSharing}
           >
-            {themeProfilesSharing ? "Sharing..." : "Share with everyone"}
+            {themeProfilesSharing ? "Ulashilmoqda..." : "Hammaga ulashish"}
           </button>
         </div>
         {localThemeProfiles.slice(0, 20).map((profile) => (
@@ -1087,33 +1087,33 @@ export function SettingsModal(props: SettingsModalProps) {
               className="st-btn quiet"
               onClick={() => {
                 setLocalThemeProfiles((prev) => prev.filter((p) => p.id !== profile.id));
-                toast.success("Profile o'chirildi");
+                toast.success("Mavzu o'chirildi");
               }}
             >
-              Delete
+              O'chirish
             </button>
             <button
               type="button"
               className="st-btn"
               onClick={() => {
                 applyThemePalette(profile.palette);
-                toast.success(`Applied: ${profile.name}`);
+                toast.success(`Qo'llandi: ${profile.name}`);
               }}
             >
-              Apply
+              Qo'llash
             </button>
           </Row>
         ))}
         <div className="st-actions">
           <button type="button" className="st-btn quiet" onClick={exportThemeProfilesToFile}>
-            Export JSON
+            JSON ga saqlash
           </button>
           <button
             type="button"
             className="st-btn quiet"
             onClick={() => themeProfileImportInputRef.current?.click()}
           >
-            Import JSON
+            JSON dan yuklash
           </button>
         </div>
       </Group>
@@ -1131,7 +1131,7 @@ export function SettingsModal(props: SettingsModalProps) {
         }}
       />
 
-      <Group title="Community themes">
+      <Group title="Hamjamiyat mavzulari">
         {communityThemeProfiles.slice(0, 30).map((profile) => {
           const palette = {
             accentColor: profile.accentColor,
@@ -1156,10 +1156,10 @@ export function SettingsModal(props: SettingsModalProps) {
                 className="st-btn"
                 onClick={() => {
                   applyThemePalette(palette);
-                  toast.success(`Applied community: ${profile.name}`);
+                  toast.success(`Qo'llandi: ${profile.name}`);
                 }}
               >
-                Apply
+                Qo'llash
               </button>
             </Row>
           );
@@ -1168,7 +1168,7 @@ export function SettingsModal(props: SettingsModalProps) {
           <Row
             label={
               <span className="st-muted">
-                {themeProfilesLoading ? "Loading..." : "Hozircha hech kim mavzu ulashmagan"}
+                {themeProfilesLoading ? "Yuklanmoqda..." : "Hozircha hech kim mavzu ulashmagan"}
               </span>
             }
           />
@@ -1179,16 +1179,16 @@ export function SettingsModal(props: SettingsModalProps) {
 
   const security = (
     <>
-      <Group title="App passcode">
+      <Group title="Ilova kodi">
         {appLockEnabled ? (
           <>
-            <Row label="Passcode is set">
+            <Row label="Kod o'rnatilgan">
               <button type="button" className="st-btn danger" onClick={handleRemovePasscode}>
-                Remove
+                Olib tashlash
               </button>
             </Row>
             <SwitchRow
-              label="Auto-lock when idle"
+              label="Harakatsiz turganda qulflansin"
               checked={autoLockEnabled}
               onChange={() => {
                 setAutoLockEnabled(!autoLockEnabled);
@@ -1196,9 +1196,9 @@ export function SettingsModal(props: SettingsModalProps) {
               }}
             />
             {autoLockEnabled && (
-              <Row label="Lock after">
+              <Row label="Qulflash vaqti">
                 <select
-                  aria-label="Lock after"
+                  aria-label="Qulflash vaqti"
                   value={autoLockMinutes}
                   onChange={(e) => {
                     const val = parseInt(e.target.value, 10);
@@ -1208,7 +1208,7 @@ export function SettingsModal(props: SettingsModalProps) {
                 >
                   {[1, 2, 5, 10, 15, 30].map((m) => (
                     <option key={m} value={m}>
-                      {m} min
+                      {m} daqiqa
                     </option>
                   ))}
                 </select>
@@ -1229,7 +1229,7 @@ export function SettingsModal(props: SettingsModalProps) {
               autoFocus
               autoComplete="new-password"
               maxLength={PASSCODE_MAX_LENGTH}
-              placeholder="New passcode (min 4 digits)"
+              placeholder="Yangi kod (kamida 4 raqam)"
               value={newPasscode}
               onChange={(e) => setNewPasscode(sanitizePasscodeInput(e.target.value))}
             />
@@ -1238,7 +1238,7 @@ export function SettingsModal(props: SettingsModalProps) {
               inputMode="numeric"
               autoComplete="new-password"
               maxLength={PASSCODE_MAX_LENGTH}
-              placeholder="Confirm passcode"
+              placeholder="Kodni takrorlang"
               value={confirmPasscode}
               onChange={(e) => setConfirmPasscode(sanitizePasscodeInput(e.target.value))}
             />
@@ -1252,30 +1252,30 @@ export function SettingsModal(props: SettingsModalProps) {
                   setConfirmPasscode("");
                 }}
               >
-                Cancel
+                Bekor qilish
               </button>
               <button type="submit" className="st-btn primary">
-                Save
+                Saqlash
               </button>
             </div>
           </form>
         ) : (
-          <Row label="No passcode" hint="Locks the app on this device">
+          <Row label="Kod yo'q" hint="Ilovani shu qurilmada qulflaydi">
             <button
               type="button"
               className="st-btn primary"
               onClick={() => setShowSetPasscode(true)}
             >
-              Set passcode
+              Kod o'rnatish
             </button>
           </Row>
         )}
       </Group>
 
-      <Group title="Two-factor authentication">
+      <Group title="Ikki bosqichli himoya (2FA)">
         {currentUser?.isTwoFAEnabled ? (
           <>
-            <Row label="Enabled" hint="Sign-in asks for a code from your authenticator app" />
+            <Row label="Yoqilgan" hint="Kirishda autentifikator ilovasidagi kod so'raladi" />
             <form
               className="st-form inline"
               onSubmit={(e) => {
@@ -1287,7 +1287,7 @@ export function SettingsModal(props: SettingsModalProps) {
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                placeholder="Enter 2FA code"
+                placeholder="2FA kodini kiriting"
                 value={twoFADisableCode}
                 onChange={(e) => setTwoFADisableCode(e.target.value)}
               />
@@ -1296,16 +1296,16 @@ export function SettingsModal(props: SettingsModalProps) {
                 className="st-btn danger"
                 disabled={!twoFADisableCode.trim()}
               >
-                Disable 2FA
+                2FA ni o'chirish
               </button>
             </form>
           </>
         ) : (
           <>
-            <Row label="Disabled" hint="Ask for a code from an authenticator app at sign-in">
+            <Row label="O'chirilgan" hint="Kirishda autentifikator ilovasidan kod so'ralsin">
               {!twoFAQrDataUrl && (
                 <button type="button" className="st-btn primary" onClick={startTwoFASetup}>
-                  Set up
+                  Sozlash
                 </button>
               )}
             </Row>
@@ -1317,12 +1317,12 @@ export function SettingsModal(props: SettingsModalProps) {
                   void enableTwoFA();
                 }}
               >
-                <img src={twoFAQrDataUrl} alt="2FA QR" className="st-qr" />
+                <img src={twoFAQrDataUrl} alt="2FA QR kodi" className="st-qr" />
                 <input
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  placeholder="Authenticator code"
+                  placeholder="Autentifikator kodi"
                   value={twoFASetupCode}
                   onChange={(e) => setTwoFASetupCode(e.target.value)}
                 />
@@ -1332,7 +1332,7 @@ export function SettingsModal(props: SettingsModalProps) {
                     className="st-btn primary"
                     disabled={!twoFASetupCode.trim()}
                   >
-                    Enable 2FA
+                    2FA ni yoqish
                   </button>
                 </div>
               </form>
@@ -1350,16 +1350,16 @@ export function SettingsModal(props: SettingsModalProps) {
 
   const network = (
     <>
-      <Group title="IP addresses">
+      <Group title="IP manzillar">
         <Row
-          label="Public IP"
+          label="Tashqi IP"
           hint={
             ipLoading ? "Tekshirilmoqda..." : publicIp || (publicIpError ? "Aniqlanmadi" : "—")
           }
         >
           {publicIp && (
             <button type="button" className="st-btn" onClick={() => copyIp(publicIp)}>
-              Copy
+              Nusxalash
             </button>
           )}
         </Row>
@@ -1376,7 +1376,7 @@ export function SettingsModal(props: SettingsModalProps) {
                 title={net.id}
                 onClick={() => copyIp(net.ip)}
               >
-                Copy
+                Nusxalash
               </button>
             )}
           </Row>
@@ -1401,19 +1401,19 @@ export function SettingsModal(props: SettingsModalProps) {
 
       {isWails && (
         <Group
-          title="Proxy"
-          note={proxyEnabled ? "Proxy applies after the app restarts." : undefined}
+          title="Proksi"
+          note={proxyEnabled ? "Proksi ilova qayta ishga tushgach ishlaydi." : undefined}
         >
           <SwitchRow
-            label="Use a proxy"
+            label="Proksidan foydalanish"
             checked={proxyEnabled}
             onChange={() => setProxyEnabled(!proxyEnabled)}
           />
           {proxyEnabled && (
             <>
-              <Row label="Type">
+              <Row label="Turi">
                 <select
-                  aria-label="Proxy type"
+                  aria-label="Proksi turi"
                   value={proxyType}
                   onChange={(e) => setProxyType(e.target.value)}
                 >
@@ -1422,10 +1422,10 @@ export function SettingsModal(props: SettingsModalProps) {
                   <option value="https">HTTPS</option>
                 </select>
               </Row>
-              <Row label="Host">
+              <Row label="Manzil">
                 <input
                   type="text"
-                  aria-label="Proxy host"
+                  aria-label="Proksi manzili"
                   placeholder="127.0.0.1"
                   value={proxyHost}
                   onChange={(e) => setProxyHost(e.target.value)}
@@ -1435,7 +1435,7 @@ export function SettingsModal(props: SettingsModalProps) {
                 <input
                   type="text"
                   inputMode="numeric"
-                  aria-label="Proxy port"
+                  aria-label="Proksi porti"
                   placeholder="1080"
                   value={proxyPort}
                   onChange={(e) =>
@@ -1455,7 +1455,7 @@ export function SettingsModal(props: SettingsModalProps) {
                     }, 600);
                   }}
                 >
-                  Save and restart
+                  Saqlash va qayta ishga tushirish
                 </button>
                 <button
                   type="button"
@@ -1463,13 +1463,13 @@ export function SettingsModal(props: SettingsModalProps) {
                   disabled={proxySaving || !proxyHost.trim()}
                   onClick={() => void saveProxy("Proxy saved. Restart app to apply.")}
                 >
-                  {proxySaving ? "Saving..." : "Save"}
+                  {proxySaving ? "Saqlanmoqda..." : "Saqlash"}
                 </button>
               </div>
             </>
           )}
           {!proxyEnabled && proxyHost && (
-            <Row label={`${proxyHost}${proxyPort ? `:${proxyPort}` : ""}`} hint="Saved proxy">
+            <Row label={`${proxyHost}${proxyPort ? `:${proxyPort}` : ""}`} hint="Saqlangan proksi">
               <button
                 type="button"
                 className="st-btn"
@@ -1477,10 +1477,10 @@ export function SettingsModal(props: SettingsModalProps) {
                   setProxyHost("");
                   setProxyPort("");
                   await SaveProxyConfig({ enabled: false, type: "socks5", host: "", port: "" });
-                  toast.success("Proxy cleared. Restart app to apply.");
+                  toast.success("Proksi olib tashlandi. Ilovani qayta ishga tushiring.");
                 }}
               >
-                Clear
+                Tozalash
               </button>
             </Row>
           )}
@@ -1495,12 +1495,12 @@ export function SettingsModal(props: SettingsModalProps) {
         <Row
           label={
             <button type="button" className="st-version" onClick={handleDeveloperTap}>
-              Version {appVersion}
+              Versiya {appVersion}
             </button>
           }
           hint={
             !developerUnlocked && developerTapCount > 0
-              ? `Developer mode: ${developerTapCount}/3`
+              ? `Dasturchi rejimi: ${developerTapCount}/3`
               : undefined
           }
         >
@@ -1518,18 +1518,18 @@ export function SettingsModal(props: SettingsModalProps) {
                   });
                   closeWindow();
                 } else {
-                  toast.success("You are on the latest version!");
+                  toast.success("Eng so'nggi versiyadasiz!");
                 }
               } catch {
-                toast.error("Could not check for updates");
+                toast.error("Yangilanishni tekshirib bo'lmadi");
               }
             }}
           >
-            Check for updates
+            Yangilanishni tekshirish
           </button>
         </Row>
         <SwitchRow
-          label="Check automatically"
+          label="Avtomatik tekshirilsin"
           checked={autoUpdateEnabled}
           onChange={() => {
             setAutoUpdateEnabled(!autoUpdateEnabled);
@@ -1537,7 +1537,7 @@ export function SettingsModal(props: SettingsModalProps) {
           }}
         />
         <SwitchRow
-          label="Install in the background"
+          label="Fonda o'rnatilsin"
           hint="Dastur trayda turganda yoki foydalanilmayotganda o'zi yangilanadi"
           checked={silentAutoUpdateEnabled}
           onChange={() => {
@@ -1547,19 +1547,19 @@ export function SettingsModal(props: SettingsModalProps) {
         />
       </Group>
 
-      <Group title="Install another version">
+      <Group title="Boshqa versiyani o'rnatish">
         <div className="st-actions">
           <select
-            aria-label="Version"
+            aria-label="Versiya"
             value={selectedUpdateVersion}
             onChange={(e) => setSelectedUpdateVersion(e.target.value)}
             disabled={isLoadingUpdateHistory || updateHistory.length === 0 || isUpdating}
           >
-            {updateHistory.length === 0 && <option value="">No stored versions yet</option>}
+            {updateHistory.length === 0 && <option value="">Saqlangan versiya yo'q</option>}
             {updateHistory.map((item) => (
               <option key={item.version} value={item.version}>
                 {item.version}
-                {item.isLatest ? " (latest)" : ""}
+                {item.isLatest ? " (eng yangi)" : ""}
               </option>
             ))}
           </select>
@@ -1569,7 +1569,7 @@ export function SettingsModal(props: SettingsModalProps) {
             disabled={!selectedUpdateVersion || isUpdating}
             onClick={() => void handleUpdateInstall(selectedUpdateVersion, true)}
           >
-            Install
+            O'rnatish
           </button>
         </div>
         {selectedUpdateHistoryItem?.notes && (
@@ -1584,7 +1584,7 @@ export function SettingsModal(props: SettingsModalProps) {
       <Group title="Chat Mobile (Android)">
         <div className="st-mobile">
           {mobileQrUrl ? (
-            <img src={mobileQrUrl} alt="Android download QR code" className="st-qr" />
+            <img src={mobileQrUrl} alt="Android ilovasi uchun QR kod" className="st-qr" />
           ) : (
             <div className="st-qr" />
           )}
@@ -1620,7 +1620,7 @@ export function SettingsModal(props: SettingsModalProps) {
 
   const developer = (
     <>
-      <Group title="Debug">
+      <Group title="Nosozlikni tekshirish">
         <Row label="DevTools" hint="F12 yoki Ctrl+Shift+I">
           <button
             type="button"
@@ -1628,17 +1628,17 @@ export function SettingsModal(props: SettingsModalProps) {
             onClick={async () => {
               try {
                 if (!(await OpenDevTools()))
-                  toast("DevTools faqat debug-build da mavjud (F12 / Ctrl+Shift+I).");
+                  toast("DevTools faqat sinov versiyasida ochiladi (F12 / Ctrl+Shift+I).");
               } catch {
                 toast.error("DevTools ochib bo'lmadi.");
               }
             }}
           >
-            Open
+            Ochish
           </button>
         </Row>
         <Row
-          label="Loopback call test"
+          label="O'zingizga sinov qo'ng'irog'i"
           hint="5 soniya o'zingizni eshitsangiz, mikrofon va ovoz yo'li ishlayapti"
         >
           <button
@@ -1646,18 +1646,18 @@ export function SettingsModal(props: SettingsModalProps) {
             className="st-btn"
             onClick={async () => {
               if (await runLoopbackCallTest())
-                toast.success("Loopback test ishladi: siz o'z ovozingizni eshitishingiz kerak.");
-              else toast.error("Loopback test muvaffaqiyatsiz. Console'ni tekshiring.");
+                toast.success("Sinov ishladi: o'z ovozingizni eshitishingiz kerak.");
+              else toast.error("Sinov o'tmadi. Mikrofon va ovoz qurilmasini tekshiring.");
             }}
           >
-            Run
+            Boshlash
           </button>
         </Row>
       </Group>
 
-      <Group title="Connection">
+      <Group title="Ulanish">
         <SwitchRow
-          label="Prefer P2P"
+          label="P2P afzal ko'rilsin"
           hint="Yoqilgan: avval to'g'ridan-to'g'ri ulanadi, bo'lmasa TURN. O'chirilgan: faqat TURN, kechikish kattaroq"
           checked={preferP2P}
           onChange={() => {
@@ -1672,7 +1672,7 @@ export function SettingsModal(props: SettingsModalProps) {
           }}
         />
         <Row
-          label="STUN/TURN servers"
+          label="STUN/TURN serverlar"
           hint="Har bir serverni sinaydi, ishlaydiganlari qo'ng'iroqda birinchi ishlatiladi"
         >
           <button
@@ -1693,7 +1693,7 @@ export function SettingsModal(props: SettingsModalProps) {
               }
             }}
           >
-            {iceProbing ? "Testing..." : "Test"}
+            {iceProbing ? "Tekshirilmoqda..." : "Tekshirish"}
           </button>
         </Row>
         {iceProbeResults.map((r, idx) => (
@@ -1705,7 +1705,7 @@ export function SettingsModal(props: SettingsModalProps) {
             )}
             <span title={r.error || r.url}>{r.url}</span>
             <small>
-              {r.candidateTypes.join(", ") || "none"}, {r.rttMs} ms
+              {r.candidateTypes.join(", ") || "yo'q"}, {r.rttMs} ms
             </small>
           </div>
         ))}
@@ -1725,7 +1725,7 @@ export function SettingsModal(props: SettingsModalProps) {
   };
 
   const nav = (
-    <nav className="st-nav" aria-label="Settings sections">
+    <nav className="st-nav" aria-label="Sozlama bo'limlari">
       {tabs.map(({ id, label, icon: Icon }) => (
         <button
           key={id}
@@ -1758,7 +1758,7 @@ export function SettingsModal(props: SettingsModalProps) {
         ref={initPlatformSettings}
       >
         <div className="mobile-tab-header">
-          <h3>Settings</h3>
+          <h3>Sozlamalar</h3>
         </div>
         {nav}
         {body}
@@ -1772,18 +1772,18 @@ export function SettingsModal(props: SettingsModalProps) {
         className="st-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="Settings"
+        aria-label="Sozlamalar"
         onClick={(e) => e.stopPropagation()}
         ref={initPlatformSettings}
       >
         <div className="st-side">
-          <h3>Settings</h3>
+          <h3>Sozlamalar</h3>
           {nav}
         </div>
         <div className="st-main">
           <header>
             <h3>{activeTab.label}</h3>
-            <button type="button" className="st-close" onClick={closeWindow} aria-label="Close">
+            <button type="button" className="st-close" onClick={closeWindow} aria-label="Yopish">
               <CloseCircle size={21} variant="Linear" color="currentColor" />
             </button>
           </header>

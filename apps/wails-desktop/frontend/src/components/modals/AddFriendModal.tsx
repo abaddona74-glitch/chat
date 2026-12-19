@@ -165,7 +165,7 @@ export function AddFriendModal({
         className="add-friend-dialog"
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: "var(--theme-layout, #18222d)",
+          background: "var(--panel)",
           borderRadius: "16px",
           width: "92%",
           maxWidth: "460px",
@@ -173,9 +173,9 @@ export function AddFriendModal({
           display: "flex",
           flexDirection: "column",
           boxShadow: "0 12px 36px rgba(0,0,0,0.45)",
-          border: "1px solid rgba(255,255,255,0.08)",
+          border: "1px solid color-mix(in srgb, var(--text) 8%, transparent)",
           overflow: "hidden",
-          color: "var(--theme-text, #ffffff)",
+          color: "var(--text)",
           animation: "scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
         }}
       >
@@ -186,11 +186,11 @@ export function AddFriendModal({
             alignItems: "center",
             justifyContent: "space-between",
             padding: "16px 20px 12px",
-            borderBottom: "1px solid rgba(255,255,255,0.07)",
+            borderBottom: "1px solid color-mix(in srgb, var(--text) 7%, transparent)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <UserAdd size="22" variant="Linear" color="var(--theme-accent, #38bdf8)" />
+            <UserAdd size="22" variant="Linear" color="var(--accent-text)" />
             <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 600 }}>Do'stlar va So'rovlar</h3>
           </div>
           <button
@@ -199,7 +199,7 @@ export function AddFriendModal({
               background: "transparent",
               border: "none",
               cursor: "pointer",
-              color: "rgba(255,255,255,0.6)",
+              color: "color-mix(in srgb, var(--text) 80%, transparent)",
               display: "flex",
               alignItems: "center",
               padding: "4px",
@@ -229,8 +229,8 @@ export function AddFriendModal({
               cursor: "pointer",
               fontSize: "13.5px",
               fontWeight: 500,
-              background: activeTab === "search" ? "var(--theme-accent, #38bdf8)" : "rgba(255,255,255,0.06)",
-              color: activeTab === "search" ? "#0f172a" : "var(--theme-text, #ffffff)",
+              background: activeTab === "search" ? "var(--accent)" : "color-mix(in srgb, var(--text) 6%, transparent)",
+              color: activeTab === "search" ? "var(--on-accent)" : "var(--text)",
               transition: "all 0.15s ease",
               display: "flex",
               alignItems: "center",
@@ -253,8 +253,8 @@ export function AddFriendModal({
               cursor: "pointer",
               fontSize: "13.5px",
               fontWeight: 500,
-              background: activeTab === "requests" ? "var(--theme-accent, #38bdf8)" : "rgba(255,255,255,0.06)",
-              color: activeTab === "requests" ? "#0f172a" : "var(--theme-text, #ffffff)",
+              background: activeTab === "requests" ? "var(--accent)" : "color-mix(in srgb, var(--text) 6%, transparent)",
+              color: activeTab === "requests" ? "var(--on-accent)" : "var(--text)",
               transition: "all 0.15s ease",
               display: "flex",
               alignItems: "center",
@@ -267,7 +267,7 @@ export function AddFriendModal({
             {incomingRequests.length > 0 && (
               <span
                 style={{
-                  background: activeTab === "requests" ? "#0f172a" : "#f43f5e",
+                  background: activeTab === "requests" ? "rgba(0,0,0,0.35)" : "#e11d48",
                   color: "#ffffff",
                   fontSize: "11px",
                   fontWeight: 700,
@@ -303,8 +303,8 @@ export function AddFriendModal({
                   width: "100%",
                   padding: "10px 14px 10px 38px",
                   borderRadius: "10px",
-                  border: "1px solid rgba(255,255,255,0.12)",
-                  background: "var(--theme-input, rgba(0,0,0,0.25))",
+                  border: "1px solid color-mix(in srgb, var(--text) 12%, transparent)",
+                  background: "var(--input-bg)",
                   color: "inherit",
                   fontSize: "14px",
                   outline: "none",
@@ -317,7 +317,7 @@ export function AddFriendModal({
                   display: "flex",
                   alignItems: "center",
                   pointerEvents: "none",
-                  opacity: 0.6,
+                  opacity: 0.8,
                 }}
               >
                 <SearchNormal1 size="16" variant="Linear" />
@@ -326,11 +326,11 @@ export function AddFriendModal({
 
             <div style={{ flex: 1, overflowY: "auto", minHeight: "220px", maxHeight: "360px" }}>
               {searching ? (
-                <div style={{ textAlign: "center", padding: "30px 0", opacity: 0.6, fontSize: "13.5px" }}>
+                <div style={{ textAlign: "center", padding: "30px 0", opacity: 0.8, fontSize: "13.5px" }}>
                   Qidirilmoqda...
                 </div>
               ) : query.trim().length >= 2 && searchResults.length === 0 ? (
-                <div style={{ textAlign: "center", padding: "30px 0", opacity: 0.6, fontSize: "13.5px" }}>
+                <div style={{ textAlign: "center", padding: "30px 0", opacity: 0.8, fontSize: "13.5px" }}>
                   Foydalanuvchi topilmadi
                 </div>
               ) : query.trim().length < 2 ? (
@@ -348,8 +348,8 @@ export function AddFriendModal({
                         justifyContent: "space-between",
                         padding: "10px 12px",
                         borderRadius: "12px",
-                        background: "rgba(255,255,255,0.03)",
-                        border: "1px solid rgba(255,255,255,0.05)",
+                        background: "color-mix(in srgb, var(--text) 3%, transparent)",
+                        border: "1px solid color-mix(in srgb, var(--text) 5%, transparent)",
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, flex: 1 }}>
@@ -363,8 +363,8 @@ export function AddFriendModal({
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            background: "var(--theme-accent, #0284c7)",
-                            color: "#fff",
+                            background: "var(--accent)",
+                            color: "var(--on-accent)",
                             fontWeight: 600,
                             fontSize: "15px",
                             overflow: "hidden",
@@ -390,7 +390,7 @@ export function AddFriendModal({
                                 height: "9px",
                                 borderRadius: "50%",
                                 background: "#22c55e",
-                                border: "2px solid #18222d",
+                                border: "2px solid var(--panel)",
                               }}
                             />
                           )}
@@ -436,7 +436,7 @@ export function AddFriendModal({
                               borderRadius: "8px",
                               border: "none",
                               background: "rgba(34, 197, 94, 0.15)",
-                              color: "#22c55e",
+                              color: "color-mix(in srgb, #22c55e 55%, var(--text))",
                               fontSize: "12.5px",
                               fontWeight: 500,
                               cursor: "pointer",
@@ -446,7 +446,7 @@ export function AddFriendModal({
                             }}
                           >
                             <Messages2 size="15" variant="Linear" />
-                            <span>Chat</span>
+                            <span>Suhbat</span>
                           </button>
                         ) : user.friendshipStatus === "PENDING_SENT" ? (
                           <button
@@ -459,8 +459,8 @@ export function AddFriendModal({
                               padding: "6px 12px",
                               borderRadius: "8px",
                               border: "none",
-                              background: "rgba(255,255,255,0.08)",
-                              color: "rgba(255,255,255,0.7)",
+                              background: "color-mix(in srgb, var(--text) 8%, transparent)",
+                              color: "color-mix(in srgb, var(--text) 80%, transparent)",
                               fontSize: "12px",
                               fontWeight: 500,
                               cursor: "pointer",
@@ -481,8 +481,8 @@ export function AddFriendModal({
                               padding: "6px 12px",
                               borderRadius: "8px",
                               border: "none",
-                              background: "var(--theme-accent, #38bdf8)",
-                              color: "#0f172a",
+                              background: "var(--accent)",
+                              color: "var(--on-accent)",
                               fontSize: "12.5px",
                               fontWeight: 600,
                               cursor: "pointer",
@@ -503,8 +503,8 @@ export function AddFriendModal({
                               padding: "6px 12px",
                               borderRadius: "8px",
                               border: "none",
-                              background: "var(--theme-accent, #38bdf8)",
-                              color: "#0f172a",
+                              background: "var(--accent)",
+                              color: "var(--on-accent)",
                               fontSize: "12.5px",
                               fontWeight: 600,
                               cursor: "pointer",
@@ -537,7 +537,7 @@ export function AddFriendModal({
                   fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.5px",
-                  opacity: 0.6,
+                  opacity: 0.8,
                   marginBottom: "8px",
                 }}
               >
@@ -559,8 +559,8 @@ export function AddFriendModal({
                         justifyContent: "space-between",
                         padding: "10px 12px",
                         borderRadius: "12px",
-                        background: "rgba(255,255,255,0.03)",
-                        border: "1px solid rgba(255,255,255,0.05)",
+                        background: "color-mix(in srgb, var(--text) 3%, transparent)",
+                        border: "1px solid color-mix(in srgb, var(--text) 5%, transparent)",
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, flex: 1 }}>
@@ -573,8 +573,8 @@ export function AddFriendModal({
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            background: "var(--theme-accent, #0284c7)",
-                            color: "#fff",
+                            background: "var(--accent)",
+                            color: "var(--on-accent)",
                             fontWeight: 600,
                             fontSize: "15px",
                             overflow: "hidden",
@@ -627,8 +627,8 @@ export function AddFriendModal({
                             padding: "6px 12px",
                             borderRadius: "8px",
                             border: "none",
-                            background: "var(--theme-accent, #38bdf8)",
-                            color: "#0f172a",
+                            background: "var(--accent)",
+                            color: "var(--on-accent)",
                             fontSize: "12.5px",
                             fontWeight: 600,
                             cursor: "pointer",
@@ -650,7 +650,7 @@ export function AddFriendModal({
                             borderRadius: "8px",
                             border: "none",
                             background: "rgba(244, 63, 94, 0.15)",
-                            color: "#f43f5e",
+                            color: "color-mix(in srgb, #f43f5e 55%, var(--text))",
                             fontSize: "12px",
                             fontWeight: 500,
                             cursor: "pointer",
@@ -674,7 +674,7 @@ export function AddFriendModal({
                     fontWeight: 600,
                     textTransform: "uppercase",
                     letterSpacing: "0.5px",
-                    opacity: 0.6,
+                    opacity: 0.8,
                     marginBottom: "8px",
                   }}
                 >
@@ -691,8 +691,8 @@ export function AddFriendModal({
                         justifyContent: "space-between",
                         padding: "10px 12px",
                         borderRadius: "12px",
-                        background: "rgba(255,255,255,0.02)",
-                        border: "1px solid rgba(255,255,255,0.04)",
+                        background: "color-mix(in srgb, var(--text) 2%, transparent)",
+                        border: "1px solid color-mix(in srgb, var(--text) 4%, transparent)",
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, flex: 1 }}>
@@ -705,7 +705,7 @@ export function AddFriendModal({
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            background: "rgba(255,255,255,0.1)",
+                            background: "color-mix(in srgb, var(--text) 10%, transparent)",
                             color: "#fff",
                             fontWeight: 600,
                             fontSize: "14px",
@@ -739,7 +739,7 @@ export function AddFriendModal({
                           <div
                             style={{
                               fontSize: "11.5px",
-                              opacity: 0.6,
+                              opacity: 0.8,
                               whiteSpace: "nowrap",
                               overflow: "hidden",
                               textOverflow: "ellipsis",
@@ -758,8 +758,8 @@ export function AddFriendModal({
                           padding: "5px 10px",
                           borderRadius: "8px",
                           border: "none",
-                          background: "rgba(255,255,255,0.06)",
-                          color: "rgba(255,255,255,0.7)",
+                          background: "color-mix(in srgb, var(--text) 6%, transparent)",
+                          color: "color-mix(in srgb, var(--text) 80%, transparent)",
                           fontSize: "11.5px",
                           cursor: "pointer",
                         }}

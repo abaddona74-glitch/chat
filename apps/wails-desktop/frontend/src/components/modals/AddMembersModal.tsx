@@ -39,7 +39,7 @@ export function AddMembersModal({
   return (
     <div className="lightbox-overlay" onClick={onClose}>
       <div className="create-group-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>Add Members to {activeGroup.name}</h3>
+        <h3>{activeGroup.name}: a'zo qo'shish</h3>
         <div className="group-member-select">
           {availableUsers.map((user) => (
             <label key={user.id} className="group-member-checkbox">
@@ -91,7 +91,7 @@ export function AddMembersModal({
           ))}
           {availableUsers.length === 0 && (
             <p style={{ color: "var(--text-muted)", textAlign: "center" }}>
-              No users available to add
+              Qo'shish mumkin bo'lgan foydalanuvchi yo'q
             </p>
           )}
         </div>
@@ -101,7 +101,7 @@ export function AddMembersModal({
             style={{ flex: 1, padding: 10, borderRadius: 10 }}
             onClick={onAddMembers}
           >
-            Add ({addMemberIds.length})
+            Qo'shish ({addMemberIds.length})
           </button>
           <button
             style={{
@@ -112,7 +112,7 @@ export function AddMembersModal({
             }}
             onClick={onClose}
           >
-            Cancel
+            Bekor qilish
           </button>
         </div>
       </div>

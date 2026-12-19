@@ -73,10 +73,10 @@ export function AuthScreen({
             <div className="session-loader-ring" />
             <div className="session-loader-core">CD</div>
           </div>
-          <h1>Session tiklanmoqda</h1>
+          <h1>Hisob tiklanmoqda</h1>
           <p>
             {isSessionBootstrapping
-              ? "Avvalgi login ma'lumotlari tekshirilmoqda..."
+              ? "Avvalgi kirish ma'lumotlari tekshirilmoqda..."
               : sessionBootstrapError}
           </p>
           {!isSessionBootstrapping && (
@@ -104,9 +104,9 @@ export function AuthScreen({
       });
       setVerifyEmail(registerEmail.trim().toLowerCase());
       setAuthStep("verify");
-      toast.success("Verification code sent to your email.");
+      toast.success("Tasdiqlash kodi emailingizga yuborildi.");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Registration error."));
+      toast.error(readAxiosMessage(error, "Ro'yxatdan o'tib bo'lmadi."));
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -124,9 +124,9 @@ export function AuthScreen({
         },
       );
       onAuthSuccess(response.data.token, response.data.user);
-      toast.success("Email verified.");
+      toast.success("Email tasdiqlandi.");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Verification failed."));
+      toast.error(readAxiosMessage(error, "Tasdiqlab bo'lmadi."));
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -147,14 +147,14 @@ export function AuthScreen({
       if ("requiresTwoFA" in response.data && response.data.requiresTwoFA) {
         setTempTwoFAToken(response.data.tempToken);
         setAuthStep("login2fa");
-        toast("Enter 2FA code.");
+        toast("2FA kodini kiriting.");
         return;
       }
 
       onAuthSuccess(response.data.token, response.data.user);
-      toast.success("Welcome.");
+      toast.success("Xush kelibsiz.");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Login error."));
+      toast.error(readAxiosMessage(error, "Kirib bo'lmadi."));
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -172,9 +172,9 @@ export function AuthScreen({
         },
       );
       onAuthSuccess(response.data.token, response.data.user);
-      toast.success("2FA verified.");
+      toast.success("2FA tasdiqlandi.");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "2FA login error."));
+      toast.error(readAxiosMessage(error, "2FA bilan kirib bo'lmadi."));
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -189,9 +189,9 @@ export function AuthScreen({
       });
       setVerifyEmail(forgotEmail.trim().toLowerCase());
       setAuthStep("reset");
-      toast.success("Password reset code sent.");
+      toast.success("Parolni tiklash kodi yuborildi.");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Forgot password error."));
+      toast.error(readAxiosMessage(error, "Tiklash kodini yuborib bo'lmadi."));
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -207,9 +207,9 @@ export function AuthScreen({
         newPassword: resetPassword,
       });
       setAuthStep("login");
-      toast.success("Password updated.");
+      toast.success("Parol yangilandi.");
     } catch (error) {
-      toast.error(readAxiosMessage(error, "Password update error."));
+      toast.error(readAxiosMessage(error, "Parolni yangilab bo'lmadi."));
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -222,20 +222,20 @@ export function AuthScreen({
           <Message size={42} color="var(--accent, #0e7c66)" variant="Linear" />
         </div>
         <h1>Chat Desktop</h1>
-        <p>Secure real-time messaging</p>
+        <p>Xavfsiz va tezkor yozishmalar</p>
 
         {authStep === "login" && (
           <form className="form" onSubmit={handleLogin}>
             <input
               type="email"
-              placeholder="Email address"
+              placeholder="Email manzil"
               value={loginEmail}
               onChange={(event) => setLoginEmail(event.target.value)}
               required
             />
             <input
               type="password"
-              placeholder="Password"
+              placeholder="Parol"
               value={loginPassword}
               onChange={(event) => setLoginPassword(event.target.value)}
               required
@@ -245,7 +245,7 @@ export function AuthScreen({
               disabled={isSubmittingAuth}
               type="submit"
             >
-              Sign In
+              Kirish
             </button>
             <button
               className="btn-secondary"
@@ -253,7 +253,7 @@ export function AuthScreen({
               type="button"
               onClick={() => setAuthStep("register")}
             >
-              Create Account
+              Hisob yaratish
             </button>
             <button
               className="btn-link"
@@ -261,10 +261,10 @@ export function AuthScreen({
               type="button"
               onClick={() => setAuthStep("forgot")}
             >
-              Forgot password?
+              Parolni unutdingizmi?
             </button>
             <div className="auth-divider">
-              <span>or</span>
+              <span>yoki</span>
             </div>
             <button
               type="button"
@@ -273,7 +273,7 @@ export function AuthScreen({
               disabled={googleAuthLoading}
             >
               {googleAuthLoading ? (
-                <span>⏳ Browserda kiring...</span>
+                <span>Brauzerda kiring...</span>
               ) : (
                 <>
                   <GoogleIcon />
@@ -288,21 +288,21 @@ export function AuthScreen({
           <form className="form" onSubmit={handleRegister}>
             <input
               type="text"
-              placeholder="Display name"
+              placeholder="Ism"
               value={registerDisplayName}
               onChange={(event) => setRegisterDisplayName(event.target.value)}
               required
             />
             <input
               type="email"
-              placeholder="Email address"
+              placeholder="Email manzil"
               value={registerEmail}
               onChange={(event) => setRegisterEmail(event.target.value)}
               required
             />
             <input
               type="password"
-              placeholder="Password"
+              placeholder="Parol"
               value={registerPassword}
               onChange={(event) => setRegisterPassword(event.target.value)}
               required
@@ -312,7 +312,7 @@ export function AuthScreen({
               disabled={isSubmittingAuth}
               type="submit"
             >
-              Sign Up
+              Ro'yxatdan o'tish
             </button>
             <button
               className="btn-link"
@@ -320,7 +320,7 @@ export function AuthScreen({
               type="button"
               onClick={() => setAuthStep("login")}
             >
-              ← Back to Sign In
+              ← Kirishga qaytish
             </button>
           </form>
         )}
@@ -329,14 +329,14 @@ export function AuthScreen({
           <form className="form" onSubmit={handleVerifyEmail}>
             <input
               type="email"
-              placeholder="Email address"
+              placeholder="Email manzil"
               value={verifyEmail}
               onChange={(event) => setVerifyEmail(event.target.value)}
               required
             />
             <input
               type="text"
-              placeholder="6-digit verification code"
+              placeholder="6 xonali tasdiqlash kodi"
               value={verifyCode}
               onChange={(event) => setVerifyCode(event.target.value)}
               required
@@ -346,7 +346,7 @@ export function AuthScreen({
               disabled={isSubmittingAuth}
               type="submit"
             >
-              Verify & Sign In
+              Tasdiqlash va kirish
             </button>
             <button
               className="btn-link"
@@ -354,7 +354,7 @@ export function AuthScreen({
               type="button"
               onClick={() => setAuthStep("login")}
             >
-              ← Back to Sign In
+              ← Kirishga qaytish
             </button>
           </form>
         )}
@@ -363,7 +363,7 @@ export function AuthScreen({
           <form className="form" onSubmit={handle2FALogin}>
             <input
               type="text"
-              placeholder="Authenticator code"
+              placeholder="Autentifikator kodi"
               value={twoFALoginCode}
               onChange={(event) => setTwoFALoginCode(event.target.value)}
               required
@@ -373,7 +373,7 @@ export function AuthScreen({
               disabled={isSubmittingAuth}
               type="submit"
             >
-              Verify 2FA
+              2FA ni tasdiqlash
             </button>
             <button
               className="btn-link"
@@ -384,7 +384,7 @@ export function AuthScreen({
                 setTempTwoFAToken("");
               }}
             >
-              ← Back
+              ← Orqaga
             </button>
           </form>
         )}
@@ -393,7 +393,7 @@ export function AuthScreen({
           <form className="form" onSubmit={handleForgotPassword}>
             <input
               type="email"
-              placeholder="Email address"
+              placeholder="Email manzil"
               value={forgotEmail}
               onChange={(event) => setForgotEmail(event.target.value)}
               required
@@ -403,7 +403,7 @@ export function AuthScreen({
               disabled={isSubmittingAuth}
               type="submit"
             >
-              Send Reset Code
+              Tiklash kodini yuborish
             </button>
             <button
               className="btn-link"
@@ -411,7 +411,7 @@ export function AuthScreen({
               type="button"
               onClick={() => setAuthStep("login")}
             >
-              ← Back to Sign In
+              ← Kirishga qaytish
             </button>
           </form>
         )}
@@ -420,21 +420,21 @@ export function AuthScreen({
           <form className="form" onSubmit={handleResetPassword}>
             <input
               type="email"
-              placeholder="Email address"
+              placeholder="Email manzil"
               value={verifyEmail}
               onChange={(event) => setVerifyEmail(event.target.value)}
               required
             />
             <input
               type="text"
-              placeholder="Reset code"
+              placeholder="Tiklash kodi"
               value={resetCode}
               onChange={(event) => setResetCode(event.target.value)}
               required
             />
             <input
               type="password"
-              placeholder="New password"
+              placeholder="Yangi parol"
               value={resetPassword}
               onChange={(event) => setResetPassword(event.target.value)}
               required
@@ -444,7 +444,7 @@ export function AuthScreen({
               disabled={isSubmittingAuth}
               type="submit"
             >
-              Reset Password
+              Parolni tiklash
             </button>
             <button
               className="btn-link"
@@ -452,7 +452,7 @@ export function AuthScreen({
               type="button"
               onClick={() => setAuthStep("login")}
             >
-              ← Back to Sign In
+              ← Kirishga qaytish
             </button>
           </form>
         )}
@@ -470,7 +470,7 @@ export function AuthScreen({
             <div
               style={{ fontSize: 13, color: "var(--muted)", marginBottom: 8 }}
             >
-              Version: <strong>v{appVersion}</strong>
+              Versiya: <strong>v{appVersion}</strong>
             </div>
             <button
               className="btn-link"
@@ -478,7 +478,7 @@ export function AuthScreen({
               disabled={isSubmittingAuth}
               onClick={() => void onCheckForUpdate()}
             >
-              Check for updates
+              Yangilanishni tekshirish
             </button>
           </div>
         )}

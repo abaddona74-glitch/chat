@@ -117,7 +117,7 @@ export function useVoiceRecorder({
       }, 250);
     } catch {
       isHoldRecordingRef.current = false;
-      toast.error("Could not access microphone.");
+      toast.error("Mikrofonga ulanib bo'lmadi.");
     }
   };
 

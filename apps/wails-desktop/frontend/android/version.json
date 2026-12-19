@@ -1,4 +1,4 @@
 {
-    "version": "2.3.59",
-    "notes": "Botlar: Sozlamalarda o'z botingizni yarating; Avto-javobga o'z ovozingizni yozib qo'yish mumkin; Biriktirish menyusi sichqoncha olib borilganda ochiladi"
+    "version": "2.3.60",
+    "notes": "Botlarda tugmalar: xabar ostida va yozish joyi ostida; Bot buyruqlari ro'yxati: / yozing yoki menyu tugmasini bosing; Botlar xabarni joyida o'zgartiradi va webhook bilan ishlaydi"
 }

@@ -1,1 +1,1 @@
-{"version":"2.3.63","notes":"Sozlamalarda Ovozlar bo'limi: har bir ovozni tanlash va o'chirish mumkin; Panel, oynalar va qo'ng'iroq oynasi silliq ochiladi; Admin bot a'zoning yozishini cheklay oladi"}
+{"version":"2.3.64","notes":"Botlar inline rejimda: istalgan chatda @bot nomi va so'z yozib, variantdan tanlab yuborish mumkin; Bot orqali yuborilgan xabarda bot nomi ko'rinadi; Botlarim bo'limida Inline rejim sozlamasi"}

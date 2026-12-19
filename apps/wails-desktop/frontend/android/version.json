@@ -1,4 +1,4 @@
 {
-    "version": "2.3.62",
-    "notes": "Admin qilingan bot a'zoni guruhdan chiqara oladi; Botni admin qilishdan oldin uning huquqlari ko'rsatiladi"
+    "version": "2.3.63",
+    "notes": "Sozlamalarda Ovozlar bo'limi: har bir ovozni tanlash va o'chirish mumkin; Panel, oynalar va qo'ng'iroq oynasi silliq ochiladi; Admin bot a'zoning yozishini cheklay oladi"
 }

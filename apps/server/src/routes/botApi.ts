@@ -1,28 +1,28 @@
 import fs from "node:fs";
 import path from "node:path";
-import { MessageType, Prisma } from "@prisma/client";
+import { GroupRole, MessageType, Prisma } from "@prisma/client";
 import express, { Router, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import sharp from "sharp";
 import type { Server } from "socket.io";
 import { z } from "zod";
+import { badRequest, BotApiError, openBotChat } from "../lib/botChats.js";
 import {
-  messageInclude,
+  chatMember,
+  groupFileId,
   person,
-  privateChat,
   storedFile,
   toTelegram,
   toUpdate,
-  type FullMessage
+  updateInclude,
+  type FullUpdate
 } from "../lib/botFormat.js";
 import { BotMarkupError, parseMarkup, sameButtons, type InlineKeyboard } from "../lib/botMarkup.js";
 import { botUpdates, findBotByToken, type BotAccount } from "../lib/bots.js";
 import { BotTextError, toChatMarkup } from "../lib/botText.js";
 import { checkWebhookUrl, startWebhooks } from "../lib/botWebhook.js";
-import { pushEventWithNames } from "../lib/monitor.js";
-import { isUserOnline } from "../lib/presence.js";
+import { removeFromGroup } from "../lib/groups.js";
 import { prisma } from "../lib/prisma.js";
-import { buildPushPreview, sendPushToUser } from "../lib/push.js";
 import { waitFor } from "../lib/rateBucket.js";
 import { describeUpload, uploadStorage } from "./upload.js";
 
@@ -31,21 +31,9 @@ import { describeUpload, uploadStorage } from "./upload.js";
  * libraries work once they are pointed at this server.
  */
 
-class BotApiError extends Error {
-  constructor(
-    readonly code: number,
-    description: string,
-    readonly retryAfter?: number
-  ) {
-    super(description);
-  }
-}
-
-const badRequest = (text: string) => new BotApiError(400, `Bad Request: ${text}`);
-
-/** Telegram's own limits: 30 messages a second in all and about one a second to one person. */
-function checkRate(botId: string, userId: string) {
-  const wait = waitFor(`${botId}:${userId}`, 1, 20) || waitFor(botId, 30, 30);
+/** Telegram's own limits: 30 messages a second in all and about one a second to one chat. */
+function checkRate(botId: string, chatId: string) {
+  const wait = waitFor(`${botId}:${chatId}`, 1, 20) || waitFor(botId, 30, 30);
   if (wait) throw new BotApiError(429, `Too Many Requests: retry after ${wait}`, wait);
 }
 
@@ -64,8 +52,15 @@ const json = <T extends z.ZodTypeAny>(schema: T) =>
 
 const id = z.coerce.number().int().positive().max(0x7fffffff);
 
+/** Groups have a minus. */
+const chatId = z.coerce
+  .number()
+  .int()
+  .refine((value) => value !== 0 && Math.abs(value) <= 0x7fffffff);
+const chatParams = z.object({ chat_id: chatId });
+
 const sendParams = z.object({
-  chat_id: id,
+  chat_id: chatId,
   reply_to_message_id: id.optional(),
   reply_parameters: json(z.object({ message_id: id })).optional(),
   reply_markup: json(z.record(z.unknown())).optional()
@@ -78,7 +73,7 @@ const captionParams = sendParams.extend({
   duration: z.coerce.number().int().positive().max(36000).optional().catch(undefined)
 });
 const editParams = z.object({
-  chat_id: id,
+  chat_id: chatId,
   message_id: id,
   text: z.string().optional(),
   caption: z.string().max(1024).optional(),
@@ -86,7 +81,7 @@ const editParams = z.object({
   reply_markup: json(z.record(z.unknown())).optional()
 });
 const deleteParams = z.object({
-  chat_id: id,
+  chat_id: chatId,
   message_id: id.optional(),
   message_ids: json(z.array(id).min(1).max(100)).optional()
 });
@@ -203,7 +198,7 @@ export function createBotApiRouter(io: Server) {
         where: { botId },
         orderBy: { id: "asc" },
         take: limit,
-        include: { message: { include: messageInclude } }
+        include: updateInclude
       });
 
     let conflict = false;
@@ -239,7 +234,7 @@ export function createBotApiRouter(io: Server) {
           "Conflict: terminated by other getUpdates request; make sure that only one bot instance is running"
         );
       }
-      markRead(botId, updates.map((u) => u.message));
+      markRead(botId, updates);
       return await Promise.all(updates.map(toUpdate));
     } finally {
       clearTimeout(timer);
@@ -250,8 +245,8 @@ export function createBotApiRouter(io: Server) {
   }
 
   /** The people who wrote see two ticks once the bot has got their messages. */
-  function markRead(botId: string, messages: FullMessage[]) {
-    const unread = messages.filter((m) => !m.readAt && m.recipientId === botId);
+  function markRead(botId: string, updates: FullUpdate[]) {
+    const unread = updates.flatMap(({ message: m }) => (m && !m.readAt && m.recipientId === botId ? [m] : []));
     if (unread.length === 0) return;
     const readAt = new Date();
     prisma.message
@@ -267,33 +262,7 @@ export function createBotApiRouter(io: Server) {
       .catch((error) => console.error("[Bots] O'qilgan deb belgilab bo'lmadi:", error));
   }
 
-  /** The person behind chat_id, if they have the bot started. */
-  async function findChat(bot: BotAccount, chatId: number) {
-    const user = await prisma.user.findUnique({
-      where: { publicId: chatId },
-      include: { botChats: { where: { botId: bot.id } } }
-    });
-    const chat = user?.botChats[0];
-    if (!user || !chat) throw badRequest("chat not found");
-    if (!chat.active) throw new BotApiError(403, "Forbidden: bot was blocked by the user");
-    return user;
-  }
-
-  /** The shape of any other message; the records of the people stay here. */
-  function forClients({ sender: _sender, recipient: _recipient, replyTo, ...message }: FullMessage) {
-    return {
-      ...message,
-      replyTo: replyTo && {
-        id: replyTo.id,
-        senderId: replyTo.senderId,
-        text: replyTo.text,
-        type: replyTo.type,
-        fileName: replyTo.fileName,
-        fileUrl: replyTo.fileUrl,
-        thumbUrl: replyTo.thumbUrl
-      }
-    };
-  }
+  const openChat = (bot: BotAccount, chatId: number) => openBotChat(io, bot, chatId);
 
   async function send(
     bot: BotAccount,
@@ -301,55 +270,21 @@ export function createBotApiRouter(io: Server) {
     content: () => Promise<Media & { type: MessageType; text?: string } & Partial<Record<"latitude" | "longitude", number>>>
   ) {
     const markup = parseMarkup(params.reply_markup);
-    const user = await findChat(bot, params.chat_id);
-    checkRate(bot.id, user.id);
+    const chat = await openChat(bot, params.chat_id);
+    checkRate(bot.id, chat.id);
 
     const replyId = params.reply_parameters?.message_id ?? params.reply_to_message_id;
-    const replyTo = replyId
-      ? await prisma.message.findFirst({
-          where: {
-            publicId: replyId,
-            OR: [
-              { senderId: bot.id, recipientId: user.id },
-              { senderId: user.id, recipientId: bot.id }
-            ]
-          },
-          select: { id: true }
-        })
-      : null;
+    const replyTo = replyId ? await chat.findMessage(replyId) : null;
     if (replyId && !replyTo) throw badRequest("message to be replied not found");
 
-    const created = await prisma.message.create({
-      data: {
+    const created = await chat.send(
+      {
         ...(await content()),
-        senderId: bot.id,
-        recipientId: user.id,
         replyToId: replyTo?.id,
         replyMarkup: markup.inline?.inline_keyboard.length ? markup.inline : undefined
       },
-      include: messageInclude
-    });
-    io.to(`user:${user.id}`).emit("message:new", forClients(created));
-    if (markup.keyboard !== undefined) {
-      await prisma.botChat.update({
-        where: { botId_userId: { botId: bot.id, userId: user.id } },
-        data: { keyboard: markup.keyboard ?? Prisma.DbNull }
-      });
-      io.to(`user:${user.id}`).emit("bot:keyboard", { botId: bot.id, keyboard: markup.keyboard });
-    }
-    void pushEventWithNames("message", {
-      fromUserId: bot.id,
-      toUserId: user.id,
-      messageType: created.type,
-      preview: created.text?.slice(0, 80) ?? null
-    });
-    if (!isUserOnline(user.id)) {
-      void sendPushToUser(user.id, {
-        title: bot.displayName,
-        body: buildPushPreview(created),
-        data: { kind: "message", senderId: bot.id }
-      }).catch(() => undefined);
-    }
+      markup.keyboard
+    );
     return toTelegram(created, bot.id);
   }
 
@@ -407,29 +342,32 @@ export function createBotApiRouter(io: Server) {
   };
 
   async function findFile(bot: BotAccount, fileId: unknown) {
-    const publicId = Number(/^m(\d{1,10})$/.exec(String(fileId))?.[1]);
-    const message =
-      publicId <= 0x7fffffff
-        ? await prisma.message.findFirst({
-            where: {
-              publicId,
-              fileUrl: { not: null },
-              OR: [{ senderId: bot.id }, { recipientId: bot.id }]
-            }
-          })
-        : null;
+    const [, kind, digits] = /^([mg])(\d{1,10})(?:-[\w-]{16})?$/.exec(String(fileId)) ?? [];
+    const publicId = Number(digits);
+    let message = null;
+    if (kind === "m" && publicId <= 0x7fffffff) {
+      message = await prisma.message.findFirst({
+        where: {
+          publicId,
+          fileUrl: { not: null },
+          OR: [{ senderId: bot.id }, { recipientId: bot.id }]
+        }
+      });
+    } else if (kind === "g" && publicId <= 0x7fffffff && fileId === groupFileId(publicId, bot.id)) {
+      message = await prisma.groupMessage.findFirst({ where: { publicId, fileUrl: { not: null } } });
+    }
     if (!message) throw badRequest("wrong file_id or the file is temporarily unavailable");
     return message;
   }
 
   async function getFile({ bot, params }: Call) {
     const message = await findFile(bot, params.file_id);
-    const extension = path.extname(storedFile(message));
+    const fileId = String(params.file_id);
     return {
-      file_id: `m${message.publicId}`,
-      file_unique_id: `m${message.publicId}`,
+      file_id: fileId,
+      file_unique_id: fileId,
       ...(message.fileSize && { file_size: message.fileSize }),
-      file_path: `files/${message.publicId}${extension}`
+      file_path: `files/${fileId.replace(/^m/, "")}${path.extname(storedFile(message))}`
     };
   }
 
@@ -437,12 +375,10 @@ export function createBotApiRouter(io: Server) {
 
   const edit = (field: "text" | "caption" | "reply_markup") => async ({ bot, params }: Call) => {
     const p = parse(editParams, params);
-    const user = await findChat(bot, p.chat_id);
-    const message = await prisma.message.findFirst({
-      where: { publicId: p.message_id, senderId: bot.id, recipientId: user.id }
-    });
+    const chat = await openChat(bot, p.chat_id);
+    const message = await chat.findOwn(p.message_id);
     if (!message) throw badRequest("message to edit not found");
-    checkRate(bot.id, user.id);
+    checkRate(bot.id, chat.id);
 
     let { text } = message;
     if (field === "text") {
@@ -464,39 +400,39 @@ export function createBotApiRouter(io: Server) {
         "message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message"
       );
     }
-    const updated = await prisma.message.update({
-      where: { id: message.id },
-      data: {
-        text,
-        replyMarkup: buttons ?? Prisma.DbNull,
-        // Menus change all the time; marking each of them as edited says nothing.
-        ...(text !== message.text && !oldButtons && !buttons && { editedAt: new Date() })
-      },
-      include: messageInclude
+    const updated = await chat.edit(message.id, {
+      text,
+      replyMarkup: buttons ?? Prisma.DbNull,
+      // Menus change all the time; marking each of them as edited says nothing.
+      ...(text !== message.text && !oldButtons && !buttons && { editedAt: new Date() })
     });
-    io.to(`user:${user.id}`).emit("message:edited", forClients(updated));
     return toTelegram(updated, bot.id);
   };
 
   async function deleteMessages({ bot, params }: Call) {
     const p = parse(deleteParams, params);
-    const user = await findChat(bot, p.chat_id);
-    checkRate(bot.id, user.id);
-    const publicIds = p.message_ids ?? (p.message_id ? [p.message_id] : []);
-    const messages = await prisma.message.findMany({
-      where: { publicId: { in: publicIds }, senderId: bot.id, recipientId: user.id },
-      select: { id: true }
-    });
-    if (messages.length === 0) throw badRequest("message to delete not found");
-    const messageIds = messages.map((m) => m.id);
-    await prisma.message.deleteMany({ where: { id: { in: messageIds } } });
-    io.to(`user:${user.id}`).emit("messages:deleted", { messageIds });
+    const chat = await openChat(bot, p.chat_id);
+    checkRate(bot.id, chat.id);
+    const removed = await chat.remove(p.message_ids ?? (p.message_id ? [p.message_id] : []));
+    if (removed === 0) throw badRequest("message to delete not found");
     return true;
   }
 
   async function answerCallbackQuery({ bot, params }: Call) {
     const p = parse(answerParams, params);
-    const user = await findChat(bot, Number(p.callback_query_id.split("-")[0]));
+    const publicId = Number(p.callback_query_id.split("-")[0]);
+    // Someone pressing a button in a group may never have started the bot.
+    const user = await prisma.user.findFirst({
+      where: {
+        publicId: publicId <= 0x7fffffff ? publicId : 0,
+        OR: [
+          { botChats: { some: { botId: bot.id, active: true } } },
+          { groupMemberships: { some: { group: { members: { some: { userId: bot.id } } } } } }
+        ]
+      },
+      select: { id: true }
+    });
+    if (!user) throw badRequest("query is too old and response timeout expired or query ID is invalid");
     const wait = waitFor(`answer:${bot.id}:${user.id}`, 3, 20);
     if (wait) throw new BotApiError(429, `Too Many Requests: retry after ${wait}`, wait);
     io.to(`user:${user.id}`).emit("bot:callback-answer", {
@@ -561,19 +497,54 @@ export function createBotApiRouter(io: Server) {
   }
 
   async function sendChatAction({ bot, params }: Call) {
-    const user = await findChat(bot, parse(z.object({ chat_id: id }), params).chat_id);
-    if (params.action === "typing") {
-      io.to(`user:${user.id}`).emit("typing:start", { fromUserId: bot.id });
-      setTimeout(() => io.to(`user:${user.id}`).emit("typing:stop", { fromUserId: bot.id }), 5000);
-    }
+    const chat = await openChat(bot, parse(chatParams, params).chat_id);
+    if (params.action === "typing") chat.typing();
+    return true;
+  }
+
+  // ── Groups ──
+
+  async function openGroup({ bot, params }: Call) {
+    const { group } = await openChat(bot, parse(chatParams, params).chat_id);
+    if (!group) throw badRequest("method is available only for groups");
+    return group;
+  }
+
+  async function getChatMember(call: Call) {
+    const group = await openGroup(call);
+    const { user_id: publicId } = parse(z.object({ user_id: id }), call.params);
+    const member = await prisma.groupMember.findFirst({
+      where: { groupId: group.id, user: { publicId } },
+      include: { user: true }
+    });
+    // Nothing is said about people outside the group: anyone could be looked up that way.
+    if (!member) throw badRequest("user not found");
+    return chatMember(member.user, member.role);
+  }
+
+  async function getChatAdministrators(call: Call) {
+    const group = await openGroup(call);
+    const admins = await prisma.groupMember.findMany({
+      where: { groupId: group.id, role: { not: GroupRole.MEMBER }, user: { isBot: false } },
+      include: { user: true }
+    });
+    return admins.map((admin) => chatMember(admin.user, admin.role));
+  }
+
+  async function getChatMemberCount(call: Call) {
+    return prisma.groupMember.count({ where: { groupId: (await openGroup(call)).id } });
+  }
+
+  async function leaveChat(call: Call) {
+    await removeFromGroup(io, (await openGroup(call)).id, call.bot.id, call.bot.id);
     return true;
   }
 
   const methods: Record<string, (call: Call) => unknown> = {
     getme: ({ bot }) => ({
       ...person(bot),
-      can_join_groups: false,
-      can_read_all_group_messages: false,
+      can_join_groups: true,
+      can_read_all_group_messages: bot.bot.readAllSince !== null,
       supports_inline_queries: false
     }),
     getupdates: getUpdates,
@@ -586,8 +557,11 @@ export function createBotApiRouter(io: Server) {
     sendlocation: sendLocation,
     sendchataction: sendChatAction,
     getfile: getFile,
-    getchat: async ({ bot, params }) =>
-      privateChat(await findChat(bot, parse(z.object({ chat_id: id }), params).chat_id)),
+    getchat: async ({ bot, params }) => (await openChat(bot, parse(chatParams, params).chat_id)).info,
+    getchatmember: getChatMember,
+    getchatadministrators: getChatAdministrators,
+    getchatmembercount: getChatMemberCount,
+    leavechat: leaveChat,
     editmessagetext: edit("text"),
     editmessagecaption: edit("caption"),
     editmessagereplymarkup: edit("reply_markup"),
@@ -610,7 +584,7 @@ export function createBotApiRouter(io: Server) {
   }
 
   const webhooks = startWebhooks({
-    onDelivered: (botId, updates) => markRead(botId, updates.map((u) => u.message)),
+    onDelivered: markRead,
     onAnswer: async (botId, params) => {
       const user = await prisma.user.findUnique({ where: { id: botId }, include: { bot: true } });
       if (user?.bot) await findMethod(params.method)({ bot: { ...user, bot: user.bot }, params, files: [] });
@@ -667,9 +641,9 @@ export function createBotApiRouter(io: Server) {
     }
   );
 
-  router.get(/^\/file\/bot(\d+(?::|%3A)[^/]+)\/files\/(\d+)(?:\.\w+)?$/i, authenticate, async (req, res) => {
+  router.get(/^\/file\/bot(\d+(?::|%3A)[^/]+)\/files\/(\d+|g\d+-[\w-]{16})(?:\.\w+)?$/i, authenticate, async (req, res) => {
     try {
-      const message = await findFile(res.locals.bot, `m${req.params[1]}`);
+      const message = await findFile(res.locals.bot, req.params[1].replace(/^(?=\d)/, "m"));
       res.setHeader("X-Content-Type-Options", "nosniff");
       res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
       res.sendFile(storedFile(message), (error) => {

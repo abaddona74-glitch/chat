@@ -1,8 +1,8 @@
-import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import toast from "react-hot-toast";
 import { api } from "../lib/api";
 import { playMessageSentSound } from "../lib/sendSound";
-import type { BotCallbackAnswer, BotKeyboard, Message, PublicUser } from "../types";
+import type { BotCallbackAnswer, BotCommand, BotKeyboard, Group, GroupMessage, Message, PublicUser } from "../types";
 import { readAxiosMessage } from "../utils/formatters";
 
 /** How long a pressed button waits for its bot. */
@@ -11,6 +11,8 @@ const ANSWER_TIMEOUT_MS = 15_000;
 type BotChatOptions = {
   /** The bot whose chat is open. */
   bot: PublicUser | null;
+  /** The open group; it may have bots among its members. */
+  group: Group | null;
   setUsers: Dispatch<SetStateAction<PublicUser[]>>;
   withSocketAck: <T>(event: string, payload: unknown) => Promise<T>;
   updateChatActivity: (chatId: string, timestamp?: string | number) => void;
@@ -20,6 +22,7 @@ type BotChatOptions = {
 /** Buttons under a bot's messages, the keyboard it puts under the composer and its commands. */
 export function useBotChat({
   bot,
+  group,
   setUsers,
   withSocketAck,
   updateChatActivity,
@@ -53,15 +56,16 @@ export function useBotChat({
     });
 
   /** Resolves when the bot has answered, so the button knows how long to look busy. */
-  const pressBotButton = async (message: Message, data: string) => {
+  const pressBotButton = async (message: Message | GroupMessage, data: string) => {
     try {
       const { data: press } = await api.post<{ queryId: string | null }>(
         `/bots/${message.senderId}/callback`,
-        { messageId: message.id, data },
+        { messageId: message.id, data, groupId: "groupId" in message ? message.groupId : undefined },
       );
       const answer = press.queryId ? await answerTo(press.queryId) : null;
       if (!answer?.text) return;
-      if (answer.showAlert) setBotAlert({ title: bot?.displayName ?? "Bot", text: answer.text });
+      const name = "groupId" in message ? message.sender?.displayName : bot?.displayName;
+      if (answer.showAlert) setBotAlert({ title: name ?? "Bot", text: answer.text });
       else toast(answer.text);
     } catch (error) {
       toast.error(readAxiosMessage(error, "Botga ulanib bo'lmadi."));
@@ -78,15 +82,31 @@ export function useBotChat({
 
   /** Sends a command or a keyboard button; whatever is being written stays in the composer. */
   const sendToBot = async (text: string) => {
-    if (!bot) return;
+    const chat = bot ?? group;
+    if (!chat) return;
     try {
-      await withSocketAck<Message>("message:send", { recipientId: bot.id, type: "TEXT", text });
-      updateChatActivity(bot.id, Date.now());
+      if (bot) await withSocketAck("message:send", { recipientId: bot.id, type: "TEXT", text });
+      else await withSocketAck("group:message:send", { groupId: chat.id, type: "TEXT", text });
+      updateChatActivity(chat.id, Date.now());
       if (sendSound) playMessageSentSound();
     } catch (error) {
       toast.error(readAxiosMessage(error, "Xabar yuborilmadi."));
     }
   };
+
+  /** In a group a command names its bot, as there may be several. */
+  const commands = useMemo<BotCommand[]>(
+    () =>
+      bot
+        ? (bot.botCommands ?? [])
+        : (group?.members ?? []).flatMap(({ user }) =>
+            (user?.bot?.commands ?? []).map((item) => ({
+              ...item,
+              command: `${item.command}@${user!.username}`,
+            })),
+          ),
+    [bot, group],
+  );
 
   const keyboard = bot?.botKeyboard?.keyboard.length ? bot.botKeyboard : null;
   const keyboardOpen = Boolean(bot && keyboard && !collapsed[bot.id]);
@@ -101,6 +121,7 @@ export function useBotChat({
     onBotKeyboard,
     pressBotButton,
     sendToBot,
+    commands,
     keyboard,
     keyboardOpen,
     setKeyboardOpen,

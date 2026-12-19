@@ -40,7 +40,7 @@ type ComposerInputProps = {
   sendMessage: (options?: { silent?: boolean | undefined; } | undefined) => Promise<void>;
   queueComposerFiles: (files: File[]) => void;
   handleSelectEmoji: (emoji: string) => void;
-  /** Commands of the bot whose chat this is. */
+  /** Commands of the bot whose chat this is, or of the bots in this group. */
   commands?: BotCommand[];
   sendCommand: (text: string) => void;
   placeholder?: string;
@@ -86,7 +86,7 @@ export function ComposerInput({
 }: ComposerInputProps) {
   const [commandIdx, setCommandIdx] = useState(0);
   const [commandsClosed, setCommandsClosed] = useState(false);
-  const typedCommand = editingMessage ? null : messageText.match(/^\/(\w*)$/);
+  const typedCommand = editingMessage ? null : messageText.match(/^\/([\w@]*)$/);
   const shownCommands =
     typedCommand && !commandsClosed
       ? commands.filter((c) => c.command.startsWith(typedCommand[1].toLowerCase()))

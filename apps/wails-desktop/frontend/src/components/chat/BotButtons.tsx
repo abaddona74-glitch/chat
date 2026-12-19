@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Copy, ExportSquare } from "iconsax-react";
-import type { BotCommand, BotInlineButton, BotKeyboard, Message } from "../../types";
+import type { BotCommand, BotInlineButton, BotKeyboard, GroupMessage, Message } from "../../types";
 import { openMessageLink } from "../../utils/messageUtils";
 
 type InlineKeyboardProps = {
-  message: Message;
+  message: Message | GroupMessage;
   /** Resolves when the bot has answered. */
-  onPress: (message: Message, data: string) => Promise<void>;
+  onPress: (message: Message | GroupMessage, data: string) => Promise<void>;
 };
 
 /** The buttons a bot has put under its message. */

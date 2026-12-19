@@ -7,7 +7,7 @@ import { buildPushPreview, sendDataPushToUser, sendPushToUser } from "./lib/push
 import { prisma } from "./lib/prisma.js";
 import { verifyAccessToken } from "./lib/auth.js";
 import { canMessageUser } from "./routes/friends.js";
-import { notifyBot } from "./lib/bots.js";
+import { notifyBot, notifyGroupBots } from "./lib/bots.js";
 
 const sendMessageSchema = z
   .object({
@@ -1262,6 +1262,7 @@ export function registerSocketHandlers(io: Server) {
           });
         }
       }
+      void notifyGroupBots(message);
       void pushEventWithNames("group_message", {
         fromUserId: userId,
         groupId: payload.groupId,
@@ -1327,6 +1328,7 @@ export function registerSocketHandlers(io: Server) {
       for (const m of members) {
         io.to(`user:${m.userId}`).emit("group:message:edited", updated);
       }
+      void notifyGroupBots(updated, "edited_message");
 
       ack?.({ ok: true, message: updated });
     });

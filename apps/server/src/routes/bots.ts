@@ -6,6 +6,7 @@ import { z } from "zod";
 import { callbackQueryId } from "../lib/botFormat.js";
 import type { InlineKeyboard } from "../lib/botMarkup.js";
 import { hashBotSecret, newBotSecret, notifyBot, queueUpdate } from "../lib/bots.js";
+import { announceGroup } from "../lib/groups.js";
 import { prisma } from "../lib/prisma.js";
 import { waitFor } from "../lib/rateBucket.js";
 import { authRequired } from "../middleware/auth.js";
@@ -28,12 +29,14 @@ const createSchema = z.object({
 const updateSchema = z.object({
   displayName: profileFields.displayName.optional(),
   description: profileFields.description,
+  readAll: z.boolean().optional(),
   avatarUrl: z.string().regex(/^\/uploads\/[\w.-]+$/).nullable().optional()
 });
 
 const callbackSchema = z.object({
   messageId: z.string().min(1),
-  data: z.string().min(1).max(64)
+  data: z.string().min(1).max(64),
+  groupId: z.string().min(1).optional()
 });
 
 const botSelect = {
@@ -42,12 +45,16 @@ const botSelect = {
   displayName: true,
   username: true,
   avatarUrl: true,
-  bot: { select: { description: true, createdAt: true } }
+  bot: { select: { description: true, createdAt: true, readAllSince: true } }
 } satisfies Prisma.UserSelect;
 
 type BotRow = Prisma.UserGetPayload<{ select: typeof botSelect }>;
 
-const toJson = ({ bot, publicId, ...user }: BotRow) => ({ ...user, description: bot?.description ?? null });
+const toJson = ({ bot, publicId, ...user }: BotRow) => ({
+  ...user,
+  description: bot?.description ?? null,
+  readAll: Boolean(bot?.readAllSince)
+});
 
 /** Managing one's own bots, and starting or stopping anyone's bot as a user. */
 export function createBotsRouter(io: Server) {
@@ -56,6 +63,13 @@ export function createBotsRouter(io: Server) {
 
   const findOwn = (ownerId: string, id: string) =>
     prisma.user.findFirst({ where: { id, bot: { ownerId } }, select: botSelect });
+
+  const groupsOf = async (userId: string) =>
+    (await prisma.groupMember.findMany({ where: { userId }, select: { groupId: true } })).map((m) => m.groupId);
+
+  const announceGroupsOf = async (userId: string) => {
+    for (const groupId of await groupsOf(userId)) await announceGroup(io, groupId);
+  };
 
   router.get("/", async (req, res) => {
     const bots = await prisma.user.findMany({
@@ -117,12 +131,20 @@ export function createBotsRouter(io: Server) {
     const bot = await findOwn(req.user!.id, req.params.id);
     if (!bot) return res.status(404).json({ message: "Bot topilmadi." });
 
-    const { displayName, avatarUrl, description } = parsed.data;
+    const { displayName, avatarUrl, description, readAll } = parsed.data;
+    const readAllSince =
+      readAll === undefined || readAll === Boolean(bot.bot?.readAllSince)
+        ? undefined
+        : readAll
+          ? new Date()
+          : null;
     const updated = await prisma.user.update({
       where: { id: bot.id },
-      data: { displayName, avatarUrl, bot: { update: { description } } },
+      data: { displayName, avatarUrl, bot: { update: { description, readAllSince } } },
       select: botSelect
     });
+    // Members see in the group's panel how much the bot reads.
+    if (readAllSince !== undefined) await announceGroupsOf(bot.id);
     return res.json({ bot: toJson(updated) });
   });
 
@@ -142,7 +164,9 @@ export function createBotsRouter(io: Server) {
   router.delete("/:id", async (req, res) => {
     const bot = await findOwn(req.user!.id, req.params.id);
     if (!bot) return res.status(404).json({ message: "Bot topilmadi." });
+    const groups = await groupsOf(bot.id);
     await prisma.user.delete({ where: { id: bot.id } });
+    for (const groupId of groups) await announceGroup(io, groupId);
     return res.json({ ok: true });
   });
 
@@ -173,26 +197,39 @@ export function createBotsRouter(io: Server) {
     const parsed = callbackSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Tugma noto'g'ri." });
     const me = req.user!;
-    const { messageId, data } = parsed.data;
-    const chat = await prisma.botChat.findUnique({
-      where: { botId_userId: { botId: req.params.id, userId: me.id } },
-      include: { bot: true, user: { select: { publicId: true } } }
-    });
-    if (!chat?.active) return res.status(403).json({ message: "Avval botni boshlang." });
+    const { messageId, data, groupId } = parsed.data;
+    const botId = req.params.id;
+
+    // In a group anyone there may press; in a private chat the bot has to be started.
+    const allowed = groupId
+      ? (await prisma.groupMember.count({ where: { groupId, userId: { in: [me.id, botId] } } })) === 2
+      : Boolean(
+          (await prisma.botChat.findUnique({ where: { botId_userId: { botId, userId: me.id } } }))?.active
+        );
+    if (!allowed) {
+      return res.status(403).json({ message: groupId ? "Bot bu guruhda emas." : "Avval botni boshlang." });
+    }
     if (waitFor(`press:${me.id}`, 3, 10)) {
       return res.status(429).json({ message: "Juda tez bosyapsiz, biroz kuting." });
     }
 
-    const message = await prisma.message.findFirst({
-      where: { id: messageId, senderId: chat.botId, recipientId: me.id }
-    });
+    const message = groupId
+      ? await prisma.groupMessage.findFirst({ where: { id: messageId, groupId, senderId: botId } })
+      : await prisma.message.findFirst({ where: { id: messageId, senderId: botId, recipientId: me.id } });
     const markup = message?.replyMarkup as InlineKeyboard | null | undefined;
     // The bot must be able to trust that the data came from a button it made.
     if (!message || !markup?.inline_keyboard.flat().some((button) => button.callback_data === data)) {
       return res.status(404).json({ message: "Bu tugma endi ishlamaydi." });
     }
-    const update = await queueUpdate(chat.bot, message.id, "callback_query", data);
-    return res.json({ queryId: update && callbackQueryId(chat.user.publicId, update.id) });
+    const [bot, user] = await Promise.all([
+      prisma.bot.findUniqueOrThrow({ where: { userId: botId } }),
+      prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { publicId: true } })
+    ]);
+    const update = await queueUpdate(bot, "callback_query", {
+      data,
+      ...(groupId ? { groupMessageId: message.id, userId: me.id } : { messageId: message.id })
+    });
+    return res.json({ queryId: update && callbackQueryId(user.publicId, update.id) });
   });
 
   router.post("/:id/stop", async (req, res) => {

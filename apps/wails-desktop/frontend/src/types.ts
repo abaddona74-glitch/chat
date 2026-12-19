@@ -43,6 +43,8 @@ export type PublicUser = {
   botDescription?: string | null;
   botCommands?: BotCommand[];
   botKeyboard?: BotKeyboard | null;
+  /** For bots among a group's members. */
+  bot?: { commands: BotCommand[] | null; readAllSince: string | null } | null;
   friendshipId?: string | null;
   friendshipStatus?: "NONE" | "FRIENDS" | "PENDING_SENT" | "PENDING_RECEIVED";
 };
@@ -140,6 +142,7 @@ export type GroupMessage = {
   durationSec?: number | null;
   replyToId?: string | null;
   replyTo?: Partial<GroupMessage> | null;
+  replyMarkup?: Message["replyMarkup"];
   editedAt?: string | null;
   createdAt: string;
   sender?: PublicUser;

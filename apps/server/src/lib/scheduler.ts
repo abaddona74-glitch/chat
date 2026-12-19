@@ -4,7 +4,7 @@ import { prisma } from "./prisma.js";
 import { isUserOnline } from "./presence.js";
 import { pushEventWithNames } from "./monitor.js";
 import { buildPushPreview, sendPushToUser } from "./push.js";
-import { botChatAllowed, notifyBot } from "./bots.js";
+import { botChatAllowed, notifyBot, notifyGroupBots } from "./bots.js";
 
 let schedulerInterval: NodeJS.Timeout | null = null;
 let isProcessing = false;
@@ -118,6 +118,7 @@ export function startMessageScheduler(io: Server) {
               }
             }
 
+            void notifyGroupBots(message);
             void pushEventWithNames("group_message", {
               fromUserId: item.senderId,
               groupId: item.groupId,

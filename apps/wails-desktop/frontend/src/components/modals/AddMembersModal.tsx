@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
+import { api } from "../../lib/api";
 import { Group, PublicUser } from "../../types";
+import { BotBadge } from "../chat/BotParts";
 import {
   hasUsableAvatar,
   normalizeFileUrl,
@@ -30,16 +33,54 @@ export function AddMembersModal({
   setBrokenAvatarIds,
   onAddMembers,
 }: AddMembersModalProps) {
+  const [query, setQuery] = useState("");
+  /** Bots found by name; people are added only from one's own chats. */
+  const [foundBots, setFoundBots] = useState<PublicUser[]>([]);
+  const search = query.trim().replace(/^@/, "").toLowerCase();
+
+  useEffect(() => {
+    if (!isOpen) setQuery("");
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (search.length < 3) return;
+    let stale = false;
+    const timer = window.setTimeout(() => {
+      api
+        .get<{ users: PublicUser[] }>("/friends/search", { params: { q: search } })
+        .then(({ data }) => {
+          if (stale) return;
+          const bots = data.users.filter((u) => u.isBot);
+          // Those found before stay, so a chosen one does not vanish from the list.
+          setFoundBots((prev) => [...prev.filter((p) => !bots.some((b) => b.id === p.id)), ...bots]);
+        })
+        .catch(() => undefined);
+    }, 300);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
+  }, [search]);
+
   if (!isOpen || !activeGroup) return null;
 
-  const availableUsers = users.filter(
-    (u) => !activeGroup.members?.some((m) => m.userId === u.id),
-  );
+  const matches = (u: PublicUser) =>
+    u.displayName.toLowerCase().includes(search) || Boolean(u.username?.toLowerCase().includes(search));
+  const availableUsers = [...users, ...foundBots.filter((b) => !users.some((u) => u.id === b.id))]
+    .filter((u) => !activeGroup.members?.some((m) => m.userId === u.id))
+    .filter((u) => addMemberIds.includes(u.id) || (matches(u) && (search || users.includes(u))));
 
   return (
     <div className="lightbox-overlay" onClick={onClose}>
       <div className="create-group-dialog" onClick={(e) => e.stopPropagation()}>
         <h3>{activeGroup.name}: a'zo qo'shish</h3>
+        <input
+          type="text"
+          placeholder="Qidirish yoki bot username"
+          aria-label="A'zo yoki bot qidirish"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
         <div className="group-member-select">
           {availableUsers.map((user) => (
             <label key={user.id} className="group-member-checkbox">
@@ -87,11 +128,12 @@ export function AddMembersModal({
                 </div>
               )}
               <span>{user.displayName}</span>
+              {user.isBot && <BotBadge />}
             </label>
           ))}
           {availableUsers.length === 0 && (
             <p style={{ color: "var(--text-muted)", textAlign: "center" }}>
-              Qo'shish mumkin bo'lgan foydalanuvchi yo'q
+              {search ? "Hech kim topilmadi" : "Qo'shish mumkin bo'lgan foydalanuvchi yo'q"}
             </p>
           )}
         </div>

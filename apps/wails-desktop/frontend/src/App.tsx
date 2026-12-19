@@ -762,7 +762,7 @@ function App() {
     [users, selectedUserId],
   );
 
-  /** Everyone who can take a call or join a group. */
+  /** Everyone who can take a call. */
   const people = useMemo(() => users.filter((u) => !u.isBot), [users]);
   const botToStart =
     chatMode === "user" && activeUser?.isBot && !activeUser.botActive ? activeUser : null;
@@ -1374,6 +1374,7 @@ function App() {
   }, []);
 
   const openBot = chatMode === "user" && activeUser?.isBot ? activeUser : null;
+  const openGroup = chatMode === "group" ? activeGroup : null;
   const {
     botAlert,
     closeBotAlert,
@@ -1381,11 +1382,19 @@ function App() {
     onBotKeyboard,
     pressBotButton,
     sendToBot,
+    commands: botCommands,
     keyboard,
     keyboardOpen,
     setKeyboardOpen,
     pressKeyboardButton,
-  } = useBotChat({ bot: openBot, setUsers, withSocketAck, updateChatActivity, sendSound });
+  } = useBotChat({
+    bot: openBot,
+    group: openGroup,
+    setUsers,
+    withSocketAck,
+    updateChatActivity,
+    sendSound,
+  });
 
   const {
     notifyIncoming,
@@ -3154,6 +3163,8 @@ function App() {
           apiUrl={API_URL}
           myZeroTierNetworks={myZeroTierNetworks}
           onSendMessage={(u) => {
+            // A bot met in a group may not be in the chat list yet.
+            if (u.isBot) return openFoundUser(u);
             setChatMode("user");
             setSelectedUserId(u.id);
             setSelectedGroupId("");
@@ -3491,6 +3502,7 @@ function App() {
                   setSelectedIds={setSelectedMessageIds}
                   onOpenMenu={setMsgContextMenu}
                   onReact={toggleReaction}
+                  onPressBotButton={pressBotButton}
                   onJumpTo={scrollToMessage}
                   onOpenImage={setLightboxUrl}
                   onOpenMention={handleMentionClick}
@@ -3502,6 +3514,8 @@ function App() {
                 <div className="typing-indicator-row">
                   <span className="typing-name">
                     {users.find((u) => u.id === groupTypingUserId)?.displayName ??
+                      activeGroup?.members?.find((m) => m.userId === groupTypingUserId)?.user
+                        ?.displayName ??
                       "Kimdir"}{" "}
                     yozmoqda
                   </span>
@@ -3715,12 +3729,12 @@ function App() {
                   sendMessage={sendMessage}
                   queueComposerFiles={queueComposerFiles}
                   handleSelectEmoji={handleSelectEmoji}
-                  commands={openBot?.botCommands}
+                  commands={botCommands}
                   sendCommand={(text) => void sendToBot(text)}
                   placeholder={(keyboardOpen && keyboard?.input_field_placeholder) || undefined}
                 />
 
-                {Boolean(openBot?.botCommands?.length) && !messageText && (
+                {botCommands.length > 0 && !messageText && (
                   <button
                     type="button"
                     className="composer-bot-btn"
@@ -4057,7 +4071,7 @@ function App() {
         onClose={() => setShowCreateGroup(false)}
         newGroupName={newGroupName}
         setNewGroupName={setNewGroupName}
-        users={people}
+        users={users}
         newGroupMembers={newGroupMembers}
         setNewGroupMembers={setNewGroupMembers}
         onCreateGroup={createGroup}
@@ -4075,7 +4089,7 @@ function App() {
         isOpen={showAddGroupMembers && Boolean(activeGroup)}
         onClose={() => setShowAddGroupMembers(false)}
         activeGroup={activeGroup}
-        users={people}
+        users={users}
         addMemberIds={addMemberIds}
         setAddMemberIds={setAddMemberIds}
         brokenAvatarIds={brokenAvatarIds}

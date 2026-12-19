@@ -5,7 +5,7 @@ import { api, API_URL } from "../../lib/api";
 import { PublicUser } from "../../types";
 import { avatarTint, getInitialLetter } from "../../utils/formatters";
 import { ConfirmDialog } from "../modals/ConfirmDialog";
-import { Group, Row } from "./SettingsParts";
+import { Group, Row, SwitchRow } from "./SettingsParts";
 
 type MyBot = {
   id: string;
@@ -13,6 +13,7 @@ type MyBot = {
   username: string;
   avatarUrl: string | null;
   description: string | null;
+  readAll: boolean;
 };
 
 const errorText = (error: unknown, fallback: string) =>
@@ -326,6 +327,19 @@ function BotDetails({ bot, token, onToken, onBack, onChanged, onDeleted, onOpenB
             </button>
           </div>
         </form>
+      </Group>
+
+      <Group
+        title="Guruhlarda"
+        note="Guruhga qo'shilgandan keyin yoqsangiz, botni guruhdan chiqarib, qayta qo'shing. Admin qilingan bot hammasini o'qiydi."
+      >
+        <SwitchRow
+          label="Barcha xabarlarni o'qiydi"
+          hint="O'chiq bo'lsa, faqat buyruqlar, @username va o'ziga javoblarni oladi"
+          checked={bot.readAll}
+          disabled={busy}
+          onChange={() => void update({ readAll: !bot.readAll })}
+        />
       </Group>
 
       <Group>

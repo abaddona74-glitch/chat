@@ -60,6 +60,7 @@ model User {
   bot                 Bot?               @relation("BotAccount")
   ownedBots           Bot[]              @relation("BotOwner")
   botChats            BotChat[]          @relation("BotChatUser")
+  pressedBotButtons   BotUpdate[]
 }
 
 enum FriendshipStatus {
@@ -162,6 +163,8 @@ model Group {
   updatedAt   DateTime       @updatedAt
   members     GroupMember[]
   messages    GroupMessage[]
+  /// The Bot API calls the group by this number with a minus.
+  publicId    Int            @unique @default(autoincrement())
 }
 
 model GroupMember {
@@ -198,6 +201,11 @@ model GroupMessage {
   group       Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
   sender      User        @relation("GroupMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
   seenBy      GroupMessageSeen[]
+  /// Numeric id used by the Bot API.
+  publicId    Int         @unique @default(autoincrement())
+  /// Buttons under a bot's message, as in Message.
+  replyMarkup Json?
+  botUpdates  BotUpdate[]
 
   @@index([groupId, createdAt])
   @@index([replyToId])
@@ -280,6 +288,8 @@ model Bot {
   webhookSecret  String?
   webhookError   String?
   webhookErrorAt DateTime?
+  /// In groups it joined after this the bot gets every message, not only those meant for it.
+  readAllSince   DateTime?
   createdAt   DateTime    @default(now())
   user        User        @relation("BotAccount", fields: [userId], references: [id], onDelete: Cascade)
   owner       User        @relation("BotOwner", fields: [ownerId], references: [id], onDelete: Cascade)
@@ -308,14 +318,21 @@ model BotChat {
 model BotUpdate {
   id        Int      @id @default(autoincrement())
   botId     String
-  messageId String
-  /// message, edited_message or callback_query
+  messageId String?
+  groupMessageId String?
+  /// message, edited_message, callback_query or my_chat_member
   kind      String   @default("message")
   /// callback_data of the pressed button
   data      String?
+  /// Who pressed it in a group
+  userId    String?
+  /// The update itself when no message stands for it: someone joined or left a group
+  payload   Json?
   createdAt DateTime @default(now())
   bot       Bot      @relation(fields: [botId], references: [userId], onDelete: Cascade)
-  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  message   Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  groupMessage GroupMessage? @relation(fields: [groupMessageId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([botId, id])
   @@index([createdAt])

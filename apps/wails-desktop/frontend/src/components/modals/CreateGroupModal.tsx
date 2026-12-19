@@ -1,3 +1,4 @@
+import { BotBadge } from "../chat/BotParts";
 import { PublicUser } from "../../types";
 
 interface CreateGroupModalProps {
@@ -52,6 +53,7 @@ export function CreateGroupModal({
                 }}
               />
               <span>{user.displayName}</span>
+              {user.isBot && <BotBadge />}
             </label>
           ))}
         </div>

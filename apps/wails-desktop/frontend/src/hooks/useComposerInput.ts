@@ -54,7 +54,8 @@ export function useComposerInput({
     // ── Mention detection ──
     const cursorPos = textareaRef.current?.selectionStart ?? value.length;
     const textBeforeCursor = value.slice(0, cursorPos);
-    const atMatch = textBeforeCursor.match(/@(\S*)$/);
+    // Not in the middle of a word: that is an address or a command for one bot, /help@some_bot.
+    const atMatch = textBeforeCursor.match(/(?<!\w)@(\S*)$/);
     if (atMatch) {
       setShowMentionDropdown(true);
       setMentionQuery(atMatch[1].toLowerCase());

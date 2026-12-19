@@ -1,4 +1,4 @@
-// Namuna bot: buyruqlar, xabar ostidagi tugmalar va pastki klaviatura. Node 18+ yetarli.
+// Namuna bot: buyruqlar, xabar ostidagi tugmalar va pastki klaviatura. Guruhda ham ishlaydi. Node 18+ yetarli.
 // Ishga tushirish:  BOT_TOKEN=... API_URL=http://localhost:4000 node examples/menu-bot.mjs
 const { BOT_TOKEN, API_URL = "http://localhost:4000" } = process.env;
 if (!BOT_TOKEN) throw new Error("BOT_TOKEN kerak");
@@ -27,9 +27,15 @@ const counter = (count) => ({
   }
 });
 
-async function onMessage({ chat, text }) {
+async function onMessage({ chat, text: written = "", new_chat_members: newcomers }) {
   const send = (params) => call("sendMessage", { chat_id: chat.id, ...params });
-  if (text === "/start") {
+  const inGroup = chat.type !== "private";
+  // Guruhda buyruq bot nomi bilan keladi: /hisob@menyu_bot
+  const text = written.replace(/^(\/\w+)@\w+/, "$1");
+  if (newcomers) {
+    const people = newcomers.filter((user) => !user.is_bot);
+    if (people.length) await send({ text: `Xush kelibsiz, ${people.map((user) => user.first_name).join(", ")}!` });
+  } else if (text === "/start" && !inGroup) {
     await send({
       text: "Salom! Pastdagi tugmalardan foydalaning yoki / yozing.",
       reply_markup: { keyboard: [["Hisoblagich"], ["Soat nechchi?", "Klaviaturani yopish"]] }
@@ -40,7 +46,7 @@ async function onMessage({ chat, text }) {
     await send({ text: new Date().toLocaleTimeString("uz-UZ") });
   } else if (text === "Klaviaturani yopish") {
     await send({ text: "Yopildi. Qaytarish uchun /start", reply_markup: { remove_keyboard: true } });
-  } else {
+  } else if (!inGroup) {
     await send({ text: "Tushunmadim. / yozsangiz, buyruqlarni ko'rasiz." });
   }
 }

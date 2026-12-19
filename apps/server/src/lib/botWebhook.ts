@@ -3,7 +3,7 @@ import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import { env } from "../config/env.js";
-import { messageInclude, toUpdate, type FullUpdate } from "./botFormat.js";
+import { toUpdate, updateInclude, type FullUpdate } from "./botFormat.js";
 import { botUpdates } from "./bots.js";
 import { prisma } from "./prisma.js";
 
@@ -135,7 +135,7 @@ export function startWebhooks({ onDelivered, onAnswer }: WebhookHandlers) {
     const update = await prisma.botUpdate.findFirst({
       where: { botId },
       orderBy: { id: "asc" },
-      include: { message: { include: messageInclude } }
+      include: updateInclude
     });
     if (!update) return false;
 

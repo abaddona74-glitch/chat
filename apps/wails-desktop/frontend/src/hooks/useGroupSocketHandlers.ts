@@ -183,7 +183,12 @@ export function useGroupSocketHandlers({
         setGroupMessages((prev) =>
           prev.map((m) =>
             m.id === updated.id
-              ? { ...m, text: updated.text, editedAt: updated.editedAt }
+              ? {
+                  ...m,
+                  text: updated.text,
+                  editedAt: updated.editedAt,
+                  replyMarkup: updated.replyMarkup,
+                }
               : m,
           ),
         );

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { Camera, Crown1, Edit2, Gallery, More, Trash, UserAdd, UserMinus } from "iconsax-react";
-import type { Group, GroupRole, PublicUser } from "../../types";
+import type { Group, GroupMember, GroupRole, PublicUser } from "../../types";
 import {
   avatarTint,
   formatLastSeen,
@@ -10,6 +10,7 @@ import {
   hasUsableAvatar,
   normalizeFileUrl,
 } from "../../utils/formatters";
+import { BotBadge } from "./BotParts";
 import type { RightPanelProps } from "./RightPanel";
 
 const ROLE_ORDER: Record<GroupRole, number> = { OWNER: 0, ADMIN: 1, MEMBER: 2 };
@@ -18,6 +19,12 @@ const MENU_ROW = 36;
 
 type MenuItem = { label: string; icon: JSX.Element; danger?: boolean; onSelect: () => void };
 type Menu = { x: number; y: number; items: MenuItem[] };
+
+/** Mirrors the server's readsEverything: members should know who reads them. */
+const botReads = ({ role, joinedAt, user }: GroupMember) =>
+  role === "ADMIN" || (user?.bot?.readAllSince && joinedAt >= user.bot.readAllSince)
+    ? "barcha xabarlarni o'qiydi"
+    : "faqat o'ziga yozilganini o'qiydi";
 
 /** Group half of the right panel: photo, name and members. */
 export function GroupPanel({
@@ -90,7 +97,7 @@ export function GroupPanel({
   const isOnline = (user?: PublicUser) => user?.id === currentUser?.id || Boolean(user?.isOnline);
   const members = (group.members ?? [])
     // The live list knows who is online; the group only stores a snapshot.
-    .map((m) => ({ ...m, user: users.find((u) => u.id === m.userId) ?? m.user }))
+    .map((m) => ({ ...m, reads: m.user?.isBot ? botReads(m) : null, user: users.find((u) => u.id === m.userId) ?? m.user }))
     .sort(
       (a, b) =>
         ROLE_ORDER[a.role] - ROLE_ORDER[b.role] ||
@@ -217,7 +224,7 @@ export function GroupPanel({
       <div className="right-section">
         <h4>A'zolar</h4>
         <ul className="gp-members">
-          {members.map(({ id, userId, role, user }) => {
+          {members.map(({ id, userId, role, reads, user }) => {
             const name = user?.displayName ?? userId;
             const actions = memberActions(userId, role, name);
             return (
@@ -240,8 +247,13 @@ export function GroupPanel({
                     )}
                   </span>
                   <span className="gp-text">
-                    <span>{name}</span>
-                    <small>{isOnline(user) ? "onlayn" : formatLastSeen(user?.lastSeenAt)}</small>
+                    <span>
+                      {name}
+                      {reads && <BotBadge />}
+                    </span>
+                    <small>
+                      {reads ?? (isOnline(user) ? "onlayn" : formatLastSeen(user?.lastSeenAt))}
+                    </small>
                   </span>
                   {role !== "MEMBER" && (
                     <span className="gp-role">{role === "OWNER" ? "egasi" : "admin"}</span>

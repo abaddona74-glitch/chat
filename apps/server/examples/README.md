@@ -17,13 +17,15 @@ yoki so'rov satrida yuboriladi. Javob: `{ok, result}` yoki `{ok: false, error_co
 | `answerCallbackQuery` | Tugma bosilganiga javob: `text`, `show_alert` |
 | `setMyCommands`, `getMyCommands`, `deleteMyCommands` | `/` yozilganda chiqadigan ro'yxat |
 | `setWebhook`, `deleteWebhook`, `getWebhookInfo` | Yangiliklarni o'z manzilingizga olish |
+| `getChat`, `getChatMember`, `getChatAdministrators`, `getChatMemberCount` | Guruh va uning a'zolari haqida |
+| `leaveChat` | Guruhdan chiqish |
 | `getFile` | `file_path`; yuklab olish: `<server>/file/bot<token>/<file_path>` |
 
 - Bot faqat uni boshlagan odamga yoza oladi. To'xtatgan odamga yozilsa `403` qaytadi.
-- Cheklov: bir odamga sekundiga 1 ta (qisqa muddatga 20 tagacha), jami sekundiga 30 ta. Oshsa `429` va `retry_after`.
+- Cheklov: bitta chatga sekundiga 1 ta (qisqa muddatga 20 tagacha), jami sekundiga 30 ta. Oshsa `429` va `retry_after`.
 - Olinmagan xabarlar 24 soat saqlanadi.
-- Yangilik turlari: `message`, `edited_message`, `callback_query`. Keraklisini `allowed_updates` bilan tanlang.
-- Hozircha yo'q: guruhlar, URL orqali fayl yuborish, to'lovlar, mini ilovalar, inline rejim.
+- Yangilik turlari: `message`, `edited_message`, `callback_query`, `my_chat_member`. Keraklisini `allowed_updates` bilan tanlang.
+- Hozircha yo'q: guruhdan chiqarish va bloklash, URL orqali fayl yuborish, to'lovlar, mini ilovalar, inline rejim.
 
 ## Tugmalar
 
@@ -36,6 +38,19 @@ yoki so'rov satrida yuboriladi. Javob: `{ok, result}` yoki `{ok: false, error_co
 
 Tugma bosilsa `callback_query` keladi. Har biriga `answerCallbackQuery` bilan javob bering: tugma
 javobgacha (ko'pi bilan 15 s) kutib turadi.
+
+## Guruhlar
+
+Botni guruhga egasi yoki admini **A'zo qo'shish** orqali qo'shadi. Guruhning `chat_id` si manfiy son.
+
+- Bot odatda faqat o'ziga tegishlisini oladi: buyruqlar (`/hisob` yoki `/hisob@menyu_bot`), `@username` bilan
+  chaqirilgan xabarlar, o'z xabariga javoblar, kim qo'shilgani va chiqqani (`new_chat_members`, `left_chat_member`).
+- Hammasini olishi uchun uni admin qiling yoki **Botlarim → Barcha xabarlarni o'qiydi** ni yoqing. Bu sozlama
+  faqat undan keyin qo'shilgan guruhlarga ta'sir qiladi. Guruh a'zolari bot nimani o'qishini ro'yxatda ko'radi.
+- Bot qo'shilsa, chiqarilsa yoki roli o'zgarsa, `my_chat_member` keladi. Guruhda bo'lmagan botga `403` qaytadi.
+- Admin bot boshqalarning xabarini ham o'chira oladi.
+- Tugmani guruhdagi istalgan odam bosa oladi, kimligi `callback_query.from` da. Pastki klaviatura (`keyboard`) guruhda ishlamaydi.
+- Botlar bir-birining xabarini ko'rmaydi.
 
 ## Webhook
 

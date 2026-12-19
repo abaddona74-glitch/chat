@@ -1,5 +1,6 @@
+import crypto from "node:crypto";
 import path from "node:path";
-import { MessageType, type Prisma } from "@prisma/client";
+import { GroupRole, MessageType, type Prisma } from "@prisma/client";
 import sharp from "sharp";
 import { env } from "../config/env.js";
 
@@ -11,11 +12,23 @@ export const messageInclude = {
   replyTo: { include: withPeople }
 } satisfies Prisma.MessageInclude;
 
+export const groupMessageInclude = {
+  sender: true,
+  group: true,
+  replyTo: { include: { sender: true } }
+} satisfies Prisma.GroupMessageInclude;
+
+export const updateInclude = {
+  message: { include: messageInclude },
+  groupMessage: { include: groupMessageInclude },
+  user: true
+} satisfies Prisma.BotUpdateInclude;
+
 type PlainMessage = Prisma.MessageGetPayload<{ include: typeof withPeople }>;
+type PlainGroupMessage = Prisma.GroupMessageGetPayload<{ include: { sender: true } }>;
 export type FullMessage = Prisma.MessageGetPayload<{ include: typeof messageInclude }>;
-export type FullUpdate = Prisma.BotUpdateGetPayload<{
-  include: { message: { include: typeof messageInclude } };
-}>;
+export type FullGroupMessage = Prisma.GroupMessageGetPayload<{ include: typeof groupMessageInclude }>;
+export type FullUpdate = Prisma.BotUpdateGetPayload<{ include: typeof updateInclude }>;
 type Person = Pick<PlainMessage["sender"], "publicId" | "isBot" | "displayName" | "username">;
 
 const uploadDir = path.resolve(process.cwd(), env.UPLOAD_DIR);
@@ -35,10 +48,49 @@ export const privateChat = (user: Person) => {
   return { ...chat, type: "private" };
 };
 
-async function mediaOf(message: PlainMessage) {
+export const groupChat = (group: { publicId: number; name: string }) => ({
+  id: -group.publicId,
+  title: group.name,
+  type: "group"
+});
+
+/** Telegram's libraries refuse an administrator without every one of these. */
+const ADMIN_RIGHTS = {
+  can_be_edited: false,
+  can_manage_chat: true,
+  can_delete_messages: true,
+  can_manage_video_chats: false,
+  can_restrict_members: false,
+  can_promote_members: false,
+  can_change_info: false,
+  can_invite_users: false,
+  can_post_stories: false,
+  can_edit_stories: false,
+  can_delete_stories: false
+};
+
+/** No role: not in the group. */
+export function chatMember(user: Person, role: GroupRole | null) {
+  const who = { user: person(user) };
+  if (role === GroupRole.OWNER) return { ...who, status: "creator", is_anonymous: false };
+  if (role === GroupRole.ADMIN) return { ...who, status: "administrator", is_anonymous: false, ...ADMIN_RIGHTS };
+  return { ...who, status: role ? "member" : "left" };
+}
+
+const sign = (text: string) =>
+  crypto.createHmac("sha256", env.JWT_SECRET).update(`bot-file:${text}`).digest("base64url").slice(0, 16);
+
+/**
+ * A bot sees only part of what is written in a group, so it must not be able to guess the ids of
+ * other files there: each carries a signature made for this bot.
+ */
+export const groupFileId = (publicId: number, botId: string) =>
+  `g${publicId}-${sign(`${botId}:${publicId}`)}`;
+
+async function mediaOf(message: PlainMessage | PlainGroupMessage, fileId: string) {
   const file = {
-    file_id: `m${message.publicId}`,
-    file_unique_id: `m${message.publicId}`,
+    file_id: fileId,
+    file_unique_id: fileId,
     ...(message.fileSize && { file_size: message.fileSize })
   };
   const named = {
@@ -67,17 +119,43 @@ const commandsIn = (text: string) =>
     length: m[2].length
   }));
 
+export const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
+
 export async function toTelegram(
-  message: PlainMessage & { replyTo?: PlainMessage | null },
+  message: FullMessage | FullGroupMessage,
   botId: string
 ): Promise<Record<string, unknown>> {
+  const inGroup = "group" in message;
+  const chat = inGroup
+    ? groupChat(message.group)
+    : privateChat(message.senderId === botId ? message.recipient : message.sender);
+  const fileId = (publicId: number) => (inGroup ? groupFileId(publicId, botId) : `m${publicId}`);
+
+  const { replyTo } = message;
+  if (!replyTo) return render(message, chat, fileId);
+  // A bot may reply to any message by its number; that must not show it what others have written.
+  const hidden = inGroup && message.senderId === botId && replyTo.senderId !== botId;
+  return {
+    ...(await render(message, chat, fileId)),
+    reply_to_message: hidden ? heading(replyTo, chat) : await render(replyTo, chat, fileId)
+  };
+}
+
+const heading = (message: PlainMessage | PlainGroupMessage, chat: object) => ({
+  message_id: message.publicId,
+  from: person(message.sender),
+  chat,
+  date: seconds(message.createdAt)
+});
+
+async function render(
+  message: PlainMessage | PlainGroupMessage,
+  chat: object,
+  fileId: (publicId: number) => string
+): Promise<Record<string, unknown>> {
   const base = {
-    message_id: message.publicId,
-    from: person(message.sender),
-    chat: privateChat(message.senderId === botId ? message.recipient : message.sender),
-    date: Math.floor(message.createdAt.getTime() / 1000),
-    ...(message.editedAt && { edit_date: Math.floor(message.editedAt.getTime() / 1000) }),
-    ...(message.replyTo && { reply_to_message: await toTelegram(message.replyTo, botId) }),
+    ...heading(message, chat),
+    ...(message.editedAt && { edit_date: seconds(message.editedAt) }),
     ...(message.replyMarkup && { reply_markup: message.replyMarkup })
   };
   if (message.type === MessageType.TEXT) {
@@ -88,23 +166,26 @@ export async function toTelegram(
   if (message.type === MessageType.LOCATION) {
     return { ...base, location: { latitude: message.latitude, longitude: message.longitude } };
   }
-  return { ...base, ...(await mediaOf(message)), ...(message.text && { caption: message.text }) };
+  return { ...base, ...(await mediaOf(message, fileId(message.publicId))), ...(message.text && { caption: message.text }) };
 }
 
 /** Names the person to answer: the update itself is forgotten once the bot has it. */
 export const callbackQueryId = (userPublicId: number, updateId: number) => `${userPublicId}-${updateId}`;
 
 export async function toUpdate(update: FullUpdate) {
-  const message = await toTelegram(update.message, update.botId);
+  if (update.payload) return { update_id: update.id, [update.kind]: update.payload };
+  // Every other update is deleted together with its message.
+  const source = (update.message ?? update.groupMessage)!;
+  const message = await toTelegram(source, update.botId);
   if (update.kind !== "callback_query") return { update_id: update.id, [update.kind]: message };
-  const user = update.message.recipient;
+  const user = "recipient" in source ? source.recipient : update.user!;
   return {
     update_id: update.id,
     callback_query: {
       id: callbackQueryId(user.publicId, update.id),
       from: person(user),
       message,
-      chat_instance: String(user.publicId),
+      chat_instance: String("group" in source ? -source.group.publicId : user.publicId),
       data: update.data ?? ""
     }
   };

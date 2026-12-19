@@ -156,6 +156,7 @@ export function CallActions({
 
               const activeTargetIds = joinableActiveGroupUserIds;
               const fallbackMemberIds = (activeGroup.members ?? [])
+                .filter((member) => !member.user?.isBot)
                 .map((member) => member.userId)
                 .filter((memberId) => memberId !== currentUser.id);
               const isJoiningExisting = activeTargetIds.length > 0;

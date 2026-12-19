@@ -2,6 +2,8 @@ import { GroupRole, MessageType } from "@prisma/client";
 import { RequestHandler, Router } from "express";
 import { Server } from "socket.io";
 import { z } from "zod";
+import { notifyBotMemberships, notifyGroupBots, notifyGroupChange } from "../lib/bots.js";
+import { groupInclude, groupMessageExtras, removeFromGroup } from "../lib/groups.js";
 import { lastMessageSelect, trimPreview } from "../lib/lastMessages.js";
 import { prisma } from "../lib/prisma.js";
 import { authRequired } from "../middleware/auth.js";
@@ -74,17 +76,6 @@ export function createGroupsRouter(io: Server) {
   const router = Router();
   router.use(authRequired);
 
-  const groupInclude = {
-    members: {
-      include: {
-        user: {
-          select: { id: true, email: true, displayName: true, lastSeenAt: true, avatarUrl: true }
-        }
-      }
-    },
-    _count: { select: { members: true } }
-  } as const;
-
   const isAdminOrOwner = (role: GroupRole) => role === GroupRole.ADMIN || role === GroupRole.OWNER;
 
   // Create group
@@ -100,8 +91,7 @@ export function createGroupsRouter(io: Server) {
 
     // Ensure all member IDs are valid users
     const validUsers = await prisma.user.findMany({
-      // Bots can't join groups yet.
-      where: { id: { in: memberIds }, isEmailVerified: true, isBot: false },
+      where: { id: { in: memberIds }, isEmailVerified: true },
       select: { id: true }
     });
     const validIds = new Set(validUsers.map((u) => u.id));
@@ -136,22 +126,7 @@ export function createGroupsRouter(io: Server) {
         type: MessageType.TEXT,
         text: `${myName} "${name}" guruhini yaratdi`
       },
-      include: {
-        replyTo: {
-          select: {
-            id: true,
-            senderId: true,
-            text: true,
-            type: true,
-            fileName: true,
-            fileUrl: true,
-            thumbUrl: true
-          }
-        },
-        sender: {
-          select: { id: true, email: true, displayName: true }
-        }
-      }
+      include: groupMessageExtras
     });
 
     // Notify all members about the new group and initial system message
@@ -159,6 +134,13 @@ export function createGroupsRouter(io: Server) {
       io.to(`user:${memberId}`).emit("group:created", group);
       io.to(`user:${memberId}`).emit("group:message:new", createMsg);
     }
+    const joined = allMemberIds.filter((userId) => userId !== me.id);
+    void notifyBotMemberships(
+      group,
+      me.id,
+      joined.map((userId) => ({ userId, from: null, to: GroupRole.MEMBER }))
+    );
+    void notifyGroupChange(createMsg, { joined });
 
     return res.status(201).json({ group });
   });
@@ -285,8 +267,7 @@ export function createGroupsRouter(io: Server) {
 
     const { memberIds } = parsed.data;
     const validUsers = await prisma.user.findMany({
-      // Bots can't join groups yet.
-      where: { id: { in: memberIds }, isEmailVerified: true, isBot: false },
+      where: { id: { in: memberIds }, isEmailVerified: true },
       select: { id: true }
     });
 
@@ -328,22 +309,7 @@ export function createGroupsRouter(io: Server) {
         type: MessageType.TEXT,
         text: systemText
       },
-      include: {
-        replyTo: {
-          select: {
-            id: true,
-            senderId: true,
-            text: true,
-            type: true,
-            fileName: true,
-            fileUrl: true,
-            thumbUrl: true
-          }
-        },
-        sender: {
-          select: { id: true, email: true, displayName: true }
-        }
-      }
+      include: groupMessageExtras
     });
 
     await prisma.group.update({
@@ -361,6 +327,14 @@ export function createGroupsRouter(io: Server) {
       io.to(`user:${m.userId}`).emit("group:updated", group);
       io.to(`user:${m.userId}`).emit("group:message:new", systemMsg);
     });
+    if (group) {
+      void notifyBotMemberships(
+        group,
+        me.id,
+        newMemberIds.map((userId) => ({ userId, from: null, to: GroupRole.MEMBER }))
+      );
+      void notifyGroupChange(systemMsg, { joined: newMemberIds });
+    }
 
     return res.json({ group });
   });
@@ -409,6 +383,11 @@ export function createGroupsRouter(io: Server) {
     group.members.forEach((m) => {
       io.to(`user:${m.userId}`).emit("group:updated", group);
     });
+    if (targetMembership.role !== parsed.data.role) {
+      void notifyBotMemberships(group, me.id, [
+        { userId, from: targetMembership.role, to: parsed.data.role }
+      ]);
+    }
 
     return res.json({ group });
   });
@@ -444,6 +423,11 @@ export function createGroupsRouter(io: Server) {
     group.members.forEach((m) => {
       io.to(`user:${m.userId}`).emit("group:removed", { groupId });
     });
+    void notifyBotMemberships(
+      group,
+      me.id,
+      group.members.map((m) => ({ userId: m.userId, from: m.role, to: null }))
+    );
 
     return res.json({ success: true });
   });
@@ -487,62 +471,7 @@ export function createGroupsRouter(io: Server) {
       return res.status(403).json({ message: "Sizda a'zoni chiqarish huquqi yo'q." });
     }
 
-    const [meUser, targetUser] = await Promise.all([
-      prisma.user.findUnique({ where: { id: me.id }, select: { displayName: true } }),
-      prisma.user.findUnique({ where: { id: userId }, select: { id: true, displayName: true } })
-    ]);
-    const myName = meUser?.displayName || me.email;
-    const leaveText =
-      userId === me.id
-        ? `${targetUser?.displayName ?? "Foydalanuvchi"} guruhdan chiqdi`
-        : `${myName} ${targetUser?.displayName ?? "foydalanuvchi"}ni guruhdan chiqardi`;
-
-    await prisma.groupMember.delete({
-      where: { groupId_userId: { groupId, userId } }
-    }).catch(() => null);
-
-    const systemMsg = await prisma.groupMessage.create({
-      data: {
-        groupId,
-        senderId: me.id,
-        type: MessageType.TEXT,
-        text: leaveText
-      },
-      include: {
-        replyTo: {
-          select: {
-            id: true,
-            senderId: true,
-            text: true,
-            type: true,
-            fileName: true,
-            fileUrl: true,
-            thumbUrl: true
-          }
-        },
-        sender: {
-          select: { id: true, email: true, displayName: true }
-        }
-      }
-    });
-
-    await prisma.group.update({
-      where: { id: groupId },
-      data: { updatedAt: new Date() }
-    });
-
-    const group = await prisma.group.findUnique({
-      where: { id: groupId },
-      include: groupInclude
-    });
-
-    // Notify remaining members and the removed user
-    group?.members.forEach((m) => {
-      io.to(`user:${m.userId}`).emit("group:updated", group);
-      io.to(`user:${m.userId}`).emit("group:message:new", systemMsg);
-    });
-    io.to(`user:${userId}`).emit("group:removed", { groupId });
-
+    const group = await removeFromGroup(io, groupId, userId, me.id);
     return res.json({ group });
   });
 
@@ -683,22 +612,7 @@ export function createGroupsRouter(io: Server) {
         longitude: payload.longitude,
         durationSec: payload.durationSec
       },
-      include: {
-        replyTo: {
-          select: {
-            id: true,
-            senderId: true,
-            text: true,
-            type: true,
-            fileName: true,
-            fileUrl: true,
-            thumbUrl: true
-          }
-        },
-        sender: {
-          select: { id: true, email: true, displayName: true }
-        }
-      }
+      include: groupMessageExtras
     });
 
     // Update group timestamp
@@ -716,6 +630,7 @@ export function createGroupsRouter(io: Server) {
     for (const m of members) {
       io.to(`user:${m.userId}`).emit("group:message:new", message);
     }
+    void notifyGroupBots(message);
 
     return res.status(201).json({ message });
   });
@@ -749,22 +664,7 @@ export function createGroupsRouter(io: Server) {
         text,
         editedAt: new Date()
       },
-      include: {
-        replyTo: {
-          select: {
-            id: true,
-            senderId: true,
-            text: true,
-            type: true,
-            fileName: true,
-            fileUrl: true,
-            thumbUrl: true
-          }
-        },
-        sender: {
-          select: { id: true, email: true, displayName: true }
-        }
-      }
+      include: groupMessageExtras
     });
 
     const members = await prisma.groupMember.findMany({
@@ -775,6 +675,7 @@ export function createGroupsRouter(io: Server) {
     for (const m of members) {
       io.to(`user:${m.userId}`).emit("group:message:edited", updated);
     }
+    void notifyGroupBots(updated, "edited_message");
 
     return res.json({ message: updated });
   });

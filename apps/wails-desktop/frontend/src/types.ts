@@ -9,6 +9,17 @@ export type ZeroTierNetwork = {
   assignedAddresses?: string[];
 };
 
+/** The part of a message the chat list shows. */
+export type LastMessage = {
+  id: string;
+  senderId: string;
+  type: MessageType;
+  text?: string | null;
+  fileName?: string | null;
+  fileMime?: string | null;
+  createdAt: string;
+};
+
 export type PublicUser = {
   id: string;
   email: string;
@@ -24,6 +35,7 @@ export type PublicUser = {
   clientType?: string | null;
   clientVersion?: string | null;
   lastMessageAt?: string | null;
+  lastMessage?: LastMessage | null;
   zerotierNetworks?: ZeroTierNetwork[] | null;
   friendshipId?: string | null;
   friendshipStatus?: "NONE" | "FRIENDS" | "PENDING_SENT" | "PENDING_RECEIVED";
@@ -73,6 +85,7 @@ export type Group = {
   updatedAt: string;
   members?: GroupMember[];
   _count?: { members: number };
+  lastMessage?: LastMessage | null;
 };
 
 export type GroupMember = {

@@ -15,6 +15,8 @@ type SelectionBarProps = {
   chatMode: ChatMode;
   users: PublicUser[];
   selectedUserId: string;
+  /** False when the selection has group messages the user may not delete. */
+  canDelete: boolean;
   setDeleteModalState: Dispatch<SetStateAction<{ isOpen: boolean; messageIds: string[]; canDeleteForEveryone: boolean; recipientName: string; isGroup: boolean; } | null>>;
 };
 
@@ -28,6 +30,7 @@ export function SelectionBar({
   chatMode,
   users,
   selectedUserId,
+  canDelete,
   setDeleteModalState,
 }: SelectionBarProps) {
   return (
@@ -89,6 +92,8 @@ export function SelectionBar({
         })()}
       <button
         className="sel-btn sel-delete"
+        disabled={!canDelete}
+        title={canDelete ? undefined : "Guruhda faqat o'z xabarlaringizni o'chira olasiz"}
         onClick={() => {
           if (selectedMessageIds.size === 0) return;
           const isGroup = (chatMode as string) === "group";

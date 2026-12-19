@@ -86,6 +86,36 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.user-meta .user-display-name {
+  flex: 1;
+  min-width: 0;
+}
+.user-item-side {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.user-item.active .user-item-side {
+  color: color-mix(in srgb, var(--text) 75%, transparent);
+}
+.user-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+}
+.user-preview-row small {
+  flex: 1;
+  min-width: 0;
+}
+.user-preview-row .unread-badge,
+.user-preview-row .mention-notify-badge {
+  margin-left: 0;
+}
 .user-avatar,
 .chat-header-avatar {
   font-weight: 600;
@@ -161,36 +191,18 @@
   font-size: 12px;
   color: var(--muted);
 }
-/* Direct chats: own messages on the left, the other person's on the right. */
-.message-row:not(.mine) {
+/* Own messages on the right, everyone else on the left: same in direct chats and groups. */
+.message-row.mine {
   justify-content: flex-end;
 }
-.message-row:not(.mine) .msg-checkbox {
+.message-row.mine .msg-checkbox {
   margin-right: auto;
 }
 .message {
   max-width: min(72%, 560px);
-}
-.message:not(.mine) {
-  align-items: flex-end;
-}
-/* Groups: others on the left beside their photo, own messages on the right. */
-.message-row.in-group {
-  justify-content: flex-start;
-}
-.message-row.in-group.mine {
-  justify-content: flex-end;
-}
-.message-row.in-group .msg-checkbox {
-  margin-right: 0;
-}
-.message-row.in-group.mine .msg-checkbox {
-  margin-right: auto;
-}
-.in-group .message {
   align-items: flex-start;
 }
-.in-group .message.mine {
+.message.mine {
   align-items: flex-end;
 }
 .message .bubble {
@@ -483,4 +495,63 @@
 .wave-speed-btn {
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+/* Confirmation of an action that can't be undone */
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.5);
+}
+.confirm-dialog {
+  width: 100%;
+  max-width: 390px;
+  padding: 22px 24px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+.confirm-dialog h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.confirm-dialog p {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--text) 75%, transparent);
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.confirm-actions button {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.confirm-actions button.danger {
+  background: #c92a2a;
+  color: #fff;
+}
+.confirm-actions button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.confirm-actions button:disabled {
+  opacity: 0.6;
 }

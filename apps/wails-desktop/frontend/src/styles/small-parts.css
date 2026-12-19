@@ -86,22 +86,3 @@ img.clickable:hover {
 .msg-reaction-badge:hover {
   transform: scale(1.08);
 }
-
-/* ═══ PULSE ANIMATION FOR ACCEPT CALL ═══ */
-@keyframes callAcceptPulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7);
-  }
-
-  70% {
-    box-shadow: 0 0 0 10px rgba(22, 163, 74, 0);
-  }
-
-  100% {
-    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
-  }
-}
-
-.btn-call-header-accept {
-  animation: callAcceptPulse 1.5s infinite ease-in-out;
-}

@@ -20,6 +20,8 @@ import { FileAttachments } from "./components/composer/FileAttachments";
 import { CallActions } from "./components/call/CallActions";
 import { MobileBottomNav } from "./components/navigation/MobileBottomNav";
 import { ChatListPanel } from "./components/navigation/ChatListPanel";
+import { useLastMessages } from "./hooks/useLastMessages";
+import { ConfirmDialog } from "./components/modals/ConfirmDialog";
 import { useChatRemoval } from "./hooks/useChatRemoval";
 import { useMessageDeletion } from "./hooks/useMessageDeletion";
 import { useAcceptCall } from "./hooks/useAcceptCall";
@@ -81,9 +83,11 @@ import {
 import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
 import {
-  Send2, Microphone2, Clock,
-  TickCircle, Call,
-  CallSlash, ArrowLeft, Bookmark2
+  Send2,
+  Microphone2,
+  Clock,
+  ArrowLeft,
+  Bookmark2,
 } from "iconsax-react";
 import { api, API_URL, persistToken, readPersistedToken } from "./lib/api";
 import {
@@ -1080,6 +1084,14 @@ function App() {
   }, [token]);
 
   const {
+    lastMessages,
+    noteLastMessage,
+    editLastMessage,
+    forgetDeletedMessages,
+    clearLastMessages,
+  } = useLastMessages();
+
+  const {
     setChatOrder,
     pinnedChats,
     setPinnedChats,
@@ -1111,6 +1123,10 @@ function App() {
     groups,
     unreadCounts,
   });
+
+  useEffect(() => {
+    if (!token) clearLastMessages();
+  }, [token, clearLastMessages]);
 
   useEffect(() => {
     const handleAuthExpired = (event: Event) => {
@@ -1264,6 +1280,7 @@ function App() {
   } = useChatData({
     setUsers,
     updateChatActivity,
+    noteLastMessage,
     selectedUserIdRef,
     setSelectedUserId,
     currentUserIdRef,
@@ -1730,6 +1747,10 @@ function App() {
     setSelectedGroupId,
     setGroupMessages,
     updateChatActivity,
+    noteLastMessage,
+    editLastMessage,
+    forgetDeletedMessages,
+    fetchGroups,
     currentUserIdRef,
     usersRef,
     currentUser,
@@ -1884,6 +1905,9 @@ function App() {
     setOutgoingFriendRequests,
     fetchFriends,
     updateChatActivity,
+    noteLastMessage,
+    editLastMessage,
+    forgetDeletedMessages,
     currentUser,
     selectedUserIdRef,
     isUserActiveForReads,
@@ -2687,6 +2711,14 @@ function App() {
     setSelectedGroupId,
   });
 
+  const [groupToRemoveId, setGroupToRemoveId] = useState<string | null>(null);
+  const groupToRemove = groups.find((g) => g.id === groupToRemoveId);
+  const closeGroupRemoval = useCallback(() => setGroupToRemoveId(null), []);
+  const ownsGroup = (groupId?: string) =>
+    groups
+      .find((g) => g.id === groupId)
+      ?.members?.some((m) => m.userId === currentUser?.id && m.role === "OWNER") ?? false;
+
   const {
     openChat,
   } = useOpenChat({
@@ -2815,52 +2847,22 @@ function App() {
       {/* ── GLOBAL MUSIC CONTROLLER BAR ── */}
       <GlobalMusicController />
 
-      {/* ── MOBILE: TELEGRAM-STYLE INCOMING CALL BANNER ── */}
-      {!isWails &&
-        (isNativeMobileRuntime || isMobileViewport) &&
-        callStatus === "ringing" &&
+      {/* ── INCOMING CALL: the only place to answer or decline ── */}
+      {callStatus === "ringing" &&
         incomingCall &&
         (() => {
           const caller = users.find((u) => u.id === incomingCall.fromUserId);
+          const callGroup = groups.find((g) => g.id === callGroupIdRef.current);
           return (
             <IncomingCallBanner
-              callerName={caller?.displayName ?? incomingCall.fromUserId}
+              callerName={caller?.displayName ?? "Noma'lum foydalanuvchi"}
               avatarUrl={normalizeFileUrl(caller?.avatarUrl)}
+              subtitle={callGroup ? `Guruh qo'ng'irog'i: ${callGroup.name}` : undefined}
               onAccept={() => void acceptCall()}
               onDecline={declineCall}
             />
           );
         })()}
-
-      {/* ── FLOATING INCOMING CALL OVERLAY ── */}
-      {!isNativeMobileRuntime &&
-        !isMobileViewport &&
-        !isWails &&
-        callStatus === "ringing" &&
-        incomingCall && (
-          <div className="floating-call-overlay">
-            <div className="floating-call-card">
-              <div className="floating-call-pulse">
-                <Call size={22} color="#ffffff" variant="Linear" />
-              </div>
-              <div className="floating-call-info">
-                <div className="floating-call-title">Incoming call</div>
-                <div className="floating-call-name">
-                  {users.find((u) => u.id === incomingCall.fromUserId)
-                    ?.displayName ?? incomingCall.fromUserId}
-                </div>
-              </div>
-              <div className="floating-call-btns">
-                <button className="floating-accept-btn" onClick={() => void acceptCall()} title="Accept call">
-                  <TickCircle size={18} color="#ffffff" variant="Linear" />
-                </button>
-                <button className="floating-decline-btn" onClick={declineCall} title="Decline call">
-                  <CallSlash size={18} color="#ffffff" variant="Linear" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
 
       {/* ── BURGER MENU OVERLAY (Settings/Night Mode/etc) ── */}
       <BurgerMenu
@@ -3133,6 +3135,7 @@ function App() {
         isMobileViewport={isMobileViewport}
         setIsMobileChatOpen={setIsMobileChatOpen}
         visibleChats={visibleChats}
+        lastMessages={lastMessages}
         selectedGroupId={selectedGroupId}
         pinnedChats={pinnedChats}
         draggedChatId={draggedChatId}
@@ -3251,8 +3254,6 @@ function App() {
           <CallActions
             activeUser={activeUser}
             incomingCall={incomingCall}
-            acceptCall={acceptCall}
-            declineCall={declineCall}
             callStatus={callStatus}
             chatMode={chatMode}
             selectedUserId={selectedUserId}
@@ -3422,6 +3423,13 @@ function App() {
             chatMode={chatMode}
             users={users}
             selectedUserId={selectedUserId}
+            canDelete={
+              chatMode === "user" ||
+              canManageGroupMembers ||
+              groupMessages.every(
+                (m) => !selectedMessageIds.has(m.id) || m.senderId === currentUser.id,
+              )
+            }
             setDeleteModalState={setDeleteModalState}
           />
         )}
@@ -3688,11 +3696,12 @@ function App() {
         }}
         onRemoveChat={async (chatId, type) => {
           if (type === "group") {
-            await removeGroupChat(chatId);
+            setGroupToRemoveId(chatId);
             return;
           }
           removeChat(chatId);
         }}
+        isGroupOwner={ownsGroup(contextMenu?.chatId)}
         isExpectedAutoAnswer={
           contextMenu
             ? autoAnswerConfig.selectedUserIds.includes(contextMenu.chatId)
@@ -3724,6 +3733,24 @@ function App() {
         }}
       />
 
+      {groupToRemove && (
+        <ConfirmDialog
+          title={
+            ownsGroup(groupToRemove.id)
+              ? `"${groupToRemove.name}" guruhi o'chirilsinmi?`
+              : `"${groupToRemove.name}" guruhidan chiqasizmi?`
+          }
+          description={
+            ownsGroup(groupToRemove.id)
+              ? "Guruh va undagi barcha xabarlar hamma a'zolar uchun o'chadi. Buni qaytarib bo'lmaydi."
+              : "Guruh ro'yxatingizdan o'chadi. Qaytish uchun sizni yana qo'shishlari kerak bo'ladi."
+          }
+          confirmLabel={ownsGroup(groupToRemove.id) ? "O'chirish" : "Chiqish"}
+          onConfirm={() => removeGroupChat(groupToRemove.id, ownsGroup(groupToRemove.id))}
+          onClose={closeGroupRemoval}
+        />
+      )}
+
       {/* ── MESSAGE CONTEXT MENU ── */}
       <MessageContextMenu
         msgContextMenu={msgContextMenu}
@@ -3749,6 +3776,7 @@ function App() {
             isGroup,
           });
         }}
+        canDeleteAnyGroupMessage={canManageGroupMembers}
         copyImageToClipboard={copyImageToClipboard}
       />
 
@@ -3780,9 +3808,6 @@ function App() {
         autoAnswerConfig={autoAnswerConfig}
         onToggleAutoAnswer={toggleAutoAnswerFor}
         callStatus={callStatus}
-        incomingCall={incomingCall}
-        acceptCall={acceptCall}
-        declineCall={declineCall}
         myZeroTierNetworks={myZeroTierNetworks}
         onRefreshZeroTier={() => {
           void syncZeroTierNetworks();
@@ -3920,6 +3945,7 @@ function App() {
         canDeleteForEveryone={Boolean(deleteModalState?.canDeleteForEveryone)}
         recipientName={deleteModalState?.recipientName}
         messageCount={deleteModalState?.messageIds.length || 1}
+        isGroup={deleteModalState?.isGroup}
       />
 
       {/* ── DEVELOPER INSPECTOR & PROMPT BRIDGE (Ctrl+Shift+D) ── */}

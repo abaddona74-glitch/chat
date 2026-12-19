@@ -404,7 +404,7 @@
   background: #e5a54b;
 }
 
-/* Design section: own messages are on the left, as in the chat. */
+/* Design section */
 .st-body .tg-live-chat-preview {
   margin: 0;
   padding: 16px;
@@ -419,14 +419,6 @@
   gap: 10px;
   border-radius: 14px;
   box-shadow: none;
-}
-.st-body .tg-preview-outgoing,
-.st-body .tg-mini-outgoing {
-  align-self: flex-start;
-}
-.st-body .tg-preview-incoming,
-.st-body .tg-mini-incoming {
-  align-self: flex-end;
 }
 .st-body .tg-theme-preview-box {
   aspect-ratio: 3 / 2;

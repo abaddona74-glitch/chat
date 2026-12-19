@@ -1,11 +1,12 @@
 import { Dispatch, SetStateAction, MutableRefObject, useCallback } from "react";
 import { Socket } from "socket.io-client";
 import { api } from "../lib/api";
-import { PublicUser, FriendRequestItem, Message, Group, GroupMessage } from "../types";
+import { PublicUser, FriendRequestItem, Message, Group, GroupMessage, LastMessage } from "../types";
 
 type ChatDataOptions = {
   setUsers: Dispatch<SetStateAction<PublicUser[]>>;
   updateChatActivity: (chatId: string, timestamp?: string | number | undefined) => void;
+  noteLastMessage: (chatId: string, message?: LastMessage | null) => void;
   selectedUserIdRef: MutableRefObject<string>;
   setSelectedUserId: Dispatch<SetStateAction<string>>;
   currentUserIdRef: MutableRefObject<string>;
@@ -25,6 +26,7 @@ type ChatDataOptions = {
 export function useChatData({
   setUsers,
   updateChatActivity,
+  noteLastMessage,
   selectedUserIdRef,
   setSelectedUserId,
   currentUserIdRef,
@@ -44,6 +46,7 @@ export function useChatData({
     const fetchedUsers = response.data.users ?? [];
     setUsers(fetchedUsers);
     fetchedUsers.forEach((u) => {
+      noteLastMessage(u.id, u.lastMessage);
       if (u.lastMessageAt) {
         updateChatActivity(u.id, u.lastMessageAt);
       }
@@ -55,7 +58,7 @@ export function useChatData({
         setSelectedUserId(currentUserIdRef.current);
       }
     }
-  }, [updateChatActivity]);
+  }, [updateChatActivity, noteLastMessage]);
 
   const fetchFriends = useCallback(async () => {
     try {
@@ -84,6 +87,7 @@ export function useChatData({
         const last = response.data.messages[response.data.messages.length - 1];
         if (last?.createdAt) {
           updateChatActivity(otherUserId, last.createdAt);
+          noteLastMessage(otherUserId, last);
         }
       }
       // Mark messages from the other user as read
@@ -94,7 +98,7 @@ export function useChatData({
     } finally {
       setIsLoadingMessages(false);
     }
-  }, [updateChatActivity]);
+  }, [updateChatActivity, noteLastMessage]);
 
   const fetchGroups = useCallback(async () => {
     try {
@@ -102,6 +106,7 @@ export function useChatData({
       const fetchedGroups = response.data.groups ?? [];
       setGroups(fetchedGroups);
       fetchedGroups.forEach((g) => {
+        noteLastMessage(g.id, g.lastMessage);
         if (g.updatedAt || g.createdAt) {
           updateChatActivity(g.id, g.updatedAt || g.createdAt);
         }
@@ -109,7 +114,7 @@ export function useChatData({
     } catch {
       // silent
     }
-  }, [updateChatActivity]);
+  }, [updateChatActivity, noteLastMessage]);
 
   const fetchGroupMessages = useCallback(
     async (groupId: string) => {
@@ -128,6 +133,7 @@ export function useChatData({
           const last = fetchedMessages[fetchedMessages.length - 1];
           if (last?.createdAt) {
             updateChatActivity(groupId, last.createdAt);
+            noteLastMessage(groupId, last);
           }
         }
         markGroupMessagesSeen(groupId, fetchedMessages);
@@ -135,7 +141,7 @@ export function useChatData({
         setIsLoadingGroupMessages(false);
       }
     },
-    [markGroupMessagesSeen, updateChatActivity],
+    [markGroupMessagesSeen, updateChatActivity, noteLastMessage],
   );
 
   const fetchMe = useCallback(async () => {

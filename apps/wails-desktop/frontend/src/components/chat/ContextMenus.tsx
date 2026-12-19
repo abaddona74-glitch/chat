@@ -46,6 +46,8 @@ export interface ChatContextMenuProps {
   onRemoveChat: (chatId: string, type: "user" | "group") => Promise<void>;
   isExpectedAutoAnswer?: boolean;
   onToggleAutoAnswerExpected?: (userId: string) => void;
+  /** The current user owns the group the menu was opened on. */
+  isGroupOwner: boolean;
 }
 
 export function ChatContextMenu({
@@ -59,6 +61,7 @@ export function ChatContextMenu({
   onRemoveChat,
   isExpectedAutoAnswer,
   onToggleAutoAnswerExpected,
+  isGroupOwner,
 }: ChatContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
@@ -186,7 +189,13 @@ export function ChatContextMenu({
           }}
         >
           <Trash size={16} color="currentColor" />
-          <span>{contextMenu.type === "group" ? "Remove group" : "Hide chat"}</span>
+          <span>
+            {contextMenu.type !== "group"
+              ? "Hide chat"
+              : isGroupOwner
+                ? "Guruhni o'chirish"
+                : "Guruhdan chiqish"}
+          </span>
         </button>
       </div>
     </>
@@ -205,6 +214,8 @@ export interface MessageContextMenuProps {
   onEdit?: (message: Message | GroupMessage, isGroup: boolean) => void;
   onForward: (messageId: string) => void;
   onDelete: (message: Message | GroupMessage, isGroup: boolean) => void;
+  /** Admins may delete any group message, others only their own. */
+  canDeleteAnyGroupMessage: boolean;
   copyImageToClipboard: (url: string) => Promise<void>;
   currentUserId?: string;
 }
@@ -219,6 +230,7 @@ export function MessageContextMenu({
   onEdit,
   onForward,
   onDelete,
+  canDeleteAnyGroupMessage,
   copyImageToClipboard,
   currentUserId,
 }: MessageContextMenuProps) {
@@ -413,17 +425,21 @@ export function MessageContextMenu({
           </button>
         )}
 
-        <button
-          className="context-menu-danger"
-          onClick={() => {
-            const { message, isGroup } = msgContextMenu;
-            onClose();
-            onDelete(message, isGroup);
-          }}
-        >
-          <Trash size={16} color="currentColor" />
-          <span>Delete message</span>
-        </button>
+        {(!msgContextMenu.isGroup ||
+          canDeleteAnyGroupMessage ||
+          msgContextMenu.message.senderId === currentUserId) && (
+          <button
+            className="context-menu-danger"
+            onClick={() => {
+              const { message, isGroup } = msgContextMenu;
+              onClose();
+              onDelete(message, isGroup);
+            }}
+          >
+            <Trash size={16} color="currentColor" />
+            <span>Delete message</span>
+          </button>
+        )}
       </div>
     </>
   );

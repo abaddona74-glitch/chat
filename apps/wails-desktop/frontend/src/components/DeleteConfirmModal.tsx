@@ -7,6 +7,8 @@ interface DeleteConfirmModalProps {
   canDeleteForEveryone: boolean;
   recipientName?: string;
   messageCount?: number;
+  /** Group messages have no "only for me" option. */
+  isGroup?: boolean;
 }
 
 const PREF_KEY = "chat_delete_also_for_everyone_pref";
@@ -18,6 +20,7 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
   canDeleteForEveryone,
   recipientName = "suhbatdosh",
   messageCount = 1,
+  isGroup = false,
 }) => {
   // Telegram-style memory: remember checkbox state in localStorage
   const [alsoForEveryone, setAlsoForEveryone] = useState<boolean>(() => {
@@ -95,9 +98,15 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
           }}
         >
           {messageCount > 1
-            ? `Do you want to delete these ${messageCount} messages?`
-            : "Do you want to delete this message?"}
+            ? `${messageCount} ta xabar o'chirilsinmi?`
+            : "Xabar o'chirilsinmi?"}
         </h3>
+
+        {isGroup && (
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>
+            Guruhdagi hamma uchun o'chadi. Buni qaytarib bo'lmaydi.
+          </p>
+        )}
 
         {canDeleteForEveryone && (
           <label
@@ -157,7 +166,7 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
                 fontWeight: 400,
               }}
             >
-              Also delete for {recipientName}
+              {recipientName} uchun ham o'chirilsin
             </span>
           </label>
         )}
@@ -193,7 +202,7 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
               (e.currentTarget.style.background = "transparent")
             }
           >
-            Cancel
+            Bekor qilish
           </button>
           <button
             type="button"
@@ -219,7 +228,7 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
               (e.currentTarget.style.background = "transparent")
             }
           >
-            {isSubmitting ? "Deleting..." : "Delete"}
+            {isSubmitting ? "O'chirilmoqda..." : "O'chirish"}
           </button>
         </div>
       </div>

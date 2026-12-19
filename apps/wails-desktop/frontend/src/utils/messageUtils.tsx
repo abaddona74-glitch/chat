@@ -86,6 +86,8 @@ export function ReadTicks({ read }: { read: boolean }) {
   );
 }
 
+type FileInfo = Pick<Message, "fileMime" | "fileName">;
+
 export function buildMessagePreview(message: Message) {
   if (message.type === "TEXT") {
     const raw = message.text ?? "";
@@ -104,7 +106,7 @@ export function buildMessagePreview(message: Message) {
   return message.fileName ?? "File";
 }
 
-export function isImageFile(message: Message): boolean {
+export function isImageFile(message: FileInfo): boolean {
   if (message.fileMime?.startsWith("image/")) return true;
   const ext = (message.fileName ?? "").split(".").pop()?.toLowerCase();
   return ["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "ico"].includes(
@@ -112,7 +114,7 @@ export function isImageFile(message: Message): boolean {
   );
 }
 
-export function isVideoFile(message: Message): boolean {
+export function isVideoFile(message: FileInfo): boolean {
   if (message.fileMime?.startsWith("video/")) return true;
   const ext = (message.fileName ?? "").split(".").pop()?.toLowerCase();
   return ["mp4", "webm", "ogg", "mov", "avi", "mkv"].includes(ext ?? "");

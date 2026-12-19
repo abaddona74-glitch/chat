@@ -51,9 +51,6 @@ export interface RightPanelProps {
   autoAnswerConfig: AutoAnswerConfig;
   onToggleAutoAnswer: (user: PublicUser) => void;
   callStatus: CallStatus;
-  incomingCall: any;
-  acceptCall: () => void;
-  declineCall: () => void;
   myZeroTierNetworks?: ZeroTierNetwork[];
   onRefreshZeroTier?: () => void;
 }
@@ -74,9 +71,6 @@ export function RightPanel(props: RightPanelProps) {
     autoAnswerConfig,
     onToggleAutoAnswer,
     callStatus,
-    incomingCall,
-    acceptCall,
-    declineCall,
     myZeroTierNetworks,
     onRefreshZeroTier,
   } = props;
@@ -261,24 +255,6 @@ export function RightPanel(props: RightPanelProps) {
 
         {chatMode === "group" && activeGroup && <GroupPanel {...props} group={activeGroup} />}
 
-        {callStatus === "ringing" && incomingCall && (
-          <div className="right-section">
-            <div className="incoming-call">
-              <p style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <Call size={16} color="#ffffff" variant="Linear" />
-                Incoming call
-              </p>
-              <div className="call-buttons">
-                <button className="accept-btn" onClick={acceptCall}>
-                  Accept
-                </button>
-                <button className="decline-btn" onClick={declineCall}>
-                  Decline
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </aside>
     </>
   );

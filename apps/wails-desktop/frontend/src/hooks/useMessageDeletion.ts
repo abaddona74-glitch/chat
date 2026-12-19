@@ -33,15 +33,14 @@ export function useMessageDeletion({
     const { messageIds, isGroup } = deleteModalState;
     try {
       if (isGroup) {
-        for (const id of messageIds) {
-          await api
-            .delete(`/groups/${selectedGroupId}/messages/${id}`)
-            .catch(() => { });
-        }
-        setGroupMessages((prev) =>
-          prev.filter((m) => !messageIds.includes(m.id)),
+        const results = await Promise.allSettled(
+          messageIds.map((id) => api.delete(`/groups/${selectedGroupId}/messages/${id}`)),
         );
-        toast.success("O'chirildi");
+        const deletedIds = messageIds.filter((_, i) => results[i].status === "fulfilled");
+        setGroupMessages((prev) => prev.filter((m) => !deletedIds.includes(m.id)));
+        const failed = results.find((r) => r.status === "rejected");
+        if (failed) throw failed.reason;
+        toast.success("Xabar hammadan o'chirildi");
       } else {
         await api.delete("/messages", {
           data: { messageIds, forEveryone },

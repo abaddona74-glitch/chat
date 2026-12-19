@@ -1,4 +1,4 @@
-/* ═══ TELEGRAM-STYLE INCOMING CALL BANNER (mobile) ═══ */
+/* ═══ TELEGRAM-STYLE INCOMING CALL BANNER (desktop and mobile) ═══ */
 .tg-call-banner-wrap {
   position: fixed;
   top: var(--titlebar-h);

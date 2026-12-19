@@ -1,4 +1,4 @@
-import { Call, CallSlash, Setting4, Flash, SidebarRight } from "iconsax-react";
+import { Call, Setting4, Flash, SidebarRight } from "iconsax-react";
 import { MutableRefObject, Dispatch, SetStateAction, RefObject } from "react";
 import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
@@ -8,8 +8,6 @@ import { PublicUser, CallStatus, ChatMode, Group, AutoAnswerConfig } from "../..
 type CallActionsProps = {
   activeUser: PublicUser | null;
   incomingCall: IncomingCallPayload | null;
-  acceptCall: (directCallPayload?: any) => Promise<void>;
-  declineCall: () => void;
   callStatus: CallStatus;
   chatMode: ChatMode;
   selectedUserId: string;
@@ -49,8 +47,6 @@ type CallActionsProps = {
 export function CallActions({
   activeUser,
   incomingCall,
-  acceptCall,
-  declineCall,
   callStatus,
   chatMode,
   selectedUserId,
@@ -102,49 +98,7 @@ export function CallActions({
             : `v${activeUser.clientVersion || "?"}`}
         </span>
       )}
-      {incomingCall ? (
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <button
-            className="btn-call-header-accept"
-            style={{
-              background: "#16a34a",
-              color: "#ffffff",
-              fontWeight: 700,
-              borderRadius: 8,
-              padding: "6px 12px",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              border: "none",
-              cursor: "pointer",
-              boxShadow: "0 0 12px rgba(22, 163, 74, 0.7)"
-            }}
-            onClick={() => void acceptCall()}
-          >
-            <Call size={16} color="#ffffff" variant="Bold" />
-            <span>Accept</span>
-          </button>
-          <button
-            className="btn-call-header-decline"
-            style={{
-              background: "#dc2626",
-              color: "#ffffff",
-              fontWeight: 700,
-              borderRadius: 8,
-              padding: "6px 12px",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              border: "none",
-              cursor: "pointer"
-            }}
-            onClick={() => declineCall()}
-          >
-            <CallSlash size={16} color="#ffffff" variant="Bold" />
-            <span>Deny</span>
-          </button>
-        </div>
-      ) : (
+      {!incomingCall &&
         callStatus === "idle" &&
         chatMode === "user" &&
         selectedUserId !== currentUser.id && (
@@ -157,8 +111,7 @@ export function CallActions({
           >
             <Call size={20} color="currentColor" variant="Linear" />
           </button>
-        )
-      )}
+        )}
       {callStatus === "idle" && chatMode === "group" && activeGroup && (
         <button
           className={joinableActiveGroupUserIds.length > 0 ? "header-call-btn" : "hdr-ic"}
@@ -234,7 +187,7 @@ export function CallActions({
           {joinableActiveGroupUserIds.length > 0 && <span>Join</span>}
         </button>
       )}
-      {callStatus !== "idle" && (
+      {callStatus !== "idle" && !(callStatus === "ringing" && incomingCall) && (
         <button
           className="end-call-btn"
           onClick={() => {

@@ -2,6 +2,7 @@ import { GroupRole, MessageType } from "@prisma/client";
 import { RequestHandler, Router } from "express";
 import { Server } from "socket.io";
 import { z } from "zod";
+import { lastMessageSelect, trimPreview } from "../lib/lastMessages.js";
 import { prisma } from "../lib/prisma.js";
 import { authRequired } from "../middleware/auth.js";
 
@@ -173,7 +174,26 @@ export function createGroupsRouter(io: Server) {
       orderBy: { updatedAt: "desc" }
     });
 
-    return res.json({ groups });
+    const newest = await prisma.groupMessage.groupBy({
+      by: ["groupId"],
+      where: { groupId: { in: groups.map((g) => g.id) } },
+      _max: { createdAt: true }
+    });
+    const lastMessages = newest.length
+      ? await prisma.groupMessage.findMany({
+          where: {
+            OR: newest.map((item) => ({ groupId: item.groupId, createdAt: item._max.createdAt! }))
+          },
+          select: { ...lastMessageSelect, groupId: true }
+        })
+      : [];
+    const lastMessageByGroup = new Map(
+      lastMessages.map(({ groupId, ...message }) => [groupId, trimPreview(message)])
+    );
+
+    return res.json({
+      groups: groups.map((g) => ({ ...g, lastMessage: lastMessageByGroup.get(g.id) ?? null }))
+    });
   });
 
   // Get group details
@@ -582,6 +602,46 @@ export function createGroupsRouter(io: Server) {
       messages: [...messages].reverse(),
       nextCursor
     });
+  });
+
+  // Delete a message for everyone (own message, or any message for admin/owner)
+  router.delete("/:groupId/messages/:messageId", async (req, res) => {
+    const me = req.user!;
+    const { groupId, messageId } = req.params;
+
+    const membership = await prisma.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId: me.id } }
+    });
+
+    if (!membership) {
+      return res.status(403).json({ message: "Siz bu guruhda emassiz." });
+    }
+
+    const message = await prisma.groupMessage.findFirst({
+      where: { id: messageId, groupId },
+      select: { senderId: true }
+    });
+
+    if (!message) {
+      return res.status(404).json({ message: "O'chiriladigan xabar topilmadi." });
+    }
+
+    if (message.senderId !== me.id && !isAdminOrOwner(membership.role)) {
+      return res.status(403).json({ message: "Faqat o'z xabaringizni o'chira olasiz." });
+    }
+
+    // deleteMany: a second request for the same message must not fail.
+    await prisma.groupMessage.deleteMany({ where: { id: messageId, groupId } });
+
+    const members = await prisma.groupMember.findMany({
+      where: { groupId },
+      select: { userId: true }
+    });
+    members.forEach((m) => {
+      io.to(`user:${m.userId}`).emit("group:messages:deleted", { groupId, messageIds: [messageId] });
+    });
+
+    return res.json({ deletedIds: [messageId] });
   });
 
   // Send group message via REST (alternative to socket)

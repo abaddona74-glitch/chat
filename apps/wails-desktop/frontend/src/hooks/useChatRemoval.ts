@@ -2,7 +2,7 @@ import { Dispatch, SetStateAction } from "react";
 import toast from "react-hot-toast";
 import { api } from "../lib/api";
 import { PublicUser, Group } from "../types";
-import { getAxiosStatus, readAxiosMessage } from "../utils/formatters";
+import { readAxiosMessage } from "../utils/formatters";
 
 type ChatRemovalOptions = {
   setPinnedChats: Dispatch<SetStateAction<Set<string>>>;
@@ -46,37 +46,25 @@ export function useChatRemoval({
       return next;
     });
   };
-  const removeGroupChat = async (groupId: string) => {
+  /** The owner deletes the group for everyone, other members only leave it. */
+  const removeGroupChat = async (groupId: string, isOwner: boolean) => {
     if (!currentUser) {
       return;
     }
     try {
-      await api.delete(`/groups/${groupId}`);
+      await api.delete(
+        isOwner ? `/groups/${groupId}` : `/groups/${groupId}/members/${currentUser.id}`,
+      );
       setGroups((prev) => prev.filter((g) => g.id !== groupId));
       clearChatLocalState(groupId);
       if (selectedGroupId === groupId) {
         setSelectedGroupId("");
       }
-      toast.success("Group deleted.");
-      return;
+      toast.success(isOwner ? "Guruh o'chirildi" : "Guruhdan chiqdingiz");
     } catch (error) {
-      const status = getAxiosStatus(error);
-      if (status !== 403 && status !== 404) {
-        toast.error(readAxiosMessage(error, "Failed to remove group."));
-        return;
-      }
-    }
-
-    try {
-      await api.delete(`/groups/${groupId}/members/${currentUser.id}`);
-      setGroups((prev) => prev.filter((g) => g.id !== groupId));
-      clearChatLocalState(groupId);
-      if (selectedGroupId === groupId) {
-        setSelectedGroupId("");
-      }
-      toast.success("You left the group.");
-    } catch (error) {
-      toast.error(readAxiosMessage(error, "Failed to remove group."));
+      toast.error(
+        readAxiosMessage(error, isOwner ? "Guruhni o'chirib bo'lmadi" : "Guruhdan chiqib bo'lmadi"),
+      );
     }
   };
 

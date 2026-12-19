@@ -5,7 +5,7 @@ import { IncomingCallPayload } from "../lib/callEvents";
 import { playEndCallSound } from "../lib/callSounds";
 import { messageMentionsUser } from "../lib/mentions";
 import { ShowCallNotif, isNativeMobileRuntime } from "../platform/bridge";
-import { Group, GroupMessage, PublicUser, CallStatus, Message } from "../types";
+import { Group, GroupMessage, PublicUser, CallStatus, Message, LastMessage } from "../types";
 import { buildMessagePreview } from "../utils/messageUtils";
 import { NotificationTarget } from "../lib/notificationTarget";
 
@@ -15,6 +15,10 @@ type GroupSocketHandlersOptions = {
   setSelectedGroupId: Dispatch<SetStateAction<string>>;
   setGroupMessages: Dispatch<SetStateAction<GroupMessage[]>>;
   updateChatActivity: (chatId: string, timestamp?: string | number | undefined) => void;
+  noteLastMessage: (chatId: string, message?: LastMessage | null) => void;
+  editLastMessage: (chatId: string, messageId: string, text?: string | null) => void;
+  forgetDeletedMessages: (messageIds: string[]) => boolean;
+  fetchGroups: () => Promise<void>;
   currentUserIdRef: MutableRefObject<string>;
   usersRef: MutableRefObject<PublicUser[]>;
   currentUser: PublicUser | null;
@@ -53,6 +57,10 @@ export function useGroupSocketHandlers({
   setSelectedGroupId,
   setGroupMessages,
   updateChatActivity,
+  noteLastMessage,
+  editLastMessage,
+  forgetDeletedMessages,
+  fetchGroups,
   currentUserIdRef,
   usersRef,
   currentUser,
@@ -114,6 +122,7 @@ export function useGroupSocketHandlers({
 
       socket.on("group:message:new", async (message: GroupMessage) => {
         updateChatActivity(message.groupId, message.createdAt);
+        noteLastMessage(message.groupId, message);
         const me = currentUserIdRef.current;
         const meUser = usersRef.current.find((u) => u.id === me) ?? currentUser;
         const selectedGrp = selectedGroupIdRef.current;
@@ -158,7 +167,19 @@ export function useGroupSocketHandlers({
         }
       });
 
+      socket.on(
+        "group:messages:deleted",
+        (payload: { groupId: string; messageIds: string[] }) => {
+          const deleted = new Set(payload.messageIds);
+          setGroupMessages((prev) => prev.filter((m) => !deleted.has(m.id)));
+          if (forgetDeletedMessages(payload.messageIds)) {
+            void fetchGroups();
+          }
+        },
+      );
+
       socket.on("group:message:edited", (updated: GroupMessage) => {
+        editLastMessage(updated.groupId, updated.id, updated.text);
         setGroupMessages((prev) =>
           prev.map((m) =>
             m.id === updated.id

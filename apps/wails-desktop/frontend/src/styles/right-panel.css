@@ -75,46 +75,6 @@
   margin-top: 8px;
 }
 
-/* ═══ INCOMING CALL ═══ */
-
-.incoming-call {
-  background: var(--danger-light);
-  border: 1px solid var(--danger);
-  border-radius: 14px;
-  padding: 16px;
-  display: grid;
-  gap: 8px;
-  text-align: center;
-  margin-top: 8px;
-}
-
-.incoming-call p {
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.incoming-call .call-buttons {
-  display: flex;
-  gap: 8px;
-}
-
-.incoming-call .call-buttons button {
-  flex: 1;
-  padding: 10px;
-  border-radius: 10px;
-  font-weight: 700;
-  font-size: 13px;
-  color: var(--white);
-}
-
-.incoming-call .call-buttons .accept-btn {
-  background: #22c55e;
-}
-
-.incoming-call .call-buttons .decline-btn {
-  background: var(--danger);
-}
-
 /* ═══ LIVE RECORDING WAVEFORM ═══ */
 
 .waveform-live {

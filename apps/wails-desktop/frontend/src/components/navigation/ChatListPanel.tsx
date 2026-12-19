@@ -2,7 +2,7 @@ import type { DragEvent as ReactDragEvent } from "react";
 import { HambergerMenu, SearchNormal1, Archive, Bookmark2 } from "iconsax-react";
 import { Dispatch, SetStateAction } from "react";
 import { OpenInstagramWindow } from "../../platform/bridge";
-import { FriendRequestItem, SidebarTab, ChatMode, PublicUser, Group } from "../../types";
+import { LastMessage, FriendRequestItem, SidebarTab, ChatMode, PublicUser, Group } from "../../types";
 import { UnifiedChatItem, ChatListItem } from "../chat/ChatListItem";
 
 type ChatListPanelProps = {
@@ -28,6 +28,7 @@ type ChatListPanelProps = {
   isMobileViewport: boolean;
   setIsMobileChatOpen: Dispatch<SetStateAction<boolean>>;
   visibleChats: UnifiedChatItem[];
+  lastMessages: Record<string, LastMessage>;
   selectedGroupId: string;
   pinnedChats: Set<string>;
   draggedChatId: string | null;
@@ -72,6 +73,7 @@ export function ChatListPanel({
   isMobileViewport,
   setIsMobileChatOpen,
   visibleChats,
+  lastMessages,
   selectedGroupId,
   pinnedChats,
   draggedChatId,
@@ -235,6 +237,8 @@ export function ChatListPanel({
           <ChatListItem
             key={item.id}
             item={item}
+            lastMessage={lastMessages[item.id]}
+            currentUserId={currentUser.id}
             active={item.id === (chatMode === "user" ? selectedUserId : selectedGroupId) && chatMode === item.kind}
             pinned={pinnedChats.has(item.id)}
             dragging={draggedChatId === item.id}

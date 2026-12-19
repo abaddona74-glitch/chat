@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { lastMessageSelect, trimPreview } from "../lib/lastMessages.js";
 import { isUserOnline } from "../lib/presence.js";
 import { prisma } from "../lib/prisma.js";
 import { authRequired } from "../middleware/auth.js";
@@ -108,6 +109,37 @@ router.get("/", authRequired, async (req, res) => {
     }
   }
 
+  // The newest visible message of every chat, found by its exact time.
+  const newestInChat = [
+    ...sentMessages.map((item) => ({
+      partnerId: item.recipientId,
+      createdAt: item._max.createdAt,
+      where: { senderId: me.id, recipientId: item.recipientId, deletedForSender: false }
+    })),
+    ...receivedMessages.map((item) => ({
+      partnerId: item.senderId,
+      createdAt: item._max.createdAt,
+      where: { senderId: item.senderId, recipientId: me.id, deletedForRecipient: false }
+    }))
+  ].filter(
+    (item) =>
+      item.createdAt && item.createdAt.getTime() === lastMessageMap.get(item.partnerId)?.getTime()
+  );
+  const lastMessages = newestInChat.length
+    ? await prisma.message.findMany({
+        where: {
+          OR: newestInChat.map((item) => ({ ...item.where, createdAt: item.createdAt! }))
+        },
+        select: { ...lastMessageSelect, recipientId: true }
+      })
+    : [];
+  const lastMessageByUser = new Map(
+    lastMessages.map(({ recipientId, ...message }) => [
+      message.senderId === me.id ? recipientId : message.senderId,
+      trimPreview(message)
+    ])
+  );
+
   return res.json({
     users: users.map((user) => {
       let zerotierNetworks: any[] = [];
@@ -120,6 +152,7 @@ router.get("/", authRequired, async (req, res) => {
         ...user,
         isOnline: isUserOnline(user.id),
         lastMessageAt: lastMessageMap.get(user.id)?.toISOString() ?? null,
+        lastMessage: lastMessageByUser.get(user.id) ?? null,
         zerotierNetworks
       };
     })

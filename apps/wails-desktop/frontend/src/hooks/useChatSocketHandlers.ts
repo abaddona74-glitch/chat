@@ -5,7 +5,7 @@ import { PresencePayload } from "../lib/callEvents";
 import { messageMentionsUser } from "../lib/mentions";
 import { P2PTransferItem } from "../lib/p2p";
 import { isNativeMobileRuntime, StartP2PSender, CancelP2PTransfer } from "../platform/bridge";
-import { PublicUser, ChatMode, MessageType, FriendRequestItem, Message, ZeroTierNetwork } from "../types";
+import { PublicUser, ChatMode, MessageType, FriendRequestItem, Message, ZeroTierNetwork, LastMessage } from "../types";
 import { buildMessagePreview } from "../utils/messageUtils";
 import { NotificationTarget } from "../lib/notificationTarget";
 
@@ -22,6 +22,9 @@ type ChatSocketHandlersOptions = {
   setOutgoingFriendRequests: Dispatch<SetStateAction<FriendRequestItem[]>>;
   fetchFriends: () => Promise<void>;
   updateChatActivity: (chatId: string, timestamp?: string | number | undefined) => void;
+  noteLastMessage: (chatId: string, message?: LastMessage | null) => void;
+  editLastMessage: (chatId: string, messageId: string, text?: string | null) => void;
+  forgetDeletedMessages: (messageIds: string[]) => boolean;
   currentUser: PublicUser | null;
   selectedUserIdRef: MutableRefObject<string>;
   isUserActiveForReads: () => Promise<boolean>;
@@ -50,6 +53,9 @@ export function useChatSocketHandlers({
   setOutgoingFriendRequests,
   fetchFriends,
   updateChatActivity,
+  noteLastMessage,
+  editLastMessage,
+  forgetDeletedMessages,
   currentUser,
   selectedUserIdRef,
   isUserActiveForReads,
@@ -233,6 +239,7 @@ export function useChatSocketHandlers({
         const partnerId =
           message.senderId === me ? message.recipientId : message.senderId;
         updateChatActivity(partnerId, message.createdAt);
+        noteLastMessage(partnerId, message);
 
         const isPartnerKnown = usersRef.current.some((u) => u.id === partnerId);
         if (!isPartnerKnown && partnerId !== me) {
@@ -296,9 +303,17 @@ export function useChatSocketHandlers({
       socket.on("messages:deleted", (payload: { messageIds: string[] }) => {
         const deletedSet = new Set(payload.messageIds);
         setMessages((prev) => prev.filter((m) => !deletedSet.has(m.id)));
+        if (forgetDeletedMessages(payload.messageIds)) {
+          fetchUsers().catch(() => undefined);
+        }
       });
 
       socket.on("message:edited", (updated: Message) => {
+        editLastMessage(
+          updated.senderId === currentUserIdRef.current ? updated.recipientId : updated.senderId,
+          updated.id,
+          updated.text,
+        );
         setMessages((prev) =>
           prev.map((m) =>
             m.id === updated.id

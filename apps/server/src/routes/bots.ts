@@ -4,6 +4,7 @@ import { Router } from "express";
 import type { Server } from "socket.io";
 import { z } from "zod";
 import { callbackQueryId } from "../lib/botFormat.js";
+import { answerForClients, askInline } from "../lib/botInline.js";
 import type { InlineKeyboard } from "../lib/botMarkup.js";
 import { hashBotSecret, newBotSecret, notifyBot, queueUpdate } from "../lib/bots.js";
 import { announceGroup } from "../lib/groups.js";
@@ -30,6 +31,7 @@ const updateSchema = z.object({
   displayName: profileFields.displayName.optional(),
   description: profileFields.description,
   readAll: z.boolean().optional(),
+  inline: z.boolean().optional(),
   avatarUrl: z.string().regex(/^\/uploads\/[\w.-]+$/).nullable().optional()
 });
 
@@ -39,13 +41,23 @@ const callbackSchema = z.object({
   groupId: z.string().min(1).optional()
 });
 
+const inlineSchema = z.object({
+  username: z.string().regex(/^\w{3,32}$/),
+  query: z.string().trim().max(256),
+  offset: z.string().max(64).default("")
+});
+
+/** Usernames are found whatever their case; _ is a wildcard there. */
+const sameUsername = (username: string) =>
+  ({ equals: username.replace(/_/g, "\\_"), mode: "insensitive" }) as const;
+
 const botSelect = {
   id: true,
   publicId: true,
   displayName: true,
   username: true,
   avatarUrl: true,
-  bot: { select: { description: true, createdAt: true, readAllSince: true } }
+  bot: { select: { description: true, createdAt: true, readAllSince: true, inline: true } }
 } satisfies Prisma.UserSelect;
 
 type BotRow = Prisma.UserGetPayload<{ select: typeof botSelect }>;
@@ -53,7 +65,8 @@ type BotRow = Prisma.UserGetPayload<{ select: typeof botSelect }>;
 const toJson = ({ bot, publicId, ...user }: BotRow) => ({
   ...user,
   description: bot?.description ?? null,
-  readAll: Boolean(bot?.readAllSince)
+  readAll: Boolean(bot?.readAllSince),
+  inline: Boolean(bot?.inline)
 });
 
 /** Managing one's own bots, and starting or stopping anyone's bot as a user. */
@@ -96,7 +109,7 @@ export function createBotsRouter(io: Server) {
     }
     // Someone@Bot and someone@bot would look the same to people.
     const taken = await prisma.user.findFirst({
-      where: { username: { equals: username.replace(/_/g, "\\_"), mode: "insensitive" } },
+      where: { username: sameUsername(username) },
       select: { id: true }
     });
     if (taken) return res.status(409).json({ message: "Bu username band." });
@@ -131,7 +144,7 @@ export function createBotsRouter(io: Server) {
     const bot = await findOwn(req.user!.id, req.params.id);
     if (!bot) return res.status(404).json({ message: "Bot topilmadi." });
 
-    const { displayName, avatarUrl, description, readAll } = parsed.data;
+    const { displayName, avatarUrl, description, readAll, inline } = parsed.data;
     const readAllSince =
       readAll === undefined || readAll === Boolean(bot.bot?.readAllSince)
         ? undefined
@@ -140,12 +153,32 @@ export function createBotsRouter(io: Server) {
           : null;
     const updated = await prisma.user.update({
       where: { id: bot.id },
-      data: { displayName, avatarUrl, bot: { update: { description, readAllSince } } },
+      data: { displayName, avatarUrl, bot: { update: { description, readAllSince, inline } } },
       select: botSelect
     });
     // Members see in the group's panel how much the bot reads.
     if (readAllSince !== undefined) await announceGroupsOf(bot.id);
     return res.json({ bot: toJson(updated) });
+  });
+
+  // What the bot offers for the words typed after its name, in any chat.
+  router.post("/inline", async (req, res) => {
+    const parsed = inlineSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "So'rov noto'g'ri." });
+    const { username, query, offset } = parsed.data;
+    const me = req.user!.id;
+    if (waitFor(`inline:${me}`, 3, 15)) {
+      return res.status(429).json({ message: "Juda tez yozyapsiz, biroz kuting." });
+    }
+    const [bot, user] = await Promise.all([
+      prisma.bot.findFirst({ where: { inline: true, user: { username: sameUsername(username) } } }),
+      prisma.user.findUniqueOrThrow({ where: { id: me } })
+    ]);
+    if (!bot) return res.status(404).json({ message: "Bunday inline bot yo'q." });
+    // Typing on, or closing the app, ends the wait.
+    const answer = await askInline(bot, user, query, offset, (cancel) => res.on("close", cancel));
+    if (res.destroyed) return;
+    return res.json(answer ? answerForClients(answer) : { answerId: null, nextOffset: null, results: [] });
   });
 
   // The old token stops working at once, and so does a webhook set by whoever had it.

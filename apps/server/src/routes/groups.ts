@@ -664,6 +664,9 @@ export function createGroupsRouter(io: Server) {
     if (hoursSince > 48) {
       return res.status(400).json({ message: "Xabarni faqat 48 soat ichida tahrirlash mumkin." });
     }
+    if (message.viaBot) {
+      return res.status(400).json({ message: "Bot orqali yuborilgan xabarni tahrirlab bo'lmaydi." });
+    }
 
     const refusal = await whyCannotWrite(groupId, me.id);
     if (refusal) return res.status(403).json({ message: refusal });

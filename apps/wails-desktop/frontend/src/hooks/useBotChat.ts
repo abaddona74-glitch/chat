@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { api } from "../lib/api";
 import { playSound } from "../lib/sounds";
 import type { BotCallbackAnswer, BotCommand, BotKeyboard, Group, GroupMessage, Message, PublicUser } from "../types";
+import type { InlineItem } from "./useInlineBot";
 import { readAxiosMessage } from "../utils/formatters";
 
 /** How long a pressed button waits for its bot. */
@@ -13,6 +14,9 @@ type BotChatOptions = {
   bot: PublicUser | null;
   /** The open group; it may have bots among its members. */
   group: Group | null;
+  /** The open chat, whoever it is with. */
+  chatId: string;
+  isGroup: boolean;
   setUsers: Dispatch<SetStateAction<PublicUser[]>>;
   withSocketAck: <T>(event: string, payload: unknown) => Promise<T>;
   updateChatActivity: (chatId: string, timestamp?: string | number) => void;
@@ -22,6 +26,8 @@ type BotChatOptions = {
 export function useBotChat({
   bot,
   group,
+  chatId,
+  isGroup,
   setUsers,
   withSocketAck,
   updateChatActivity,
@@ -92,6 +98,33 @@ export function useBotChat({
     }
   };
 
+  /** Sends what an inline bot has offered; the server puts in the content. */
+  const sendInlineResult = async (item: InlineItem, replyToId?: string) => {
+    if (!chatId) return false;
+    if (!navigator.onLine) {
+      toast.error("Internet yo'q. Aloqa tiklangach, qayta tanlang.");
+      return false;
+    }
+    const inline = { answerId: item.answerId, resultId: item.id };
+    try {
+      await Promise.race([
+        isGroup
+          ? withSocketAck("group:message:send", { groupId: chatId, replyToId, inline })
+          : withSocketAck("message:send", { recipientId: chatId, replyToId, inline }),
+        // The connection may be lost without the browser knowing.
+        new Promise((_, reject) =>
+          window.setTimeout(() => reject(new Error("Serverdan javob kelmadi.")), ANSWER_TIMEOUT_MS),
+        ),
+      ]);
+      updateChatActivity(chatId, Date.now());
+      playSound("send");
+      return true;
+    } catch (error) {
+      toast.error(readAxiosMessage(error, "Xabar yuborilmadi."));
+      return false;
+    }
+  };
+
   /** In a group a command names its bot, as there may be several. */
   const commands = useMemo<BotCommand[]>(
     () =>
@@ -119,6 +152,7 @@ export function useBotChat({
     onBotKeyboard,
     pressBotButton,
     sendToBot,
+    sendInlineResult,
     commands,
     keyboard,
     keyboardOpen,

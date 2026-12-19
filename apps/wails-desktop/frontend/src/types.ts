@@ -74,6 +74,15 @@ export type BotInlineButton = {
   copy_text?: { text: string };
 };
 
+/** One thing an inline bot offers to send. */
+export type InlineResult = {
+  id: string;
+  kind: string;
+  title: string | null;
+  description: string | null;
+  imageUrl: string | null;
+};
+
 export type BotCallbackAnswer = { queryId: string; text: string | null; showAlert: boolean };
 
 export type Message = {
@@ -94,6 +103,8 @@ export type Message = {
   replyTo?: Partial<Message> | null;
   /** Buttons under a bot's message. */
   replyMarkup?: { inline_keyboard: BotInlineButton[][] } | null;
+  /** Username of the inline bot this came from. */
+  viaBot?: string | null;
   editedAt?: string | null;
   readAt?: string | null;
   seenAt?: string | null;
@@ -145,6 +156,7 @@ export type GroupMessage = {
   replyToId?: string | null;
   replyTo?: Partial<GroupMessage> | null;
   replyMarkup?: Message["replyMarkup"];
+  viaBot?: string | null;
   editedAt?: string | null;
   createdAt: string;
   sender?: PublicUser;

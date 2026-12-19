@@ -1,9 +1,11 @@
 import { EmojiNormal } from "iconsax-react";
-import { Dispatch, SetStateAction, RefObject, useState } from "react";
+import { Dispatch, SetStateAction, RefObject, useEffect, useRef, useState } from "react";
 import { BotCommand, PublicUser, MessageType, PendingAttachment } from "../../types";
+import { useInlineBot, type InlineItem } from "../../hooks/useInlineBot";
 import { CommandMenu } from "../chat/BotButtons";
 import { EmojiPicker } from "../chat/EmojiPicker";
 import { FormatToolbar } from "./FormatToolbar";
+import { InlineResults } from "./InlineResults";
 import { MentionDropdown } from "./MentionDropdown";
 
 type ComposerInputProps = {
@@ -43,6 +45,8 @@ type ComposerInputProps = {
   /** Commands of the bot whose chat this is, or of the bots in this group. */
   commands?: BotCommand[];
   sendCommand: (text: string) => void;
+  /** True when the picked result of an inline bot has been sent. */
+  sendInlineResult: (item: InlineItem) => Promise<boolean>;
   placeholder?: string;
 };
 
@@ -82,6 +86,7 @@ export function ComposerInput({
   handleSelectEmoji,
   commands = [],
   sendCommand,
+  sendInlineResult,
   placeholder = "Xabar yozing...",
 }: ComposerInputProps) {
   const [commandIdx, setCommandIdx] = useState(0);
@@ -96,10 +101,40 @@ export function ComposerInput({
     sendCommand(`/${item.command}`);
   };
 
+  const [inlineClosed, setInlineClosed] = useState(false);
+  const { inline, loadMore } = useInlineBot(editingMessage || inlineClosed ? "" : messageText);
+  const [inlineIdx, setInlineIdx] = useState(0);
+  const inlineSending = useRef(false);
+  useEffect(() => {
+    setInlineIdx(0);
+    // An answer lost with the connection must not block the next pick.
+    inlineSending.current = false;
+  }, [messageText]);
+  const latestText = useRef(messageText);
+  latestText.current = messageText;
+  const pickInline = async (item?: InlineItem) => {
+    // Results of the words before are still shown while new ones are on the way.
+    if (!item || inline?.status !== "ready" || inlineSending.current) return;
+    inlineSending.current = true;
+    const sent = await sendInlineResult(item);
+    inlineSending.current = false;
+    if (sent && latestText.current === messageText) handleTextChange("");
+  };
+
   return (
     <div className="textarea-mention-wrapper">
       {/* Mention dropdown */}
-      {showMentionDropdown && mentionCandidates.length > 0 && (
+      {inline && (
+        <InlineResults
+          inline={inline}
+          selectedIdx={inlineIdx}
+          onSelect={setInlineIdx}
+          onPick={(item) => void pickInline(item)}
+          onEnd={() => void loadMore()}
+        />
+      )}
+
+      {!inline && showMentionDropdown && mentionCandidates.length > 0 && (
         <MentionDropdown
           mentionCandidates={mentionCandidates}
           mentionSelectedIdx={mentionSelectedIdx}
@@ -173,6 +208,7 @@ export function ComposerInput({
           handleTextChange(event.target.value);
           setCommandIdx(0);
           setCommandsClosed(false);
+          setInlineClosed(false);
           const ta = textareaRef.current;
           if (!ta || ta.selectionStart === ta.selectionEnd) {
             if (!showLinkPrompt) {
@@ -238,7 +274,24 @@ export function ComposerInput({
             return;
           }
 
-          if (showMentionDropdown && mentionCandidates.length > 0) {
+          if (inline) {
+            if ((event.key === "ArrowDown" || event.key === "ArrowUp") && inline.items.length > 0) {
+              event.preventDefault();
+              const step = event.key === "ArrowDown" ? 1 : inline.items.length - 1;
+              setInlineIdx((prev) => (prev + step) % inline.items.length);
+              return;
+            }
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              if (!event.repeat) void pickInline(inline.items[inlineIdx]);
+              return;
+            }
+            if (event.key === "Escape") {
+              setInlineClosed(true);
+              return;
+            }
+          }
+          if (!inline && showMentionDropdown && mentionCandidates.length > 0) {
             if (event.key === "ArrowDown") {
               event.preventDefault();
               setMentionSelectedIdx(

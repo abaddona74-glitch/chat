@@ -15,6 +15,7 @@ yoki so'rov satrida yuboriladi. Javob: `{ok, result}` yoki `{ok: false, error_co
 | `editMessageText`, `editMessageCaption`, `editMessageReplyMarkup` | Bot o'z xabarini o'zgartiradi |
 | `deleteMessage`, `deleteMessages` | Bot o'z xabarini o'chiradi |
 | `answerCallbackQuery` | Tugma bosilganiga javob: `text`, `show_alert` |
+| `answerInlineQuery` | Inline so'rovga javob (pastga qarang) |
 | `setMyCommands`, `getMyCommands`, `deleteMyCommands` | `/` yozilganda chiqadigan ro'yxat |
 | `setWebhook`, `deleteWebhook`, `getWebhookInfo` | Yangiliklarni o'z manzilingizga olish |
 | `getChat`, `getChatMember`, `getChatAdministrators`, `getChatMemberCount` | Guruh va uning a'zolari haqida |
@@ -28,7 +29,30 @@ yoki so'rov satrida yuboriladi. Javob: `{ok, result}` yoki `{ok: false, error_co
 - Cheklov: bitta chatga sekundiga 1 ta (qisqa muddatga 20 tagacha), jami sekundiga 30 ta. Oshsa `429` va `retry_after`.
 - Olinmagan xabarlar 24 soat saqlanadi.
 - Yangilik turlari: `message`, `edited_message`, `callback_query`, `my_chat_member`. Keraklisini `allowed_updates` bilan tanlang.
-- Hozircha yo'q: URL orqali fayl yuborish, to'lovlar, mini ilovalar, inline rejim.
+- Hozircha yo'q: URL orqali fayl yuborish, to'lovlar, mini ilovalar.
+
+## Inline rejim
+
+Kimdir istalgan chatda `@botingiz_bot so'z` deb yozsa, bot variantlar taklif qiladi. Tanlangani o'sha odam nomidan,
+"@botingiz_bot orqali" belgisi bilan yuboriladi. Bot o'sha chatda bo'lishi yoki boshlangan bo'lishi shart emas.
+
+1. Yoqing: Sozlamalar → Botlarim → bot → "Inline rejim".
+2. Bot `inline_query` oladi: `{id, from, query, offset}`. Odam 10 soniya kutadi.
+3. Javob: `answerInlineQuery` bilan `inline_query_id` va `results` (50 tagacha, har birining `id` si boshqacha).
+
+| Variant (`type`) | Kerakli maydonlar |
+|---|---|
+| `article` | `title`, `input_message_content`: `{"message_text", "parse_mode"}` yoki `{"latitude", "longitude"}`; `description` |
+| `photo`, `gif`, `document`, `video`, `audio`, `voice` | `photo_file_id`, `gif_file_id` va h.k.; `title`, `caption` |
+| `location` | `latitude`, `longitude`, `title` |
+
+- `cache_time` (standart 300 s, ko'pi 3600): shu vaqt ichida bir xil so'rov botga qayta kelmaydi. Javob har kimga har xil
+  bo'lsa, `is_personal: true` bering.
+- `next_offset`: ro'yxat oxiriga yetganda shu qiymat `offset` bo'lib qayta keladi.
+- `reply_markup` da faqat `url` va `copy_text` tugmalari ishlaydi.
+- Hozircha yo'q: fayllarni URL orqali berish, `thumbnail_url`, `chosen_inline_result`, yuborilgan xabarni o'zgartirish.
+
+Namuna: `uslub-bot.mjs`.
 
 ## Tugmalar
 

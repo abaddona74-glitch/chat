@@ -7,7 +7,7 @@ const MAX_PHOTOS = 10;
 /** Photos of one album are sent back to back, after all of them have been uploaded. */
 const MAX_GAP_MS = 3000;
 
-const isPhoto = (m: AnyMessage) => m.type === "FILE" && !m.isPending && isImageFile(m);
+const isPhoto = (m: AnyMessage) => m.type === "FILE" && !m.isPending && !m.viaBot && isImageFile(m);
 
 /** Splits the chat into rows: an album of photos sent together, or a single message. */
 export function groupAlbums<M extends AnyMessage>(messages: M[]): M[][] {

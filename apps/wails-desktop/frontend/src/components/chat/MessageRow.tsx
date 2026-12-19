@@ -24,6 +24,8 @@ export type MessageRowActions = {
   jumpTo: (messageId?: string | null) => void;
   react: (messageId: string, emoji: string) => void;
   pressBotButton: (message: ChatMessage, data: string) => Promise<void>;
+  /** Starts asking the same inline bot. */
+  askBot: (username: string) => void;
   openImage: (url: string) => void;
   openMention: (userId: string) => void;
   openProfile: (user: PublicUser) => void;
@@ -221,6 +223,20 @@ export const MessageRow = memo(function MessageRow({
             >
               {senderName ?? "?"}
             </small>
+          )}
+          {message.viaBot && (
+            <button
+              type="button"
+              className="msg-via"
+              title="Shu botdan foydalanish"
+              onClick={(e) => {
+                if (isSelectionMode) return;
+                e.stopPropagation();
+                actions.askBot(message.viaBot!);
+              }}
+            >
+              @{message.viaBot} orqali
+            </button>
           )}
           {isGroup && quote}
           {album ? (

@@ -1398,6 +1398,7 @@ function App() {
     onBotKeyboard,
     pressBotButton,
     sendToBot,
+    sendInlineResult,
     commands: botCommands,
     keyboard,
     keyboardOpen,
@@ -1406,6 +1407,8 @@ function App() {
   } = useBotChat({
     bot: openBot,
     group: openGroup,
+    chatId: chatMode === "user" ? selectedUserId : selectedGroupId,
+    isGroup: chatMode === "group",
     setUsers,
     withSocketAck,
     updateChatActivity,
@@ -1938,6 +1941,13 @@ function App() {
     selectedUserId,
     socketRef,
   });
+
+  const askInlineBot = (username: string) => {
+    // What is being written must not be lost.
+    if (messageText.trim() || editingMessage || !textareaRef.current) return;
+    handleTextChange(`@${username} `);
+    textareaRef.current.focus();
+  };
 
   const {
     scheduledMessage,
@@ -3433,6 +3443,7 @@ function App() {
                   onOpenMenu={setMsgContextMenu}
                   onReact={toggleReaction}
                   onPressBotButton={pressBotButton}
+                  onAskBot={askInlineBot}
                   onJumpTo={scrollToMessage}
                   onOpenImage={setLightboxUrl}
                   onOpenMention={handleMentionClick}
@@ -3478,6 +3489,7 @@ function App() {
                   onOpenMenu={setMsgContextMenu}
                   onReact={toggleReaction}
                   onPressBotButton={pressBotButton}
+                  onAskBot={askInlineBot}
                   onJumpTo={scrollToMessage}
                   onOpenImage={setLightboxUrl}
                   onOpenMention={handleMentionClick}
@@ -3707,6 +3719,11 @@ function App() {
                   handleSelectEmoji={handleSelectEmoji}
                   commands={botCommands}
                   sendCommand={(text) => void sendToBot(text)}
+                  sendInlineResult={async (item) => {
+                    const sent = await sendInlineResult(item, replyingToMessage?.id);
+                    if (sent) setReplyingToMessage(null);
+                    return sent;
+                  }}
                   placeholder={(keyboardOpen && keyboard?.input_field_placeholder) || undefined}
                 />
 

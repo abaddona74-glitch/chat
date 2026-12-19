@@ -18,6 +18,7 @@ import {
   updateInclude,
   type FullUpdate
 } from "../lib/botFormat.js";
+import { answerInline, answerInlineParams } from "../lib/botInline.js";
 import { BotMarkupError, parseMarkup, sameButtons, type InlineKeyboard } from "../lib/botMarkup.js";
 import { botUpdates, findBotByToken, type BotAccount } from "../lib/bots.js";
 import { BotTextError, toChatMarkup } from "../lib/botText.js";
@@ -458,6 +459,14 @@ export function createBotApiRouter(io: Server) {
     return true;
   }
 
+  async function answerInlineQuery({ bot, params }: Call) {
+    const p = parse(answerInlineParams, params);
+    const wait = waitFor(`inline:${bot.id}`, 30, 60);
+    if (wait) throw new BotApiError(429, `Too Many Requests: retry after ${wait}`, wait);
+    await answerInline(bot, p, findFile);
+    return true;
+  }
+
   // ── Commands and webhook ──
 
   async function setCommands({ bot, params }: Call) {
@@ -616,7 +625,7 @@ export function createBotApiRouter(io: Server) {
       ...person(bot),
       can_join_groups: true,
       can_read_all_group_messages: bot.bot.readAllSince !== null,
-      supports_inline_queries: false
+      supports_inline_queries: bot.bot.inline
     }),
     getupdates: getUpdates,
     sendmessage: sendMessage,
@@ -643,6 +652,7 @@ export function createBotApiRouter(io: Server) {
     deletemessage: deleteMessages,
     deletemessages: deleteMessages,
     answercallbackquery: answerCallbackQuery,
+    answerinlinequery: answerInlineQuery,
     setmycommands: setCommands,
     deletemycommands: ({ params, ...call }) =>
       setCommands({ ...call, params: { ...params, commands: [] } }),

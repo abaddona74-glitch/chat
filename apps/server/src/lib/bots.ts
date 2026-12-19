@@ -32,7 +32,7 @@ export async function findBotByToken(token: string) {
 
 export type BotAccount = NonNullable<Awaited<ReturnType<typeof findBotByToken>>>;
 
-export type BotUpdateKind = "message" | "edited_message" | "callback_query" | "my_chat_member";
+export type BotUpdateKind = "message" | "edited_message" | "callback_query" | "inline_query" | "my_chat_member";
 
 /** Null when the bot has said it does not want updates of this kind. */
 export async function queueUpdate(
@@ -106,6 +106,7 @@ export async function notifyGroupBots(
     groupId: string;
     senderId: string;
     text: string | null;
+    viaBot: string | null;
     replyTo?: { senderId: string } | null;
   },
   kind: "message" | "edited_message" = "message"
@@ -115,6 +116,7 @@ export async function notifyGroupBots(
       if (
         readsEverything(member, bot) ||
         message.replyTo?.senderId === user.id ||
+        (message.viaBot !== null && message.viaBot === user.username) ||
         isAddressedTo(message.text ?? "", user.username ?? "")
       ) {
         await queueUpdate(bot, kind, { groupMessageId: message.id });

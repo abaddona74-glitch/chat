@@ -8,6 +8,7 @@ import { prisma } from "./lib/prisma.js";
 import { verifyAccessToken } from "./lib/auth.js";
 import { canMessageUser } from "./routes/friends.js";
 import { whyCannotWrite } from "./lib/groups.js";
+import { pickInlineResult } from "./lib/botInline.js";
 import { notifyBot, notifyGroupBots } from "./lib/bots.js";
 
 const sendMessageSchema = z
@@ -636,7 +637,12 @@ export function registerSocketHandlers(io: Server) {
     });
 
     socket.on("message:send", async (rawPayload: unknown, ack?: AckFn) => {
-      const parsed = sendMessageSchema.safeParse(rawPayload);
+      const inline = pickInlineResult(userId, rawPayload);
+      if (inline === null) {
+        ack?.({ ok: false, error: "Bu ro'yxat eskirgan, qaytadan qidiring." });
+        return;
+      }
+      const parsed = sendMessageSchema.safeParse(inline?.message ?? rawPayload);
       if (!parsed.success) {
         ack?.({ ok: false, error: "Xabar formati noto'g'ri." });
         return;
@@ -680,7 +686,8 @@ export function registerSocketHandlers(io: Server) {
           fileSize: payload.fileSize,
           latitude: payload.latitude,
           longitude: payload.longitude,
-          durationSec: payload.durationSec
+          durationSec: payload.durationSec,
+          ...inline?.extra
         },
         include: {
           replyTo: {
@@ -744,6 +751,10 @@ export function registerSocketHandlers(io: Server) {
       const hoursSince = (Date.now() - message.createdAt.getTime()) / (1000 * 60 * 60);
       if (hoursSince > 48) {
         ack?.({ ok: false, error: "Xabarni faqat 48 soat ichida tahrirlash mumkin." });
+        return;
+      }
+      if (message.viaBot) {
+        ack?.({ ok: false, error: "Bot orqali yuborilgan xabarni tahrirlab bo'lmaydi." });
         return;
       }
 
@@ -1173,7 +1184,12 @@ export function registerSocketHandlers(io: Server) {
 
     // ── GROUP MESSAGE ──
     socket.on("group:message:send", async (rawPayload: unknown, ack?: AckFn) => {
-      const parsed = groupMessageSchema.safeParse(rawPayload);
+      const inline = pickInlineResult(userId, rawPayload);
+      if (inline === null) {
+        ack?.({ ok: false, error: "Bu ro'yxat eskirgan, qaytadan qidiring." });
+        return;
+      }
+      const parsed = groupMessageSchema.safeParse(inline?.message ?? rawPayload);
       if (!parsed.success) {
         ack?.({ ok: false, error: "Xabar formati noto'g'ri." });
         return;
@@ -1201,7 +1217,8 @@ export function registerSocketHandlers(io: Server) {
           fileSize: payload.fileSize,
           latitude: payload.latitude,
           longitude: payload.longitude,
-          durationSec: payload.durationSec
+          durationSec: payload.durationSec,
+          ...inline?.extra
         },
         include: {
           replyTo: {
@@ -1290,6 +1307,10 @@ export function registerSocketHandlers(io: Server) {
       const hoursSince = (Date.now() - message.createdAt.getTime()) / (1000 * 60 * 60);
       if (hoursSince > 48) {
         ack?.({ ok: false, error: "Xabarni faqat 48 soat ichida tahrirlash mumkin." });
+        return;
+      }
+      if (message.viaBot) {
+        ack?.({ ok: false, error: "Bot orqali yuborilgan xabarni tahrirlab bo'lmaydi." });
         return;
       }
 

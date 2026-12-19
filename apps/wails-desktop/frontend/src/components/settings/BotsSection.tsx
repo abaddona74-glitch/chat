@@ -14,6 +14,7 @@ type MyBot = {
   avatarUrl: string | null;
   description: string | null;
   readAll: boolean;
+  inline: boolean;
 };
 
 const errorText = (error: unknown, fallback: string) =>
@@ -339,6 +340,18 @@ function BotDetails({ bot, token, onToken, onBack, onChanged, onDeleted, onOpenB
           checked={bot.readAll}
           disabled={busy}
           onChange={() => void update({ readAll: !bot.readAll })}
+        />
+      </Group>
+
+      <Group
+        title="Inline rejim"
+        note={`Istalgan chatda @${bot.username} va so'z yozilsa, bot variantlar taklif qiladi, tanlangani yuboriladi. Botingiz inline_query ga javob berishi kerak.`}
+      >
+        <SwitchRow
+          label="Boshqa chatlarda ham ishlaydi"
+          checked={bot.inline}
+          disabled={busy}
+          onChange={() => void update({ inline: !bot.inline })}
         />
       </Group>
 

@@ -144,6 +144,8 @@ model Message {
   publicId            Int         @unique @default(autoincrement())
   /// Buttons under a bot's message: { inline_keyboard: [[{ text, url | callback_data | copy_text }]] }
   replyMarkup         Json?
+  /// Username of the bot whose inline result this is.
+  viaBot              String?
   botUpdates          BotUpdate[]
   sender              User        @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   recipient           User        @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
@@ -207,6 +209,8 @@ model GroupMessage {
   publicId    Int         @unique @default(autoincrement())
   /// Buttons under a bot's message, as in Message.
   replyMarkup Json?
+  /// As in Message.
+  viaBot      String?
   botUpdates  BotUpdate[]
 
   @@index([groupId, createdAt])
@@ -290,6 +294,8 @@ model Bot {
   webhookSecret  String?
   webhookError   String?
   webhookErrorAt DateTime?
+  /// Answers "@its_username words" typed in any chat.
+  inline         Boolean     @default(false)
   /// In groups it joined after this the bot gets every message, not only those meant for it.
   readAllSince   DateTime?
   createdAt   DateTime    @default(now())
@@ -322,13 +328,13 @@ model BotUpdate {
   botId     String
   messageId String?
   groupMessageId String?
-  /// message, edited_message, callback_query or my_chat_member
+  /// message, edited_message, callback_query, inline_query or my_chat_member
   kind      String   @default("message")
   /// callback_data of the pressed button
   data      String?
   /// Who pressed it in a group
   userId    String?
-  /// The update itself when no message stands for it: someone joined or left a group
+  /// The update itself when no message stands for it: an inline query, someone joined or left a group
   payload   Json?
   createdAt DateTime @default(now())
   bot       Bot      @relation(fields: [botId], references: [userId], onDelete: Cascade)

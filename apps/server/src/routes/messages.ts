@@ -211,6 +211,9 @@ export function createMessagesRouter(io: Server) {
     if (hoursSinceCreation > 48) {
       return res.status(400).json({ message: "Xabarni faqat 48 soat ichida tahrirlash mumkin." });
     }
+    if (message.viaBot) {
+      return res.status(400).json({ message: "Bot orqali yuborilgan xabarni tahrirlab bo'lmaydi." });
+    }
 
     const updated = await prisma.message.update({
       where: { id },

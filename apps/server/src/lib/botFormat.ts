@@ -3,6 +3,7 @@ import path from "node:path";
 import { GroupRole, MessageType, type Prisma } from "@prisma/client";
 import sharp from "sharp";
 import { env } from "../config/env.js";
+import { prisma } from "./prisma.js";
 
 /** Messages and updates in the shape Telegram's Bot API gives them. */
 
@@ -184,8 +185,10 @@ async function render(
   chat: object,
   fileId: (publicId: number) => string
 ): Promise<Record<string, unknown>> {
+  const via = message.viaBot && (await prisma.user.findUnique({ where: { username: message.viaBot } }));
   const base = {
     ...heading(message, chat),
+    ...(via && { via_bot: person(via) }),
     ...(message.editedAt && { edit_date: seconds(message.editedAt) }),
     ...(message.replyMarkup && { reply_markup: message.replyMarkup })
   };

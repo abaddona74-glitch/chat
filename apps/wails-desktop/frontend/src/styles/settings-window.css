@@ -736,6 +736,109 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+/* What an inline bot offers */
+.mention-dropdown.inline-results {
+  display: flex;
+  flex-direction: column;
+  max-height: min(360px, 46vh);
+  overflow: hidden;
+}
+.inline-results-head {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+.inline-results-head strong {
+  color: var(--accent-text);
+}
+.inline-results-list {
+  min-height: 0;
+  overflow-y: auto;
+  transition: opacity 0.15s;
+}
+.inline-results[aria-busy="true"] .inline-results-list {
+  opacity: 0.5;
+}
+.inline-result-image {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.inline-result-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.inline-result-text {
+  display: grid;
+  min-width: 0;
+  font-size: 14px;
+}
+.inline-result-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inline-result-text strong {
+  font-weight: 600;
+}
+.inline-result-text span {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.inline-results-list.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 4px;
+  padding: 4px;
+}
+.inline-results-list.grid .inline-result {
+  padding: 0;
+  border-radius: 8px;
+}
+.inline-results-list.grid .inline-result.selected {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.inline-results-list.grid .inline-result-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 8px;
+}
+.inline-results-list.grid .inline-result.selected .inline-result-image {
+  transform: scale(0.94);
+}
+.msg-via {
+  display: block;
+  margin: 0 0 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.msg-via:hover {
+  text-decoration: underline;
+}
+.bubble.is-photo > .msg-via {
+  margin: 6px 11px;
+}
 .bot-command strong {
   flex: none;
   color: var(--accent-text);

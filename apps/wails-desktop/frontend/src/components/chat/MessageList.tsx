@@ -23,6 +23,7 @@ type MessageListProps = {
   onOpenMenu: (menu: { x: number; y: number; message: ChatMessage; isGroup: boolean }) => void;
   onReact: (messageId: string, emoji: string, isGroup: boolean) => void;
   onPressBotButton?: MessageRowActions["pressBotButton"];
+  onAskBot: MessageRowActions["askBot"];
   onJumpTo: MessageRowActions["jumpTo"];
   onOpenImage: MessageRowActions["openImage"];
   onOpenMention: MessageRowActions["openMention"];
@@ -62,6 +63,7 @@ export function MessageList(props: MessageListProps) {
       react: (messageId, emoji) =>
         latest.current.onReact(messageId, emoji, latest.current.isGroup),
       pressBotButton: async (message, data) => latest.current.onPressBotButton?.(message, data),
+      askBot: (username) => latest.current.onAskBot(username),
       jumpTo: (messageId) => latest.current.onJumpTo(messageId),
       openImage: (url) => latest.current.onOpenImage(url),
       openMention: (userId) => latest.current.onOpenMention(userId),

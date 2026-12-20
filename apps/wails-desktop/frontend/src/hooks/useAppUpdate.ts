@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
 import { saveActiveCallState } from "../lib/callState";
 import { GetUpdateHistory, DownloadAndUpdate, isNativeMobileRuntime, CheckForUpdate, DownloadAndUpdateSilent, EventsOn, EventsOff } from "../platform/bridge";
+import { useRemoteUpdate } from "./useRemoteUpdate";
 import { CallStatus, PendingAttachment, UpdateHistoryEntry } from "../types";
 
 type AppUpdateOptions = {
@@ -89,9 +90,16 @@ export function useAppUpdate({
     }
   }, []);
 
+  // Set at once, unlike the state, so two orders in a row start one download.
+  const isUpdatingRef = useRef(false);
+  useEffect(() => {
+    isUpdatingRef.current = isUpdating;
+  }, [isUpdating]);
+
   const handleUpdateInstall = useCallback(
     async (targetVersion = "", allowSameVersion = false) => {
       // ⚠️ DO NOT drop call here! User can continue talking while downloading!
+      isUpdatingRef.current = true;
       setIsUpdating(true);
       setUpdateProgress(0);
       setUpdateSpeedMbps(null);
@@ -210,6 +218,20 @@ export function useAppUpdate({
     }
   }, [isWails, isUpdating, isSending, pendingAttachments.length]);
 
+  const isBusyRef = useRef<() => boolean>(() => false);
+  isBusyRef.current = () =>
+    callStatusRef.current !== "idle" ||
+    isRecordingVoiceRef.current ||
+    isSending ||
+    pendingAttachments.length > 0 ||
+    isSilentUpdatingRef.current;
+  const startRemoteUpdate = useRemoteUpdate({
+    isBusyRef,
+    isUpdatingRef,
+    install: handleUpdateInstall,
+    ask: setUpdateAvailable,
+  });
+
   // ── PERIODIC & IN-TRAY AUTO-UPDATE TRIGGER ──
   useEffect(() => {
     if (!isWails) return;
@@ -285,5 +307,6 @@ export function useAppUpdate({
     loadUpdateHistory,
     handleUpdateInstall,
     isSilentUpdatingRef,
+    startRemoteUpdate,
   };
 }

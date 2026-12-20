@@ -977,6 +977,7 @@ function App() {
     loadUpdateHistory,
     handleUpdateInstall,
     isSilentUpdatingRef,
+    startRemoteUpdate,
   } = useAppUpdate({
     callStatusRef,
     callPeerIdRef,
@@ -2190,6 +2191,7 @@ function App() {
         const socket = createSocket(token, appVersionRef.current);
         socketRef.current = socket;
         setIsSocketConnected(socket.connected);
+        socket.on("app:update", startRemoteUpdate);
         socket.on("connect", () => {
           // Members, roles and who may write can have changed while the connection was down.
           if (hasSocketConnectedOnceRef.current) void fetchGroups();

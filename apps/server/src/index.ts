@@ -518,8 +518,61 @@ app.get("/monitor/api/session", adminRequired, (req, res) => {
   res.json({ ok: true, user: req.user });
 });
 
+function readLatestClientVersions() {
+  const read = (dir: string) => readDesktopUpdateMetadata(path.join(dir, "version.json"))?.version ?? null;
+  return { desktop: read(updatesDir), mobile: read(androidUpdatesDir) };
+}
+
 app.get("/monitor/api/stats", adminRequired, async (_req, res) => {
-  res.json(await getStats());
+  const stats = await getStats();
+  const latest: Record<string, string | null> = readLatestClientVersions();
+  const sockets = [...io.sockets.sockets.values()];
+  const online = stats.online.map((user) => ({
+    ...user,
+    devices: sockets
+      .filter((socket) => socket.data.userId === user.userId)
+      .map((socket) => {
+        const type = String(socket.data.clientType || "web");
+        const version = normalizeDesktopUpdateVersion(socket.data.clientVersion);
+        const newest = latest[type];
+        return {
+          type,
+          version,
+          outdated: Boolean(newest && version && compareDesktopUpdateVersions(version, newest) < 0)
+        };
+      })
+  }));
+  res.json({ ...stats, online });
+});
+
+// The app checks for an update itself, which may take it 10 seconds.
+const CLIENT_UPDATE_REPLY_MS = 15000;
+const CLIENT_UPDATE_REPLIES = ["latest", "updating", "waiting", "asked", "failed"];
+
+/** Tells the apps of one user, or of everybody, to update now. Apps before 2.3.71 don't reply. */
+app.post("/monitor/api/update-clients", adminRequired, async (req, res) => {
+  const { userId, all } = (req.body ?? {}) as { userId?: unknown; all?: unknown };
+  if (all !== true && (typeof userId !== "string" || !userId)) {
+    return res.status(400).json({ message: "userId yoki all kerak." });
+  }
+  const targets = [...io.sockets.sockets.values()].filter(
+    (socket) =>
+      ["desktop", "mobile"].includes(socket.data.clientType) && (all === true || socket.data.userId === userId)
+  );
+  console.info("[Update] ordered", { by: req.user?.id, userId: all === true ? "all" : userId, devices: targets.length });
+  const devices = await Promise.all(
+    targets.map(async (socket) => {
+      const reply = await socket
+        .timeout(CLIENT_UPDATE_REPLY_MS)
+        .emitWithAck("app:update")
+        .catch(() => "no-reply");
+      return {
+        type: socket.data.clientType,
+        result: CLIENT_UPDATE_REPLIES.includes(reply) ? reply : "no-reply"
+      };
+    })
+  );
+  return res.json({ devices });
 });
 
 app.get("/monitor/api/events", adminRequired, (req, res) => {

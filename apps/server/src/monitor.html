@@ -119,6 +119,14 @@
   .user .name { font-size: 13px; font-weight: 600; }
   .user .meta { font-size: 11px; color: var(--muted); font-family: var(--mono); }
   .user .since { margin-left: auto; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .meta .old { color: var(--yellow); }
+  .update-btn {
+    flex-shrink: 0; background: none; border: 1px solid var(--accent); color: var(--accent);
+    border-radius: 8px; padding: 5px 10px; font-size: 12px; font-family: inherit; cursor: pointer;
+  }
+  .update-btn:hover { background: rgba(56,189,248,.12); }
+  .update-btn:disabled { opacity: .55; cursor: wait; }
+  .update-btn[hidden] { display: none; }
   .empty { padding: 30px 16px; text-align: center; color: var(--muted); font-size: 13px; }
   .chip { font-size: 11px; padding: 1px 7px; border-radius: 6px; background: var(--border); color: var(--text); }
   .toast {
@@ -311,7 +319,7 @@
     <div id="feed"><div class="empty">Yuklanmoqda...</div></div>
   </div>
   <div class="panel">
-    <div class="panel-head"><span>Online foydalanuvchilar</span><span class="count" id="users-count">0</span></div>
+    <div class="panel-head"><span>Online foydalanuvchilar</span><button class="update-btn" id="update-all" type="button" hidden>Hammasini yangilash</button><span class="count" id="users-count">0</span></div>
     <div id="users"><div class="empty">Online yo'q</div></div>
   </div>
   <div class="panel">
@@ -669,7 +677,65 @@
     document.getElementById('uptime').textContent = 'uptime: ' + Math.floor(up / 86400) + 'd ' + Math.floor((up % 86400) / 3600) + 'h ' + Math.floor((up % 3600) / 60) + 'm';
   }
 
+  var DEVICE = { desktop: 'Kompyuter', mobile: 'Telefon', web: 'Brauzer' };
+  var UPDATE_RESULT = {
+    latest: 'eng yangi versiyada',
+    updating: 'yangilanmoqda',
+    waiting: 'band, bo\'shashi bilan yangilanadi',
+    asked: 'yangilash oynasi ochildi, odam o\'zi tasdiqlaydi',
+    failed: 'yangilanishni tekshira olmadi',
+    'no-reply': 'javob bermadi (2.3.71 dan eski ilova bu buyruqni bilmaydi)'
+  };
+  // User ids whose apps were told to update and haven't answered; '*' is everybody.
+  var updating = {};
+  var updateAllBtn = document.getElementById('update-all');
+
+  function isOutdated(u) {
+    return (u.devices || []).some(function (d) { return d.outdated; });
+  }
+
+  function orderUpdate(key, body, buttons) {
+    updating[key] = true;
+    buttons.forEach(function (b) { b.disabled = true; });
+    window.__monitorFetch('/monitor/api/update-clients', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        if (!d.devices.length) return showToast('Qurilma ulanmagan', false);
+        var counts = {};
+        d.devices.forEach(function (x) {
+          var line = (DEVICE[x.type] || x.type) + ': ' + (UPDATE_RESULT[x.result] || x.result);
+          counts[line] = (counts[line] || 0) + 1;
+        });
+        showToast(Object.keys(counts).map(function (line) {
+          return line + (counts[line] > 1 ? ' (' + counts[line] + ' ta)' : '');
+        }).join('. '), d.devices.some(function (x) { return x.result !== 'no-reply' && x.result !== 'failed'; }));
+      })
+      .catch(function () { showToast('Buyruq yuborilmadi', false); })
+      .then(function () {
+        delete updating[key];
+        buttons.forEach(function (b) { b.disabled = false; });
+      });
+  }
+
+  usersEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('.update-btn');
+    if (btn) orderUpdate(btn.dataset.user, { userId: btn.dataset.user }, [btn]);
+  });
+  updateAllBtn.addEventListener('click', function () {
+    if (confirm('Hamma ulangan ilovalar yangilanib, qayta ochiladi. Davom etasizmi?')) {
+      orderUpdate('*', { all: true }, [updateAllBtn]);
+    }
+  });
+
   function renderUsers(online) {
+    updateAllBtn.hidden = !online.some(isOutdated);
     if (!online.length) {
       usersEl.innerHTML = '<div class="empty">Online yo&apos;q</div>';
       document.getElementById('users-count').textContent = '0';
@@ -685,8 +751,15 @@
       el.innerHTML =
         '<div class="avatar" style="background:' + colorFor(u.userId) + '">' + esc(initials) + '</div>' +
         '<div><div class="name">' + esc(name) + '</div>' +
-        '<div class="meta">' + esc(u.clientType) + (u.clientVersion ? ' v' + esc(u.clientVersion) : '') + '</div></div>' +
-        '<div class="since">' + fmtAgo(u.connectedAt) + '</div>';
+        (u.devices || []).map(function (d) {
+          return '<div class="meta">' + esc(DEVICE[d.type] || d.type) + (d.version ? ' v' + esc(d.version) : '') +
+            (d.outdated ? ' <span class="old">eski</span>' : '') + '</div>';
+        }).join('') + '</div>' +
+        '<div class="since">' + fmtAgo(u.connectedAt) + '</div>' +
+        (isOutdated(u)
+          ? '<button class="update-btn" type="button" data-user="' + esc(u.userId) + '"' +
+            (updating[u.userId] ? ' disabled' : '') + '>Yangilash</button>'
+          : '');
       usersEl.appendChild(el);
     });
   }
@@ -696,7 +769,8 @@
     t.textContent = msg;
     t.className = 'toast ' + (ok ? 'ok' : 'error');
     t.style.display = 'block';
-    setTimeout(function () { t.style.display = 'none'; }, 4000);
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(function () { t.style.display = 'none'; }, 7000);
   }
 
   var allLogs = [];

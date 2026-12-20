@@ -38,6 +38,10 @@ export function DownloadAndUpdateSilent(arg1, arg2) {
   return window['go']['main']['App']['DownloadAndUpdateSilent'](arg1, arg2);
 }
 
+export function DownloadYouTube(arg1) {
+  return window['go']['main']['App']['DownloadYouTube'](arg1);
+}
+
 export function FetchPublicIp() {
   return window['go']['main']['App']['FetchPublicIp']();
 }

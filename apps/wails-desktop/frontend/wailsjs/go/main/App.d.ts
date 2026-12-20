@@ -20,6 +20,8 @@ export function DownloadAndUpdate(arg1:string,arg2:boolean):Promise<Record<strin
 
 export function DownloadAndUpdateSilent(arg1:string,arg2:boolean):Promise<Record<string, any>>;
 
+export function DownloadYouTube(arg1:string):Promise<string>;
+
 export function FetchPublicIp():Promise<Record<string, any>>;
 
 export function FileExistsInDownloads(arg1:string):Promise<boolean>;

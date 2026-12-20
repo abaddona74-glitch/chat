@@ -2,7 +2,6 @@ import { CopyName } from "../CopyName";
 import type React from "react";
 import { Call, CloseCircle, Refresh2, Copy } from "iconsax-react";
 import toast from "react-hot-toast";
-import { API_URL } from "../../lib/api";
 import {
   PublicUser,
   Group,
@@ -16,6 +15,7 @@ import {
   formatLastSeen,
   getInitialLetter,
   hasUsableAvatar,
+  normalizeFileUrl,
 } from "../../utils/formatters";
 import { BotBadge } from "./BotParts";
 import { GroupPanel } from "./GroupPanel";
@@ -108,11 +108,11 @@ export function RightPanel(props: RightPanelProps) {
             {hasUsableAvatar(activeUser.avatarUrl) &&
             !brokenAvatarIds[activeUser.id] ? (
               <img
-                src={`${API_URL}${activeUser.avatarUrl}`}
+                src={normalizeFileUrl(activeUser.avatarUrl)}
                 alt="Avatar"
                 className="right-profile-avatar-img clickable"
                 onClick={() =>
-                  setLightboxUrl(`${API_URL}${activeUser.avatarUrl}`)
+                  setLightboxUrl(normalizeFileUrl(activeUser.avatarUrl) ?? null)
                 }
                 onError={() =>
                   setBrokenAvatarIds((prev) => ({

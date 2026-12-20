@@ -3,9 +3,9 @@ import type { ChangeEvent, Dispatch, FormEvent, MutableRefObject, SetStateAction
 import toast from "react-hot-toast";
 import { Camera, CloseCircle, LogoutCurve } from "iconsax-react";
 import { Socket } from "socket.io-client";
-import { api, API_URL } from "../../lib/api";
+import { api } from "../../lib/api";
 import { PublicUser } from "../../types";
-import { getInitialLetter, hasUsableAvatar } from "../../utils/formatters";
+import { getInitialLetter, hasUsableAvatar, normalizeFileUrl } from "../../utils/formatters";
 import { Group } from "../settings/SettingsParts";
 import { FadeOut } from "../window/FadeOut";
 
@@ -83,7 +83,7 @@ export function MyProfileModal({
 
   const avatarUrl =
     hasUsableAvatar(currentUser.avatarUrl) && !brokenAvatarIds[currentUser.id]
-      ? `${API_URL}${currentUser.avatarUrl}`
+      ? normalizeFileUrl(currentUser.avatarUrl)
       : null;
 
   const changePhoto = async (e: ChangeEvent<HTMLInputElement>) => {

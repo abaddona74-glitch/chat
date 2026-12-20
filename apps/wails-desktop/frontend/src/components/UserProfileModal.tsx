@@ -5,12 +5,12 @@ import { PublicUser, ZeroTierNetwork } from "../types";
 import { Group, Row } from "./settings/SettingsParts";
 import { CopyName } from "./CopyName";
 import { copyText } from "../utils/clipboard";
+import { normalizeFileUrl } from "../utils/formatters";
 import { FadeOut } from "./window/FadeOut";
 
 export interface UserProfileModalProps {
   user: PublicUser | null;
   onClose: () => void;
-  apiUrl: string;
   onSendMessage: (user: PublicUser) => void;
   /** Left out when a call can't be started (own profile, already in a call). */
   onCall?: (user: PublicUser) => void;
@@ -43,7 +43,6 @@ function CopyButton({ text }: { text: string }) {
 export function UserProfileModal({
   user,
   onClose,
-  apiUrl,
   onSendMessage,
   onCall,
   onOpenLightbox,
@@ -69,7 +68,7 @@ export function UserProfileModal({
 
   const avatarUrl =
     hasUsableAvatar(user.avatarUrl) && !brokenAvatars[user.id]
-      ? `${apiUrl}${user.avatarUrl}`
+      ? normalizeFileUrl(user.avatarUrl)
       : null;
   const networks = user.zerotierNetworks ?? [];
 

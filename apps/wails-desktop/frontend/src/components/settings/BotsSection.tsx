@@ -1,9 +1,9 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Add, ArrowLeft2, Copy } from "iconsax-react";
-import { api, API_URL } from "../../lib/api";
+import { api } from "../../lib/api";
 import { PublicUser } from "../../types";
-import { avatarTint, getInitialLetter } from "../../utils/formatters";
+import { avatarTint, getInitialLetter, normalizeFileUrl } from "../../utils/formatters";
 import { ConfirmDialog } from "../modals/ConfirmDialog";
 import { Group, Row, SwitchRow } from "./SettingsParts";
 
@@ -23,7 +23,7 @@ const errorText = (error: unknown, fallback: string) =>
 function BotAvatar({ bot }: { bot: MyBot }) {
   return (
     <span className="bot-avatar" style={{ background: avatarTint(bot.id) }}>
-      {bot.avatarUrl ? <img src={`${API_URL}${bot.avatarUrl}`} alt="" /> : getInitialLetter(bot.displayName)}
+      {bot.avatarUrl ? <img src={normalizeFileUrl(bot.avatarUrl)} alt="" /> : getInitialLetter(bot.displayName)}
     </span>
   );
 }

@@ -12,6 +12,7 @@ import {
 } from "iconsax-react";
 import { AutoAnswerConfig, AutoAnswerVoice, PublicUser } from "../../types";
 import { API_URL } from "../../lib/api";
+import { normalizeFileUrl } from "../../utils/formatters";
 import { loadGreeting, saveGreeting, type GreetingRecording } from "../../lib/greetingRecording";
 import { GreetingRecorder } from "./GreetingRecorder";
 
@@ -658,11 +659,7 @@ function UserAvatar({ user }: { user: PublicUser }) {
   let hash = 0;
   for (let i = 0; i < user.id.length; i++) hash = (hash * 31 + user.id.charCodeAt(i)) | 0;
   const [bg, fg] = AVATAR_TINTS[Math.abs(hash) % AVATAR_TINTS.length];
-  const src = user.avatarUrl
-    ? /^https?:\/\//.test(user.avatarUrl)
-      ? user.avatarUrl
-      : `${API_URL}${user.avatarUrl}`
-    : null;
+  const src = normalizeFileUrl(user.avatarUrl);
   if (src && !failed) {
     return <img className="aa-avatar" src={src} alt="" onError={() => setFailed(true)} />;
   }

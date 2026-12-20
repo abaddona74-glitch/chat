@@ -8,9 +8,9 @@ import {
   Messages2,
   DirectInbox
 } from "iconsax-react";
-import { api, API_URL } from "../../lib/api";
+import { api } from "../../lib/api";
 import { PublicUser, FriendRequestItem, FriendshipStatus } from "../../types";
-import { getInitialLetter, hasUsableAvatar } from "../../utils/formatters";
+import { getInitialLetter, hasUsableAvatar, normalizeFileUrl } from "../../utils/formatters";
 import { BotBadge } from "../chat/BotParts";
 import { FadeOut } from "../window/FadeOut";
 
@@ -373,7 +373,7 @@ export function AddFriendModal({
                         >
                           {hasUsableAvatar(user.avatarUrl) && !brokenAvatarIds[user.id] ? (
                             <img
-                              src={`${API_URL}${user.avatarUrl}`}
+                              src={normalizeFileUrl(user.avatarUrl)}
                               alt=""
                               style={{ width: "100%", height: "100%", objectFit: "cover" }}
                               onError={() => setBrokenAvatarIds((prev) => ({ ...prev, [user.id]: true }))}
@@ -583,7 +583,7 @@ export function AddFriendModal({
                         >
                           {hasUsableAvatar(req.user.avatarUrl) && !brokenAvatarIds[req.user.id] ? (
                             <img
-                              src={`${API_URL}${req.user.avatarUrl}`}
+                              src={normalizeFileUrl(req.user.avatarUrl)}
                               alt=""
                               style={{ width: "100%", height: "100%", objectFit: "cover" }}
                               onError={() => setBrokenAvatarIds((prev) => ({ ...prev, [req.user.id]: true }))}
@@ -715,7 +715,7 @@ export function AddFriendModal({
                         >
                           {hasUsableAvatar(req.user.avatarUrl) && !brokenAvatarIds[req.user.id] ? (
                             <img
-                              src={`${API_URL}${req.user.avatarUrl}`}
+                              src={normalizeFileUrl(req.user.avatarUrl)}
                               alt=""
                               style={{ width: "100%", height: "100%", objectFit: "cover" }}
                               onError={() => setBrokenAvatarIds((prev) => ({ ...prev, [req.user.id]: true }))}

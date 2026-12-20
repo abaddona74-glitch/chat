@@ -9,9 +9,8 @@ import {
   UserAdd,
   ArrowRight2,
 } from "iconsax-react";
-import { API_URL } from "../../lib/api";
 import { PublicUser } from "../../types";
-import { getInitialLetter, hasUsableAvatar } from "../../utils/formatters";
+import { getInitialLetter, hasUsableAvatar, normalizeFileUrl } from "../../utils/formatters";
 import { FadeOut } from "../window/FadeOut";
 
 export interface BurgerMenuProps {
@@ -107,7 +106,7 @@ export function BurgerMenu(props: BurgerMenuProps) {
           {hasUsableAvatar(currentUser.avatarUrl) &&
           !brokenAvatarIds[currentUser.id] ? (
             <img
-              src={`${API_URL}${currentUser.avatarUrl}`}
+              src={normalizeFileUrl(currentUser.avatarUrl)}
               alt=""
               className="menu-avatar"
               onError={() =>

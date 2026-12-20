@@ -3139,7 +3139,6 @@ function App() {
         <UserProfileModal
           user={profileViewUser}
           onClose={() => setProfileViewUser(null)}
-          apiUrl={API_URL}
           myZeroTierNetworks={myZeroTierNetworks}
           onSendMessage={(u) => {
             // A bot met in a group may not be in the chat list yet.
@@ -3285,7 +3284,7 @@ function App() {
                 title="Profilni ko'rish"
               >
                 <img
-                  src={`${API_URL}${activeUser.avatarUrl}`}
+                  src={normalizeFileUrl(activeUser.avatarUrl)}
                   alt=""
                   className="chat-header-avatar-img"
                   onError={() =>

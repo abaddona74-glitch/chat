@@ -5,7 +5,6 @@ import { mentionInsertText } from "../utils/formatters";
 type MentionsOptions = {
   chatMode: ChatMode;
   activeGroup: Group | null;
-  users: PublicUser[];
   currentUser: PublicUser | null;
   messageText: string;
   textareaRef: RefObject<HTMLTextAreaElement>;
@@ -16,7 +15,6 @@ type MentionsOptions = {
 export function useMentions({
   chatMode,
   activeGroup,
-  users,
   currentUser,
   messageText,
   textareaRef,
@@ -30,13 +28,10 @@ export function useMentions({
 
   const mentionCandidates = useMemo(() => {
     if (!showMentionDropdown) return [];
-    const memberList =
-      chatMode === "group" && activeGroup?.members
-        ? (activeGroup.members
-          .map((m) => m.user)
-          .filter(Boolean) as PublicUser[])
-        : users;
-    return memberList
+    // Only people who are here: a mention calls someone in this group.
+    const members = chatMode === "group" ? (activeGroup?.members ?? []) : [];
+    return members
+      .flatMap((m) => (m.user ? [m.user] : []))
       .filter((u) => u.id !== currentUser?.id)
       .filter(
         (u) =>
@@ -49,7 +44,6 @@ export function useMentions({
     mentionQuery,
     chatMode,
     activeGroup,
-    users,
     currentUser,
   ]);
 

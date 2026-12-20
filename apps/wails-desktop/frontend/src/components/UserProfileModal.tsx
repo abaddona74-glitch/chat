@@ -1,9 +1,10 @@
 import { BotBadge } from "./chat/BotParts";
 import { useEffect, useRef } from "react";
-import toast from "react-hot-toast";
 import { Call, CloseCircle, Copy, Message } from "iconsax-react";
 import { PublicUser, ZeroTierNetwork } from "../types";
 import { Group, Row } from "./settings/SettingsParts";
+import { CopyName } from "./CopyName";
+import { copyText } from "../utils/clipboard";
 import { FadeOut } from "./window/FadeOut";
 
 export interface UserProfileModalProps {
@@ -32,12 +33,7 @@ function CopyButton({ text }: { text: string }) {
       className="st-btn quiet"
       title="Nusxalash"
       aria-label={`${text} nusxalash`}
-      onClick={() =>
-        navigator.clipboard.writeText(text).then(
-          () => toast.success(`${text} nusxalandi!`),
-          () => toast.error("Nusxalab bo'lmadi"),
-        )
-      }
+      onClick={() => void copyText(text)}
     >
       <Copy size={17} variant="Linear" color="currentColor" />
     </button>
@@ -147,7 +143,7 @@ export function UserProfileModal({
 
           {user.username && (
             <Group>
-              <Row label={`@${user.username}`} hint="Foydalanuvchi nomi">
+              <Row label={<CopyName username={user.username} />} hint="Foydalanuvchi nomi">
                 <CopyButton text={`@${user.username}`} />
               </Row>
             </Group>

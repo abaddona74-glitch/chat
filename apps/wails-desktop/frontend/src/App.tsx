@@ -64,6 +64,7 @@ import { useMobileNotifications } from "./hooks/useMobileNotifications";
 import { useGoogleLogin } from "./hooks/useGoogleLogin";
 import { useCallCaptions } from "./hooks/useCallCaptions";
 import { useCallRecording } from "./hooks/useCallRecording";
+import { FloatingDate } from "./components/chat/FloatingDate";
 import { useMentions } from "./hooks/useMentions";
 import { useLoopbackCallTest } from "./hooks/useLoopbackCallTest";
 import { useP2PTransfers } from "./hooks/useP2PTransfers";
@@ -831,13 +832,19 @@ function App() {
       else if (box.scrollTop < lastTop) atBottom = false;
       lastTop = box.scrollTop;
     };
-    const observer = new ResizeObserver(() => {
+    const stayAtBottom = () => {
       if (atBottom) box.scrollTop = box.scrollHeight;
-    });
+    };
+    const observer = new ResizeObserver(stayAtBottom);
     box.addEventListener("scroll", onScroll, { passive: true });
+    // Pictures and fonts that arrive late make the messages taller.
+    box.addEventListener("load", stayAtBottom, true);
+    document.fonts.addEventListener("loadingdone", stayAtBottom);
     observer.observe(box);
     return () => {
       box.removeEventListener("scroll", onScroll);
+      box.removeEventListener("load", stayAtBottom, true);
+      document.fonts.removeEventListener("loadingdone", stayAtBottom);
       observer.disconnect();
     };
   }, [currentUser?.id, selectedUserId, selectedGroupId]);
@@ -1918,7 +1925,6 @@ function App() {
   } = useMentions({
     chatMode,
     activeGroup,
-    users,
     currentUser,
     messageText,
     textareaRef,
@@ -3422,6 +3428,7 @@ function App() {
         <section
           className={`messages${isSelectionMode ? " selection-active" : ""}`}
         >
+          <FloatingDate key={`${chatMode}:${selectedUserId}:${selectedGroupId}`} />
           {chatMode === "user" && (
             <>
               {isLoadingMessages && (

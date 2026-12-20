@@ -1,6 +1,6 @@
-import { Dispatch, SetStateAction } from "react";
-import { API_URL } from "../../lib/api";
+import { Dispatch, SetStateAction, useState } from "react";
 import { PublicUser } from "../../types";
+import { avatarTint, getInitialLetter, hasUsableAvatar, normalizeFileUrl } from "../../utils/formatters";
 
 type MentionDropdownProps = {
   mentionCandidates: PublicUser[];
@@ -8,6 +8,26 @@ type MentionDropdownProps = {
   insertMention: (user: PublicUser) => void;
   setMentionSelectedIdx: Dispatch<SetStateAction<number>>;
 };
+
+/** The photo, or the first letter in the person's own colour when there is none or it can't be loaded. */
+function MentionAvatar({ user }: { user: PublicUser }) {
+  const [broken, setBroken] = useState(false);
+  if (hasUsableAvatar(user.avatarUrl) && !broken) {
+    return (
+      <img
+        src={normalizeFileUrl(user.avatarUrl)}
+        alt=""
+        className="mention-dropdown-avatar-img"
+        onError={() => setBroken(true)}
+      />
+    );
+  }
+  return (
+    <div className="mention-dropdown-avatar" style={{ background: avatarTint(user.id) }}>
+      {getInitialLetter(user.displayName)}
+    </div>
+  );
+}
 
 export function MentionDropdown({
   mentionCandidates,
@@ -27,17 +47,7 @@ export function MentionDropdown({
           }}
           onMouseEnter={() => setMentionSelectedIdx(idx)}
         >
-          {u.avatarUrl ? (
-            <img
-              src={`${API_URL}${u.avatarUrl}`}
-              alt=""
-              className="mention-dropdown-avatar-img"
-            />
-          ) : (
-            <div className="mention-dropdown-avatar">
-              {u.displayName.charAt(0).toUpperCase()}
-            </div>
-          )}
+          <MentionAvatar user={u} />
           <div className="mention-dropdown-info">
             <span className="mention-dropdown-name">
               {u.displayName}

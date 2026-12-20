@@ -1,5 +1,11 @@
 import toast from "react-hot-toast";
 
+export const copyText = (text: string) =>
+  navigator.clipboard.writeText(text).then(
+    () => toast.success(`${text} nusxalandi!`),
+    () => toast.error("Nusxalab bo'lmadi"),
+  );
+
 export const copyImageToClipboard = async (url: string) => {
   try {
     const res = await fetch(url);

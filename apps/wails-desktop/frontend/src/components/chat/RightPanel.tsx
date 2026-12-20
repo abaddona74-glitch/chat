@@ -1,3 +1,4 @@
+import { CopyName } from "../CopyName";
 import type React from "react";
 import { Call, CloseCircle, Refresh2, Copy } from "iconsax-react";
 import toast from "react-hot-toast";
@@ -129,9 +130,7 @@ export function RightPanel(props: RightPanelProps) {
               {activeUser.displayName} {activeUser.isBot && <BotBadge />}
             </h3>
             {activeUser.username && (
-              <span className="right-profile-username">
-                @{activeUser.username}
-              </span>
+              <CopyName username={activeUser.username} className="right-profile-username" />
             )}
             <small>
               {activeUser.isBot ? null : activeUser.isOnline ? (

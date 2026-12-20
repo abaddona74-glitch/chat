@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import {
   Profile2User,
   Bookmark2,
+  MessageProgramming,
   Setting2,
   Lock1,
   LogoutCurve,
@@ -25,6 +26,7 @@ export interface BurgerMenuProps {
   onOpenAddFriend: () => void;
   incomingFriendRequestsCount?: number;
   onOpenCreateGroup: () => void;
+  onOpenCreateBot: () => void;
   onOpenSavedMessages: () => void;
   onOpenSettings: () => void;
   onOpenSecurityPasscode?: () => void;
@@ -67,6 +69,7 @@ export function BurgerMenu(props: BurgerMenuProps) {
     onOpenAddFriend,
     incomingFriendRequestsCount,
     onOpenCreateGroup,
+    onOpenCreateBot,
     onOpenSavedMessages,
     onOpenSettings,
     onOpenSecurityPasscode,
@@ -139,6 +142,7 @@ export function BurgerMenu(props: BurgerMenuProps) {
             {requests > 0 && <span className="menu-badge">{requests}</span>}
           </MenuItem>
           <MenuItem icon={Profile2User} label="Guruh yaratish" onClick={run(onOpenCreateGroup)} />
+          <MenuItem icon={MessageProgramming} label="Bot yaratish" onClick={run(onOpenCreateBot)} />
           <hr />
           <MenuItem icon={Setting2} label="Sozlamalar" onClick={run(onOpenSettings)} />
           <MenuItem

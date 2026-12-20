@@ -24,7 +24,7 @@ export type SoundChoice = { kind: string; volume: number; file?: string; fileNam
 const DEFAULT_RINGTONE_URL = `${API_URL}/uploads/ringtones/ringtone.mp3`;
 const MAX_EFFECT_BYTES = 500 * 1024;
 const MAX_EFFECT_MS = 3000;
-const IDS: SoundId[] = ["incoming", "outgoing", "connect", "end", "send", "receive", "click"];
+export const IDS: SoundId[] = ["incoming", "outgoing", "connect", "end", "send", "receive", "click"];
 const keyOf = (id: SoundId) => `sound_${id}`;
 
 export const isLoop = (id: SoundId): id is LoopId => id === "incoming" || id === "outgoing";
@@ -94,6 +94,10 @@ export function setSound(id: SoundId, change: Partial<SoundChoice>) {
     if (looping.audio) looping.audio.volume = next.volume;
     if (looping.out) looping.out.gain.value = next.volume;
   }
+}
+
+export function setAllVolumes(volume: number) {
+  IDS.forEach((id) => setSound(id, { volume }));
 }
 
 export function resetSounds() {

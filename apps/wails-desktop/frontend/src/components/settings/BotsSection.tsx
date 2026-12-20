@@ -29,11 +29,17 @@ function BotAvatar({ bot }: { bot: MyBot }) {
 }
 
 /** "Botlarim": creating bots, changing them and getting their tokens. */
-export function BotsSection({ onOpenBot }: { onOpenBot: (bot: PublicUser) => void }) {
+export function BotsSection({
+  startNew,
+  onOpenBot,
+}: {
+  startNew: boolean;
+  onOpenBot: (bot: PublicUser) => void;
+}) {
   const [bots, setBots] = useState<MyBot[] | null>(null);
   const [failed, setFailed] = useState(false);
   /** "list", "new" or the id of the bot being changed. */
-  const [view, setView] = useState("list");
+  const [view, setView] = useState(startNew ? "new" : "list");
   // Known only right after it was made: the server keeps a hash.
   const [token, setToken] = useState<string | null>(null);
 

@@ -241,10 +241,8 @@ function App() {
 
   // ── SETTINGS / NIGHT MODE ──
   const [showSettings, setShowSettings] = useState(false);
-  const [settingsCategory, setSettingsCategory] = useState<
-    "general" | "call" | "design" | "security" | "developer"
-  >("general");
-  const [settingsShowPasscode, setSettingsShowPasscode] = useState(false);
+  /** Where the settings open: a section, the new passcode window or the new bot form. */
+  const [settingsStart, setSettingsStart] = useState<"general" | "passcode" | "newBot">("general");
   const {
     themeAccentColor,
     setThemeAccentColor,
@@ -2955,6 +2953,16 @@ function App() {
   const panelOpen = rightOpen && hasPanelTarget;
   const panelDocked = panelOpen && canDockPanel;
 
+  const openSettings = (start: typeof settingsStart) => {
+    setSettingsStart(start);
+    if (isMobileViewport) {
+      setMobileBottomTab("settings");
+      setIsMobileChatOpen(false);
+    } else {
+      setShowSettings(true);
+    }
+  };
+
   return (
     <div
       className={`layout dark${canDockPanel ? " right-docked" : ""}${isMobileChatOpen ? " mobile-chat-open" : ""}${isMobileViewport ? ` mobile-tab-${mobileBottomTab}` : ""}`}
@@ -3006,30 +3014,9 @@ function App() {
           setSelectedMessageIds(new Set());
           if (isMobileViewport) setIsMobileChatOpen(true);
         }}
-        onOpenSettings={() => {
-          if (isMobileViewport) {
-            setMobileBottomTab("settings");
-            setSettingsCategory("general");
-            setSettingsShowPasscode(false);
-            setIsMobileChatOpen(false);
-          } else {
-            setSettingsCategory("general");
-            setSettingsShowPasscode(false);
-            setShowSettings(true);
-          }
-        }}
-        onOpenSecurityPasscode={() => {
-          if (isMobileViewport) {
-            setMobileBottomTab("settings");
-            setSettingsCategory("security");
-            setSettingsShowPasscode(true);
-            setIsMobileChatOpen(false);
-          } else {
-            setSettingsCategory("security");
-            setSettingsShowPasscode(true);
-            setShowSettings(true);
-          }
-        }}
+        onOpenCreateBot={() => openSettings("newBot")}
+        onOpenSettings={() => openSettings("general")}
+        onOpenSecurityPasscode={() => openSettings("passcode")}
         appLockEnabled={appLockEnabled}
         onLockApp={() => setAppLocked(true)}
         onLogout={logout}
@@ -3045,7 +3032,7 @@ function App() {
             setMobileBottomTab("chats");
           } else {
             setShowSettings(false);
-            setSettingsShowPasscode(false);
+            setSettingsStart("general");
           }
         }}
         onOpenBot={(bot) => {
@@ -3058,8 +3045,11 @@ function App() {
           setIsAutoAnswerModalOpen(true);
         }}
         autoAnswerConfig={autoAnswerConfig}
-        initialCategory={settingsCategory}
-        initialShowSetPasscode={settingsShowPasscode}
+        initialCategory={
+          settingsStart === "passcode" ? "security" : settingsStart === "newBot" ? "bots" : "general"
+        }
+        initialShowSetPasscode={settingsStart === "passcode"}
+        initialNewBot={settingsStart === "newBot"}
         currentUser={currentUser}
         setCurrentUser={setCurrentUser}
         startupEnabled={startupEnabled}
@@ -3836,7 +3826,10 @@ function App() {
         leftOpen={leftOpen}
         isMobileChatOpen={isMobileChatOpen}
         mobileBottomTab={mobileBottomTab}
-        setMobileBottomTab={setMobileBottomTab}
+        setMobileBottomTab={(tab) => {
+          setSettingsStart("general");
+          setMobileBottomTab(tab);
+        }}
       />
 
       {botAlert && <BotAlert {...botAlert} onClose={closeBotAlert} />}

@@ -288,8 +288,10 @@ export interface SettingsModalProps {
   iceProbeResults: IceProbeResult[];
   setIceProbeResults: (val: IceProbeResult[]) => void;
 
-  initialCategory?: "general" | "call" | "design" | "security" | "mobile" | "developer";
+  initialCategory?: SettingsTab;
   initialShowSetPasscode?: boolean;
+  /** Opens "Botlarim" at the form for a new bot. */
+  initialNewBot?: boolean;
   isInline?: boolean;
 }
 
@@ -394,8 +396,11 @@ export function SettingsModal(props: SettingsModalProps) {
     () => Boolean(props.initialShowSetPasscode)
   );
 
+  const [newBot, setNewBot] = useState(false);
+
   useEffect(() => {
     if (isOpen) {
+      setNewBot(Boolean(props.initialNewBot));
       if (props.initialCategory) {
         setSettingsCategory(props.initialCategory);
       }
@@ -403,7 +408,7 @@ export function SettingsModal(props: SettingsModalProps) {
         setShowSetPasscode(true);
       }
     }
-  }, [isOpen, props.initialCategory, props.initialShowSetPasscode]);
+  }, [isOpen, props.initialCategory, props.initialShowSetPasscode, props.initialNewBot]);
 
   // Developer unlock state
   const [developerUnlocked, setDeveloperUnlocked] = useState(
@@ -1609,7 +1614,7 @@ export function SettingsModal(props: SettingsModalProps) {
     call: calls,
     sounds: <SoundsSection uploadFile={uploadFile} />,
     security,
-    bots: <BotsSection onOpenBot={onOpenBot} />,
+    bots: <BotsSection key={String(newBot)} startNew={newBot} onOpenBot={onOpenBot} />,
     network,
     updates,
     mobile,
@@ -1626,6 +1631,7 @@ export function SettingsModal(props: SettingsModalProps) {
           aria-current={id === activeTab.id ? "page" : undefined}
           onClick={(e) => {
             setSettingsCategory(id);
+            setNewBot(false);
             e.currentTarget.scrollIntoView({ block: "nearest", inline: "center" });
           }}
         >

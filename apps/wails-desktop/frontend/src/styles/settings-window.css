@@ -197,6 +197,10 @@
 .st-sounds .st-row-control > .st-volume {
   width: 96px;
 }
+/* As wide as a row's slider and list together, with the value under the listen buttons. */
+.st-sounds .st-row-control > .st-volume-all {
+  width: 256px;
+}
 .layout .st-sounds .st-row-control > select {
   width: 158px;
 }

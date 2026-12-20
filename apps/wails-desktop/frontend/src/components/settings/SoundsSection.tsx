@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { Play } from "iconsax-react";
 import toast from "react-hot-toast";
 import {
   CUSTOM,
   DEFAULT,
+  IDS,
   OFF,
   getSound,
   isLoop,
@@ -11,6 +12,7 @@ import {
   previewSound,
   readEffectFile,
   resetSounds,
+  setAllVolumes,
   setSound,
   stopPreview,
   type SoundChoice,
@@ -37,15 +39,21 @@ const MESSAGE_SOUNDS: [SoundId, string][] = [
 type UploadFile = (file: File) => Promise<UploadResponse>;
 
 /** One sound: how loud, which one, and a listen. Every choice is played at once. */
-function SoundRow({ id, label, uploadFile }: { id: SoundId; label: string; uploadFile: UploadFile }) {
-  const [choice, setChoice] = useState(() => getSound(id));
+function SoundRow({
+  id,
+  label,
+  choice,
+  change,
+  uploadFile,
+}: {
+  id: SoundId;
+  label: string;
+  choice: SoundChoice;
+  change: (next: Partial<SoundChoice>) => void;
+  uploadFile: UploadFile;
+}) {
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-
-  const change = (next: Partial<SoundChoice>) => {
-    setSound(id, next);
-    setChoice(getSound(id));
-  };
 
   const useFile = async (file: File) => {
     setBusy(true);
@@ -124,17 +132,42 @@ function SoundRow({ id, label, uploadFile }: { id: SoundId; label: string; uploa
 }
 
 export function SoundsSection({ uploadFile }: { uploadFile: UploadFile }) {
-  // Raised to draw every row anew after all of them were reset.
-  const [resets, setResets] = useState(0);
+  // The sounds are kept outside React, so the rows are drawn anew after each change.
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => stopPreview, []);
 
   const rows = (list: [SoundId, string][]) =>
     list.map(([id, label]) => (
-      <SoundRow key={`${id}-${resets}`} id={id} label={label} uploadFile={uploadFile} />
+      <SoundRow
+        key={id}
+        id={id}
+        label={label}
+        choice={getSound(id)}
+        change={(next) => {
+          setSound(id, next);
+          redraw();
+        }}
+        uploadFile={uploadFile}
+      />
     ));
+  const loudest = Math.max(...IDS.map((id) => getSound(id).volume));
 
   return (
     <div className="st-sounds">
+      <Group>
+        <Row label="Hammasi">
+          <RangeBar
+            className="st-volume st-volume-all"
+            label="Hamma ovozlar balandligi"
+            value={loudest}
+            onChange={(volume) => {
+              setAllVolumes(volume);
+              redraw();
+            }}
+          />
+          <span className="st-volume-value">{Math.round(loudest * 100)}%</span>
+        </Row>
+      </Group>
       <Group title="Qo'ng'iroqlar">{rows(CALL_SOUNDS)}</Group>
       {/* On phones a new message is announced by the system, with the system's own sound. */}
       <Group title="Xabarlar">
@@ -150,7 +183,7 @@ export function SoundsSection({ uploadFile }: { uploadFile: UploadFile }) {
           onClick={() => {
             stopPreview();
             resetSounds();
-            setResets((n) => n + 1);
+            redraw();
             toast.success("Hamma ovozlar asliga qaytdi");
           }}
         >

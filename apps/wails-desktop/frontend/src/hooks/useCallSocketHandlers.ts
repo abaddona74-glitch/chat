@@ -19,7 +19,7 @@ type CallSocketHandlersOptions = {
   acceptCallRef: MutableRefObject<(directCallPayload?: any) => Promise<void>>;
   pendingNativeAnswerRef: MutableRefObject<{ callerId?: string | undefined; at: number; } | null>;
   setCallStatus: Dispatch<SetStateAction<CallStatus>>;
-  notifyIncoming: (title: string, body: string, target?: NotificationTarget | undefined) => Promise<void>;
+  notifyIncoming: (title: string, body: string, target?: NotificationTarget | undefined, sender?: string) => Promise<void>;
   autoAnswerConfigRef: MutableRefObject<AutoAnswerConfig>;
   autoAnswerTimerRef: MutableRefObject<number | null>;
   isAutoAnsweringRef: MutableRefObject<boolean>;

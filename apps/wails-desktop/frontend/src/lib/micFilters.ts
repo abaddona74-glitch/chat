@@ -56,54 +56,26 @@ export interface MicChain {
   update: (enabled: boolean, filters: MicFilters) => void;
 }
 
-export function createMicChain(ctx: BaseAudioContext, rnnoise: AudioWorkletNode): MicChain {
-  // Desk vibration and boominess of a mechanical keyboard
-  const highpass = ctx.createBiquadFilter();
-  highpass.type = "highpass";
-  highpass.Q.value = 0.707;
-
-  // Resonant ping of clicky switches
-  const clickNotch = ctx.createBiquadFilter();
-  clickNotch.type = "peaking";
-  clickNotch.frequency.value = 3500;
-  clickNotch.Q.value = 1.5;
-
-  // Plastic and metal clatter
-  const highShelf = ctx.createBiquadFilter();
-  highShelf.type = "highshelf";
-  highShelf.frequency.value = 7500;
-
+export function createMicChain(ctx: BaseAudioContext, cleaner: AudioWorkletNode): MicChain {
   // Evens out speech level
   const compressor = ctx.createDynamicsCompressor();
-  compressor.knee.value = 15;
   compressor.attack.value = 0.003;
   compressor.release.value = 0.15;
-
-  highpass.connect(clickNotch);
-  clickNotch.connect(highShelf);
-  highShelf.connect(rnnoise);
-  rnnoise.connect(compressor);
+  cleaner.connect(compressor);
 
   return {
-    input: highpass,
+    input: cleaner,
     output: compressor,
     update: (enabled, filters) => {
-      const keys = enabled && filters.keys;
       const level = enabled && filters.level;
-      highpass.frequency.value = keys ? 110 : 10;
-      clickNotch.gain.value = keys ? -8 : 0;
-      highShelf.gain.value = keys ? -6 : 0;
       compressor.threshold.value = level ? -24 : 0;
       compressor.knee.value = level ? 15 : 0;
       compressor.ratio.value = level ? 3 : 1;
-      rnnoise.port.postMessage({
-        type: "filters",
+      cleaner.port.postMessage({
         noise: enabled && filters.noise,
-        keys,
+        keys: enabled && filters.keys,
         gate: enabled && filters.gate,
       });
     },
   };
 }
-
-export const RNNOISE_WORKLET_PUBLIC_URL = "/rnnoise.worklet.js";

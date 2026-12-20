@@ -362,6 +362,11 @@ export async function SaveFileFromURL(url: string, fileName: string): Promise<st
   }
 }
 
+/** Saves a YouTube video on this computer and returns its path. Desktop only. */
+export async function DownloadYouTube(videoId: string): Promise<string> {
+  return (window as any).go.main.App.DownloadYouTube(videoId);
+}
+
 export async function FileExistsInDownloads(fileName: string): Promise<boolean> {
   return isWailsRuntime ? WailsApp.FileExistsInDownloads(fileName) : false;
 }

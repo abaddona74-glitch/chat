@@ -46,7 +46,6 @@ type SendMessageOptions = {
   setReplyingToMessage: Dispatch<SetStateAction<{ id: string; senderName: string; text: string; isGroup: boolean; } | null>>;
   sendTypingSignal: (isTyping: boolean) => void;
   updateChatActivity: (chatId: string, timestamp?: string | number | undefined) => void;
-  setUploadProgress: Dispatch<SetStateAction<number>>;
 };
 
 /** Sends or edits the message in the composer. */
@@ -90,7 +89,6 @@ export function useSendMessage({
   setReplyingToMessage,
   sendTypingSignal,
   updateChatActivity,
-  setUploadProgress,
 }: SendMessageOptions) {
   const sendMessage = async (options?: { silent?: boolean }) => {
     if (editingMessage) {
@@ -448,7 +446,6 @@ export function useSendMessage({
       toast.error(readAxiosMessage(error, "Xabar yuborilmadi."));
     } finally {
       setIsSending(false);
-      setUploadProgress(0);
     }
   };
 

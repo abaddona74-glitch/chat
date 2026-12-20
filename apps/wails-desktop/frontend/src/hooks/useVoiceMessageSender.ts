@@ -13,7 +13,6 @@ type VoiceMessageSenderOptions = {
   withSocketAck: <T>(event: string, payload: unknown) => Promise<T>;
   updateChatActivity: (chatId: string, timestamp?: string | number | undefined) => void;
   selectedUserId: string;
-  setUploadProgress: Dispatch<SetStateAction<number>>;
   setVoiceBlob: Dispatch<SetStateAction<Blob | null>>;
   setVoiceDurationSec: Dispatch<SetStateAction<number | null>>;
   setMessageType: Dispatch<SetStateAction<MessageType>>;
@@ -29,7 +28,6 @@ export function useVoiceMessageSender({
   withSocketAck,
   updateChatActivity,
   selectedUserId,
-  setUploadProgress,
   setVoiceBlob,
   setVoiceDurationSec,
   setMessageType,
@@ -78,7 +76,6 @@ export function useVoiceMessageSender({
         toast.error(readAxiosMessage(error, "Ovozli xabar yuborilmadi."));
       } finally {
         setIsSending(false);
-        setUploadProgress(0);
         setVoiceBlob(null);
         setVoiceDurationSec(null);
         setMessageType("TEXT");

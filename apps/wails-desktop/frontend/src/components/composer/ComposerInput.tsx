@@ -7,6 +7,7 @@ import { EmojiPicker } from "../chat/EmojiPicker";
 import { FormatToolbar } from "./FormatToolbar";
 import { InlineResults } from "./InlineResults";
 import { MentionDropdown } from "./MentionDropdown";
+import { SmoothCaret, canGlideCaret } from "./SmoothCaret";
 
 type ComposerInputProps = {
   showMentionDropdown: boolean;
@@ -89,6 +90,7 @@ export function ComposerInput({
   sendInlineResult,
   placeholder = "Xabar yozing...",
 }: ComposerInputProps) {
+  const glide = smoothCaret && canGlideCaret();
   const [commandIdx, setCommandIdx] = useState(0);
   const [commandsClosed, setCommandsClosed] = useState(false);
   const typedCommand = editingMessage ? null : messageText.match(/^\/([\w@]*)$/);
@@ -166,10 +168,11 @@ export function ComposerInput({
         />
       )}
 
+      {glide && <SmoothCaret fieldRef={textareaRef} text={messageText} blink={cursorBlink} />}
       <textarea
         ref={textareaRef}
         rows={1}
-        className={`${smoothCaret ? "smooth-caret" : ""}${cursorBlink ? " cursor-blink-phase" : " cursor-no-blink"}`}
+        className={`${glide ? "smooth-caret" : ""}${cursorBlink ? " cursor-blink-phase" : " cursor-no-blink"}`}
         placeholder={placeholder}
         spellCheck={false}
         autoCorrect="off"

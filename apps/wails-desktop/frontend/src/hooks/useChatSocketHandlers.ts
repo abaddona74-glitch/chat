@@ -32,7 +32,7 @@ type ChatSocketHandlersOptions = {
   pendingReadSenderIdsRef: MutableRefObject<Set<string>>;
   setUnreadCounts: Dispatch<SetStateAction<Record<string, number>>>;
   setMentionCounts: Dispatch<SetStateAction<Record<string, number>>>;
-  notifyIncoming: (title: string, body: string, target?: NotificationTarget | undefined) => Promise<void>;
+  notifyIncoming: (title: string, body: string, target?: NotificationTarget | undefined, sender?: string) => Promise<void>;
   isAppActiveRef: MutableRefObject<boolean>;
   isMobileChatOpenRef: MutableRefObject<boolean>;
   setMessageReactions: Dispatch<SetStateAction<Record<string, Record<string, string[]>>>>;

@@ -81,83 +81,72 @@
   }
 }
 
-/* ═══ SMOOTH CARET ANIMATION (VS Code style) ═══ */
-
-.smooth-caret {
-  caret-color: var(--accent);
-  transition: none;
-}
-
-/* Smooth caret uses CSS animation for a flowing caret movement */
-@supports (animation: none) {
-  .smooth-caret {
-    animation: smoothCaretPulse 1s ease-in-out infinite;
-  }
-}
-
-/* ═══ CURSOR BLINKING PHASE (VS Code smooth blink) ═══ */
+/* ═══ CARET OF THE MESSAGE FIELD ═══ */
 
 .cursor-blink-phase {
   caret-color: var(--accent);
-  animation: cursorPhase 1.2s ease-in-out infinite;
-}
-
-@keyframes cursorPhase {
-
-  0%,
-  100% {
-    caret-color: var(--accent);
-  }
-
-  50% {
-    caret-color: transparent;
-  }
 }
 
 .cursor-no-blink {
   caret-color: var(--accent);
-  animation: none;
+  caret-animation: manual;
 }
 
-/* When both smooth caret and blink are active */
-.smooth-caret.cursor-blink-phase {
-  animation: smoothCaretBlink 1.2s ease-in-out infinite;
+/* SmoothCaret.tsx draws its own */
+textarea.smooth-caret {
+  caret-color: transparent;
 }
 
-@keyframes smoothCaretBlink {
-  0% {
-    caret-color: var(--accent);
+.glide-caret {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: none;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  transition: transform 0.09s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.glide-caret.blink {
+  animation: caretBlink 1.1s ease-in-out infinite;
+}
+
+@keyframes caretBlink {
+  0%,
+  45% {
+    opacity: 1;
   }
 
-  40% {
-    caret-color: var(--accent);
-  }
-
-  50% {
-    caret-color: transparent;
-  }
-
-  90% {
-    caret-color: transparent;
+  60%,
+  85% {
+    opacity: 0;
   }
 
   100% {
-    caret-color: var(--accent);
+    opacity: 1;
   }
 }
 
-@keyframes smoothCaretPulse {
-  0% {
-    caret-color: var(--accent);
+@media (prefers-reduced-motion: reduce) {
+  .glide-caret {
+    transition: none;
   }
+}
 
-  50% {
-    caret-color: rgba(14, 124, 102, 0.4);
-  }
-
-  100% {
-    caret-color: var(--accent);
-  }
+.caret-copy {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre-wrap;
+  pointer-events: none;
 }
 
 /* ═══ CHAT HEADER AVATAR ═══ */

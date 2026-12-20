@@ -1,8 +1,8 @@
 import { MutableRefObject, useRef, useEffect } from "react";
 import toast from "react-hot-toast";
-import { RNNoiseNode } from "simple-rnnoise-wasm";
-import rnnoiseWasmUrl from "simple-rnnoise-wasm/rnnoise.wasm?url";
-import { MicFilters, RNNOISE_WORKLET_PUBLIC_URL, createMicChain } from "../lib/micFilters";
+import modelUrl from "@sapphi-red/gtcrn-wasm/gtcrn.wasm?url";
+import workletUrl from "../worklets/micCleaner.worklet.ts?worker&url";
+import { MicFilters, createMicChain } from "../lib/micFilters";
 import { normalizeVolumeLevel } from "../utils/formatters";
 
 type NoiseFilterOptions = {
@@ -21,41 +21,35 @@ export function useNoiseFilter({
   micFiltersRef,
   micChainUpdatersRef,
 }: NoiseFilterOptions) {
-  const rnnoiseAssetsRef = useRef<any>(null);
-  const rnnoiseInitPromiseRef = useRef<Promise<void> | null>(null);
+  const modelRef = useRef<ArrayBuffer | null>(null);
+  const modelLoadRef = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
-    const initPurify = async () => {
+    const load = async () => {
       try {
-        const response = await fetch(rnnoiseWasmUrl);
-        const buffer = await response.arrayBuffer();
-        const wasmModule = await WebAssembly.compile(buffer);
-        rnnoiseAssetsRef.current = [
-          RNNOISE_WORKLET_PUBLIC_URL,
-          Promise.resolve(wasmModule),
-        ];
-        console.log("RNNoise (WASM Wrapper) Initialized!");
-      } catch (err: any) {
-        console.error("RNNoise init error:", err);
+        modelRef.current = await (await fetch(modelUrl)).arrayBuffer();
+      } catch (err) {
+        console.error("Noise model was not loaded:", err);
       }
     };
-    rnnoiseInitPromiseRef.current = initPurify();
+    modelLoadRef.current = load();
   }, []);
 
   const applyRNNoiseFilter = async (
     rawStream: MediaStream,
   ): Promise<MediaStream> => {
-    // If assets are compiling on startup, wait up to 800ms
-    if (!rnnoiseAssetsRef.current && rnnoiseInitPromiseRef.current) {
+    // Right after the start the model may still be loading: wait up to 800ms
+    if (!modelRef.current && modelLoadRef.current) {
       try {
         await Promise.race([
-          rnnoiseInitPromiseRef.current,
+          modelLoadRef.current,
           new Promise((resolve) => setTimeout(resolve, 800)),
         ]);
       } catch { }
     }
 
-    if (!rnnoiseAssetsRef.current) {
+    const model = modelRef.current;
+    if (!model) {
       try {
         const audioCtx = new AudioContext();
         if (audioCtx.state === "suspended") {
@@ -96,20 +90,29 @@ export function useNoiseFilter({
       }
     }
     try {
-      let audioCtx: AudioContext;
-      try {
-        audioCtx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
-      } catch {
-        audioCtx = new AudioContext({ latencyHint: "interactive" });
-      }
+      // The model knows only this rate.
+      const audioCtx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
       if (audioCtx.state === "suspended") {
         await audioCtx.resume();
       }
-      await RNNoiseNode.register(audioCtx, rnnoiseAssetsRef.current);
+      await audioCtx.audioWorklet.addModule(workletUrl);
       const source = audioCtx.createMediaStreamSource(rawStream);
-      const rnnoise = new RNNoiseNode(audioCtx);
+      const cleaner = new AudioWorkletNode(audioCtx, "mic-cleaner", {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [1],
+        channelCount: 1,
+        channelCountMode: "explicit",
+        processorOptions: { model },
+      });
+      await new Promise<void>((resolve, reject) => {
+        cleaner.port.onmessage = ({ data }) =>
+          data === "ready" ? resolve() : reject(new Error(data));
+        // A call must not wait for the filter forever.
+        setTimeout(() => reject(new Error("javob bermadi")), 4000);
+      });
 
-      const chain = createMicChain(audioCtx, rnnoise);
+      const chain = createMicChain(audioCtx, cleaner);
       const updateChain = () => chain.update(noiseReductionRef.current, micFiltersRef.current);
       updateChain();
 
@@ -129,13 +132,6 @@ export function useNoiseFilter({
       outputGain.connect(silentGain);
       silentGain.connect(audioCtx.destination);
 
-      // Fast 25ms polling for VAD updates
-      const tickTimer = window.setInterval(() => {
-        try {
-          rnnoise.update(true);
-        } catch { }
-      }, 25);
-
       const processedStream = destination.stream;
       const originalTracks = rawStream.getTracks();
 
@@ -143,9 +139,8 @@ export function useNoiseFilter({
       const processedAudio = processedStream.getAudioTracks()[0];
       if (!processedAudio || processedAudio.readyState !== "live") {
         console.warn(
-          "[RNNoise] Processed stream has no live audio track, falling back to raw mic",
+          "[Mic] Processed stream has no live audio track, falling back to raw mic",
         );
-        window.clearInterval(tickTimer);
         try {
           audioCtx.close();
         } catch { }
@@ -158,8 +153,7 @@ export function useNoiseFilter({
         if (cleaned) return;
         cleaned = true;
         micChainUpdatersRef.current.delete(updateChain);
-        window.clearInterval(tickTimer);
-        rnnoise.onstatus = null;
+        cleaner.port.postMessage("stop");
         originalTracks.forEach((ot) => ot.stop());
         if (micGainNodeRef.current === outputGain) {
           micGainNodeRef.current = null;
@@ -177,8 +171,8 @@ export function useNoiseFilter({
 
       return processedStream;
     } catch (e: any) {
-      console.error("RNNoise fallback:", e);
-      toast.error("WASM Shovqin filtr yuklanmadi: " + e.message);
+      console.error("Noise filter fallback:", e);
+      toast.error("Shovqin filtri yuklanmadi: " + e.message);
       return rawStream;
     }
   };

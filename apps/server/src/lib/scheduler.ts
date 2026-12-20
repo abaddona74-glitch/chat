@@ -118,8 +118,8 @@ export function startMessageScheduler(io: Server) {
               io.to(`user:${m.userId}`).emit("group:message:new", message);
               if (m.userId !== item.senderId && !isUserOnline(m.userId)) {
                 await sendPushToUser(m.userId, {
-                  title: `Guruh: ${group?.name ?? "Chat"}`,
-                  body: buildPushPreview(message),
+                  title: group?.name ?? "Guruh",
+                  body: buildPushPreview(message, message.sender?.displayName),
                   data: {
                     kind: "group-message",
                     groupId: item.groupId,

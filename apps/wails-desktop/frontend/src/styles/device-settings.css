@@ -1,5 +1,9 @@
 /* ═══ DEVICE SETTINGS ═══ */
 
+/* The sound panel hangs from the header and has to cover the strip of a minimized call (150). */
+.chat-header:has(.aud-panel) {
+  z-index: 160;
+}
 .device-settings-dropdown {
   position: absolute;
   top: 50px;

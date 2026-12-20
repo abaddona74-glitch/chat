@@ -26,7 +26,7 @@ type GroupSocketHandlersOptions = {
   pendingSeenGroupIdsRef: MutableRefObject<Set<string>>;
   setUnreadCounts: Dispatch<SetStateAction<Record<string, number>>>;
   setMentionCounts: Dispatch<SetStateAction<Record<string, number>>>;
-  notifyIncoming: (title: string, body: string, target?: NotificationTarget | undefined) => Promise<void>;
+  notifyIncoming: (title: string, body: string, target?: NotificationTarget | undefined, sender?: string) => Promise<void>;
   setGroupTypingUserId: Dispatch<SetStateAction<string | null>>;
   setGroupActiveCallUsers: Dispatch<SetStateAction<Record<string, string[]>>>;
   callStatusRef: MutableRefObject<CallStatus>;
@@ -159,10 +159,12 @@ export function useGroupSocketHandlers({
           }
           const senderName = message.sender?.displayName ?? "Guruh xabari";
           const body = buildMessagePreview(message as unknown as Message);
-          await notifyIncoming(senderName, body, {
-            chatMode: "group",
-            groupId: message.groupId,
-          });
+          await notifyIncoming(
+            senderName,
+            body,
+            { chatMode: "group", groupId: message.groupId },
+            message.sender?.displayName,
+          );
         }
       });
 

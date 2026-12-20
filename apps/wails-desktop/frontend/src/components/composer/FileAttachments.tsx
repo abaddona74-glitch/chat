@@ -1,6 +1,8 @@
-import { CloseCircle, DocumentUpload } from "iconsax-react";
+import { CloseCircle, DocumentUpload, Refresh2 } from "iconsax-react";
 import { Dispatch, SetStateAction } from "react";
+import { startUpload, useUpload } from "../../lib/uploads";
 import { PendingAttachment, MessageType } from "../../types";
+import { ProgressRing } from "../media/ProgressRing";
 
 type FileAttachmentsProps = {
   pendingAttachments: PendingAttachment[];
@@ -11,6 +13,39 @@ type FileAttachmentsProps = {
   setSelectedFile: Dispatch<SetStateAction<File | null>>;
   clearPendingAttachments: () => void;
 };
+
+/** How far the upload of a queued file is; a failed one can be tried again. */
+function UploadState({ item }: { item: PendingAttachment }) {
+  const upload = useUpload(item.file);
+  const photo = Boolean(item.previewUrl);
+  if (upload?.state === "failed") {
+    return (
+      <button
+        type="button"
+        className={photo ? "upload-cover" : "upload-retry"}
+        onClick={() => void startUpload(item.file)}
+        aria-label={`Yuklanmadi, qayta urinish: ${item.file.name}`}
+        title="Yuklanmadi. Qayta urinish"
+      >
+        <Refresh2 size={photo ? 26 : 18} variant="Linear" color="currentColor" />
+      </button>
+    );
+  }
+  const done = upload?.state === "done";
+  const percent = upload?.percent ?? 0;
+  if (photo) {
+    return (
+      <div className={`upload-cover${done ? " done" : ""}`}>
+        <ProgressRing percent={percent} size={44} label />
+      </div>
+    );
+  }
+  return done ? (
+    <DocumentUpload size="18" variant="Linear" color="currentColor" />
+  ) : (
+    <ProgressRing percent={percent} size={30} label />
+  );
+}
 
 export function FileAttachments({
   pendingAttachments,
@@ -41,12 +76,13 @@ export function FileAttachments({
                 </button>
               ) : (
                 <>
-                  <DocumentUpload size="18" variant="Linear" color="currentColor" />
+                  <UploadState item={item} />
                   <span className="composer-attachment-name" title={item.file.name}>
                     {item.file.name}
                   </span>
                 </>
               )}
+              {item.previewUrl && <UploadState item={item} />}
               <button
                 type="button"
                 className="composer-attachment-remove"

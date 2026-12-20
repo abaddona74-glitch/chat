@@ -176,8 +176,8 @@ function openGroup(
       });
       for (const userId of people.filter((id) => !isUserOnline(id))) {
         void sendPushToUser(userId, {
-          title: `Guruh: ${group.name}`,
-          body: buildPushPreview(created),
+          title: group.name,
+          body: buildPushPreview(created, bot.displayName),
           data: { kind: "group-message", groupId, senderId: bot.id }
         }).catch(() => undefined);
       }

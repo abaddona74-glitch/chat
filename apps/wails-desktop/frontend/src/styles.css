@@ -4,6 +4,7 @@
 @import "./styles/base.css";
 @import "./styles/auth.css";
 @import "./styles/toast-window.css";
+@import "./styles/progress-ring.css";
 @import "./styles/layout.css";
 @import "./styles/chat-panel.css";
 @import "./styles/device-settings.css";

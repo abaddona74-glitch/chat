@@ -1,11 +1,14 @@
 import { MutableRefObject, Dispatch, SetStateAction, useRef, useCallback } from "react";
-import { NotificationTarget, DesktopInlineNotification } from "../lib/notificationTarget";
+import { NotificationTarget, NotificationLook, DesktopInlineNotification } from "../lib/notificationTarget";
 import { ShowCustomToast, ShowOSNotification, isNativeMobileRuntime } from "../platform/bridge";
-import { ChatMode, MobileBottomTab } from "../types";
+import { ChatMode, Group, MobileBottomTab, PublicUser } from "../types";
+import { avatarTint, hasUsableAvatar, normalizeFileUrl } from "../utils/formatters";
 import { playSound } from "../lib/sounds";
 
 type IncomingNotificationsOptions = {
   isWails: boolean;
+  users: PublicUser[];
+  groups: Group[];
   showMobileMessageNotification: (title: string, body: string, target?: NotificationTarget | undefined) => Promise<void>;
   setChatMode: Dispatch<SetStateAction<ChatMode>>;
   setSelectedUserId: Dispatch<SetStateAction<string>>;
@@ -25,6 +28,8 @@ type IncomingNotificationsOptions = {
 /** Shows message notifications and opens the chat they point to. */
 export function useIncomingNotifications({
   isWails,
+  users,
+  groups,
   showMobileMessageNotification,
   setChatMode,
   setSelectedUserId,
@@ -41,6 +46,8 @@ export function useIncomingNotifications({
   fetchGroupMessages,
 }: IncomingNotificationsOptions) {
   const lastDesktopNotifSoundAtRef = useRef(0);
+  const chatsRef = useRef({ users, groups });
+  chatsRef.current = { users, groups };
 
   const openNotificationTarget = useCallback(
     (target?: NotificationTarget) => {
@@ -84,7 +91,25 @@ export function useIncomingNotifications({
       title: string,
       body: string,
       target?: DesktopInlineNotification["target"],
+      sender?: string,
     ) => {
+      // Named after the chat it comes from: the group, with who wrote, or the person.
+      const group =
+        target?.chatMode === "group"
+          ? chatsRef.current.groups.find((item) => item.id === target.groupId)
+          : undefined;
+      const person =
+        target?.chatMode === "user"
+          ? chatsRef.current.users.find((item) => item.id === target.userId)
+          : undefined;
+      const heading = group?.name ?? title;
+      const chat = group ?? person;
+      const look: NotificationLook | undefined = chat && {
+        chatName: group?.name ?? person!.displayName,
+        avatarUrl: hasUsableAvatar(chat.avatarUrl) ? normalizeFileUrl(chat.avatarUrl) : undefined,
+        tint: avatarTint(chat.id),
+        sender: group && sender,
+      };
       if (isWails) {
         // Messages that arrive together sound once.
         const now = Date.now();
@@ -92,14 +117,15 @@ export function useIncomingNotifications({
           lastDesktopNotifSoundAtRef.current = now;
           playSound("receive");
         }
-        ShowCustomToast(title, body, target).catch(() => {
-          ShowOSNotification(title, body).catch(() => { });
+        const plainBody = look?.sender ? `${look.sender}: ${body}` : body;
+        ShowCustomToast(heading, body, target && { ...target, look }).catch(() => {
+          ShowOSNotification(heading, plainBody).catch(() => { });
         });
         return;
       }
 
       if (isNativeMobileRuntime) {
-        await showMobileMessageNotification(title, body, target);
+        await showMobileMessageNotification(heading, look?.sender ? `${look.sender}: ${body}` : body, target);
       }
     },
     [isWails, showMobileMessageNotification],

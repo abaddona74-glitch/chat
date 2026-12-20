@@ -18,10 +18,12 @@ import {
   SaveFileFromURL,
   SetWindowFullscreen,
   isNativeMobileRuntime,
+  isWailsRuntime,
 } from "../../platform/bridge";
 import { PlayIcon, RangeBar, formatClock, useMediaVolume } from "./MediaControls";
 import { closeMediaViewer, useViewerMedia } from "./mediaViewerStore";
 import type { ViewerMedia } from "./mediaViewerStore";
+import { YouTubeDownloadButton } from "./YouTubeDownloadButton";
 import { YouTubeStage } from "./YouTubeStage";
 import { FadeOut } from "../window/FadeOut";
 
@@ -309,7 +311,8 @@ function Viewer({ media }: { media: ViewerMedia }) {
   const save = async () => {
     if (media.kind !== "video") return;
     try {
-      await SaveFileFromURL(media.src, media.fileName || "video.mp4");
+      const path = await SaveFileFromURL(media.src, media.fileName || "video.mp4");
+      if (!path) throw new Error("not saved");
       toast.success("Video yuklab olindi");
     } catch {
       toast.error("Videoni yuklab bo'lmadi");
@@ -519,6 +522,9 @@ function Viewer({ media }: { media: ViewerMedia }) {
       <div className="mv-actions">
         {media.pageUrl ? (
           <>
+            {media.kind === "youtube" && isWailsRuntime && (
+              <YouTubeDownloadButton videoId={media.videoId} />
+            )}
             <button
               type="button"
               className="mp-btn"

@@ -1,6 +1,7 @@
 import { Setting4, CloseCircle, Microphone2, VolumeHigh, MagicStar, TickCircle, StopCircle, Microphone } from "iconsax-react";
 import { RefObject, Dispatch, SetStateAction, MutableRefObject } from "react";
 import toast from "react-hot-toast";
+import { DeviceSelect } from "./DeviceSelect";
 import { MicFilters, saveMicFilters, micConstraints } from "../../lib/micFilters";
 import { toMediaElementVolume } from "../../utils/formatters";
 import { MicFilterList } from "../chat/MicFilterList";
@@ -87,20 +88,15 @@ export function AudioSettingsPanel({
           </span>
           <span className="aud-pct">{Math.round(micVolume * 100)}%</span>
         </div>
-        <select
-          className="aud-select"
+        <DeviceSelect
+          label="Mikrofon"
+          devices={audioInputDevices}
           value={selectedAudioInput}
-          onChange={(e) => {
-            setSelectedAudioInput(e.target.value);
-            localStorage.setItem("audio_input", e.target.value);
+          onChange={(deviceId) => {
+            setSelectedAudioInput(deviceId);
+            localStorage.setItem("audio_input", deviceId);
           }}
-        >
-          {audioInputDevices.map((d) => (
-            <option key={d.deviceId} value={d.deviceId}>
-              {d.label || `Mikrofon ${d.deviceId.slice(0, 8)}`}
-            </option>
-          ))}
-        </select>
+        />
         <MicLevelMeter
           getStream={() => micTestStreamRef.current ?? localCallStreamRef.current}
         />
@@ -135,20 +131,15 @@ export function AudioSettingsPanel({
           </span>
           <span className="aud-pct">{Math.round(speakerVolume * 100)}%</span>
         </div>
-        <select
-          className="aud-select"
+        <DeviceSelect
+          label="Karnay"
+          devices={audioOutputDevices}
           value={selectedAudioOutput}
-          onChange={(e) => {
-            setSelectedAudioOutput(e.target.value);
-            localStorage.setItem("audio_output", e.target.value);
+          onChange={(deviceId) => {
+            setSelectedAudioOutput(deviceId);
+            localStorage.setItem("audio_output", deviceId);
           }}
-        >
-          {audioOutputDevices.map((d) => (
-            <option key={d.deviceId} value={d.deviceId}>
-              {d.label || `Karnay ${d.deviceId.slice(0, 8)}`}
-            </option>
-          ))}
-        </select>
+        />
         <input
           type="range"
           min="0"

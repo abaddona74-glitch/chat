@@ -209,7 +209,6 @@ function App() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [typingFromUserId, setTypingFromUserId] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
   const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
   const [isSocketConnected, setIsSocketConnected] = useState(false);
   const hasSocketConnectedOnceRef = useRef(false);
@@ -274,7 +273,7 @@ function App() {
 
   // ── CURSOR SETTINGS ──
   const [smoothCaret, setSmoothCaret] = useState(
-    () => localStorage.getItem("smooth_caret") === "true",
+    () => localStorage.getItem("smooth_caret") !== "false",
   );
   const [cursorBlink, setCursorBlink] = useState(
     () => localStorage.getItem("cursor_blink") !== "false",
@@ -951,7 +950,6 @@ function App() {
     setLocationAccuracy,
     setMessageType,
     messageType,
-    setUploadProgress,
   });
 
   const {
@@ -1425,6 +1423,8 @@ function App() {
     syncActiveChatSnapshot,
   } = useIncomingNotifications({
     isWails,
+    users,
+    groups,
     showMobileMessageNotification,
     setChatMode,
     setSelectedUserId,
@@ -2408,7 +2408,6 @@ function App() {
     withSocketAck,
     updateChatActivity,
     selectedUserId,
-    setUploadProgress,
     setVoiceBlob,
     setVoiceDurationSec,
     setMessageType,
@@ -2471,7 +2470,6 @@ function App() {
     setReplyingToMessage,
     sendTypingSignal,
     updateChatActivity,
-    setUploadProgress,
   });
 
   useEffect(() => {
@@ -3770,11 +3768,7 @@ function App() {
                     title="Xabar yuborish (o'ng tugma: vaqtini belgilash yoki ovozsiz)"
                   >
                     {isSending ? (
-                      uploadProgress > 0 ? (
-                        `${uploadProgress}%`
-                      ) : (
-                        <Clock size="18" variant="Linear" />
-                      )
+                      <Clock size="18" variant="Linear" />
                     ) : (
                       <Send2 size="18" variant="Bold" />
                     )}

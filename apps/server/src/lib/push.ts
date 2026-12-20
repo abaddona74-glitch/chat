@@ -79,7 +79,8 @@ export function buildPushPreview(message: {
   type: MessageType;
   text: string | null;
   fileName: string | null;
-}) {
+}, sender?: string | null): string {
+  if (sender) return `${sender}: ${buildPushPreview(message)}`;
   if (message.type === MessageType.TEXT) {
     return (message.text ?? "").trim() || "Yangi xabar";
   }

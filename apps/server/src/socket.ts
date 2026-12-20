@@ -442,7 +442,7 @@ export function registerSocketHandlers(io: Server) {
     }
   });
 
-  io.on("connection", async (socket) => {
+  io.on("connection", (socket) => {
     const userId = String(socket.data.userId);
     const clientType = String(socket.data.clientType || "web");
     const clientVersion = socket.data.clientVersion ? String(socket.data.clientVersion) : null;
@@ -452,7 +452,9 @@ export function registerSocketHandlers(io: Server) {
     trackOnlineUser({ userId, socketId: socket.id, clientType, clientVersion, connectedAt: Date.now() });
     void pushEventWithNames("connect", { userId, clientType, clientVersion });
 
-    await prisma.user
+    // Not awaited: the handlers below must be there before the first event, which comes at once
+    // when a client reconnects with unsent messages.
+    void prisma.user
       .update({
         where: { id: userId },
         data: { lastSeenAt: new Date() }
@@ -1266,8 +1268,8 @@ export function registerSocketHandlers(io: Server) {
         io.to(`user:${m.userId}`).emit("group:message:new", message);
         if (m.userId !== userId && !isUserOnline(m.userId)) {
           await sendPushToUser(m.userId, {
-            title: `Guruh: ${group?.name ?? "Chat"}`,
-            body: buildPushPreview(message),
+            title: group?.name ?? "Guruh",
+            body: buildPushPreview(message, message.sender?.displayName),
             data: {
               kind: "group-message",
               groupId: payload.groupId,

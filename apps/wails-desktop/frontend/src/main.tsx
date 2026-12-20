@@ -9,6 +9,8 @@ import { Quit } from "../wailsjs/runtime/runtime";
 import { ResizeEdges } from "./components/window/ResizeEdges";
 import { TitleBar } from "./components/window/TitleBar";
 import { isWailsRuntime } from "./platform/bridge";
+import type { NotificationLook } from "./lib/notificationTarget";
+import { getInitialLetter } from "./utils/formatters";
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -47,6 +49,19 @@ async function focusMainWindowFromToast() {
   }
 }
 
+function ToastAvatar({ look }: { look: NotificationLook }) {
+  const [broken, setBroken] = React.useState(false);
+  return (
+    <div className="desktop-toast-avatar" style={{ background: look.tint }}>
+      {look.avatarUrl && !broken ? (
+        <img src={look.avatarUrl} alt="" onError={() => setBroken(true)} />
+      ) : (
+        getInitialLetter(look.chatName)
+      )}
+    </div>
+  );
+}
+
 function ToastWindow({ title, body, target }: { title: string; body: string; target: string }) {
   let parsedTarget: any = null;
   try {
@@ -56,6 +71,8 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
   }
   const isIncomingCall = parsedTarget?.kind === "incoming-call";
   const callUserId = typeof parsedTarget?.userId === "string" ? parsedTarget.userId : undefined;
+
+  const look = parsedTarget?.look as NotificationLook | undefined;
 
   const openTargetAndQuit = () => {
     const mainApp = (window as any)?.go?.main?.App;
@@ -102,8 +119,10 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
       >
         ×
       </button>
+      {look && <ToastAvatar look={look} />}
       <div className="desktop-toast-text">
         <div className="desktop-toast-title">{title || "Yangi bildirishnoma"}</div>
+        {look?.sender && <div className="desktop-toast-sender">{look.sender}</div>}
         <div className="desktop-toast-body">{body || "Sizga bildirishnoma keldi"}</div>
       </div>
       {isIncomingCall && (

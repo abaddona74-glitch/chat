@@ -1,6 +1,6 @@
 import { Dispatch, SetStateAction, useState, useCallback } from "react";
-import { api } from "../lib/api";
-import { MessageType, PendingAttachment, UploadResponse } from "../types";
+import { cancelUpload, startUpload, uploadFile, uploadFiles } from "../lib/uploads";
+import { MessageType, PendingAttachment } from "../types";
 
 type AttachmentsOptions = {
   setSelectedFile: Dispatch<SetStateAction<File | null>>;
@@ -11,7 +11,6 @@ type AttachmentsOptions = {
   setLocationAccuracy: Dispatch<SetStateAction<number | null>>;
   setMessageType: Dispatch<SetStateAction<MessageType>>;
   messageType: MessageType;
-  setUploadProgress: Dispatch<SetStateAction<number>>;
 };
 
 /** Files queued in the composer. */
@@ -24,7 +23,6 @@ export function useAttachments({
   setLocationAccuracy,
   setMessageType,
   messageType,
-  setUploadProgress,
 }: AttachmentsOptions) {
   const [pendingAttachments, setPendingAttachments] = useState<
     PendingAttachment[]
@@ -37,6 +35,8 @@ export function useAttachments({
       return;
     }
 
+    // Uploaded right away, so that sending does not have to wait.
+    validFiles.forEach((file) => void startUpload(file));
     setPendingAttachments((prev) => {
       const next = [...prev];
       validFiles.forEach((file, index) => {
@@ -63,6 +63,7 @@ export function useAttachments({
   const removePendingAttachment = (attachmentId: string) => {
     setPendingAttachments((prev) => {
       const target = prev.find((item) => item.id === attachmentId);
+      if (target) cancelUpload(target.file);
       if (target?.previewUrl) {
         URL.revokeObjectURL(target.previewUrl);
       }
@@ -77,6 +78,7 @@ export function useAttachments({
   const clearPendingAttachments = () => {
     setPendingAttachments((prev) => {
       prev.forEach((item) => {
+        cancelUpload(item.file);
         if (item.previewUrl) {
           URL.revokeObjectURL(item.previewUrl);
         }
@@ -101,42 +103,6 @@ export function useAttachments({
       queueComposerFiles(files);
     }
   };
-
-  /** Uploads a few at a time, showing one progress for all. Results keep the order of `files`. */
-  const uploadFiles = async (files: File[]): Promise<UploadResponse[]> => {
-    const results: UploadResponse[] = [];
-    const fractions = files.map(() => 0);
-    const totalSize = files.reduce((sum, file) => sum + file.size, 0) || 1;
-    let nextIndex = 0;
-    let failed = false;
-    const worker = async () => {
-      while (nextIndex < files.length && !failed) {
-        const index = nextIndex++;
-        const formData = new FormData();
-        formData.append("file", files[index]);
-        try {
-          const response = await api.post<UploadResponse>("/upload", formData, {
-            onUploadProgress: ({ loaded, total }) => {
-              if (!total) return;
-              fractions[index] = loaded / total;
-              const done = files.reduce((sum, file, i) => sum + file.size * fractions[i], 0);
-              setUploadProgress(Math.round((done * 100) / totalSize));
-            },
-          });
-          results[index] = response.data;
-        } catch (error) {
-          failed = true;
-          throw error;
-        }
-      }
-    };
-    setUploadProgress(0);
-    await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
-    setUploadProgress(0);
-    return results;
-  };
-
-  const uploadFile = async (file: File) => (await uploadFiles([file]))[0];
 
   return {
     pendingAttachments,

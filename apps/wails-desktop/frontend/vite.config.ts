@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  // The other format uses `self`, which an audio worklet does not have.
+  worker: { format: "es" },
   build: {
     target: "esnext",
     minify: "esbuild",

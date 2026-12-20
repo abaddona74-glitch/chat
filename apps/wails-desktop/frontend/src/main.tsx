@@ -128,16 +128,6 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
       {isIncomingCall && (
         <div className="desktop-toast-actions" onClick={(event) => event.stopPropagation()}>
           <button
-            className="desktop-toast-action decline"
-            type="button"
-            title="Rad etish"
-            aria-label="Rad etish"
-            onClick={() => sendCallActionAndQuit("decline")}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <CallSlash size={22} variant="Bold" color="currentColor" />
-          </button>
-          <button
             className="desktop-toast-action accept"
             type="button"
             title="Javob berish"
@@ -146,6 +136,16 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
             onKeyDown={(event) => event.stopPropagation()}
           >
             <Call size={22} variant="Bold" color="currentColor" />
+          </button>
+          <button
+            className="desktop-toast-action decline"
+            type="button"
+            title="Rad etish"
+            aria-label="Rad etish"
+            onClick={() => sendCallActionAndQuit("decline")}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <CallSlash size={22} variant="Bold" color="currentColor" />
           </button>
         </div>
       )}

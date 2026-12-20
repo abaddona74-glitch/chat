@@ -14,6 +14,7 @@ import {
 } from "../lib/auth.js";
 import { addMinutes, generateSixDigitCode } from "../lib/codes.js";
 import { sendResetPasswordEmail, sendVerificationEmail } from "../lib/mailer.js";
+import { profileUpdateSchema, updateProfile } from "../lib/profile.js";
 import { prisma } from "../lib/prisma.js";
 import { authRequired } from "../middleware/auth.js";
 import rateLimit from "express-rate-limit";
@@ -1001,49 +1002,14 @@ router.post("/2fa/disable", authRequired, async (req, res) => {
 });
 
 // ── PROFILE UPDATE ──
-const profileUpdateSchema = z.object({
-  displayName: z.string().min(2).max(40).optional(),
-  username: z.string().min(3).max(30).regex(/^[a-zA-Z0-9_]+$/, "Username faqat harflar, raqamlar va _ bo'lishi mumkin").optional().nullable(),
-  avatarUrl: z.string().max(500).optional().nullable()
-});
-
 router.put("/profile", authRequired, async (req, res) => {
   const parsed = profileUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ message: parsed.error.errors[0]?.message ?? "Noto'g'ri ma'lumotlar." });
   }
 
-  const { displayName, username, avatarUrl } = parsed.data;
-  const me = req.user!;
-
-  // Check username uniqueness if provided
-  if (username) {
-    const existing = await prisma.user.findUnique({ where: { username } });
-    if (existing && existing.id !== me.id) {
-      return res.status(409).json({ message: "Bu username allaqachon band." });
-    }
-  }
-
-  const updateData: Record<string, unknown> = {};
-  if (displayName !== undefined) updateData.displayName = displayName;
-  if (username !== undefined) updateData.username = username;
-  if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl;
-
-  const updated = await prisma.user.update({
-    where: { id: me.id },
-    data: updateData
-  });
-
-  // Broadcast profile change to all connected clients
-  const io = req.app.get("io");
-  if (io) {
-    io.emit("user:profile-updated", {
-      userId: me.id,
-      displayName: updated.displayName,
-      username: updated.username ?? null,
-      avatarUrl: updated.avatarUrl ?? null,
-    });
-  }
+  const updated = await updateProfile(req.app.get("io"), req.user!.id, parsed.data);
+  if (!updated) return res.status(409).json({ message: "Bu username allaqachon band." });
 
   return res.json({ user: toPublicUser(updated) });
 });

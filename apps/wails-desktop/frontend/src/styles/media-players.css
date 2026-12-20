@@ -146,6 +146,10 @@
 .message .bubble {
   max-width: 100%;
 }
+/* Lines stay as they were written. */
+.message-text {
+  white-space: pre-wrap;
+}
 /* Cards with a picture or player keep one width, so pressing play
    doesn't resize the bubble. */
 .message .link-preview,

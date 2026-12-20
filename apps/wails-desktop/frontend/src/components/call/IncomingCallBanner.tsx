@@ -60,23 +60,23 @@ export function IncomingCallBanner({
         <div className="tg-call-banner-actions">
           <button
             type="button"
-            className="tg-call-btn tg-call-btn-decline"
-            onClick={onDecline}
-            aria-label="Rad etish"
-            title="Rad etish"
-          >
-            <span className="tg-call-icon-hangup">
-              <PhoneIcon />
-            </span>
-          </button>
-          <button
-            type="button"
             className="tg-call-btn tg-call-btn-accept"
             onClick={onAccept}
             aria-label="Javob berish"
             title="Javob berish"
           >
             <span className="tg-call-icon-ring">
+              <PhoneIcon />
+            </span>
+          </button>
+          <button
+            type="button"
+            className="tg-call-btn tg-call-btn-decline"
+            onClick={onDecline}
+            aria-label="Rad etish"
+            title="Rad etish"
+          >
+            <span className="tg-call-icon-hangup">
               <PhoneIcon />
             </span>
           </button>

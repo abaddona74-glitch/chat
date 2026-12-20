@@ -21,6 +21,15 @@ import { devRouter } from "./routes/dev.js";
 import { createBotsRouter } from "./routes/bots.js";
 import { createBotApiRouter } from "./routes/botApi.js";
 import { startBotUpdateCleanup } from "./lib/bots.js";
+import {
+  androidUpdatesDir,
+  compareVersions,
+  connectedDevices,
+  normalizeVersion,
+  orderUpdates,
+  updatesDir
+} from "./lib/clientUpdates.js";
+import { startServerConsole } from "./lib/serverConsole.js";
 import { registerSocketHandlers } from "./socket.js";
 import { getRecentEvents, getRecentLogs, getStats, subscribeLogs, subscribeMonitor } from "./lib/monitor.js";
 import { sendPushUpdateAvailableToAndroid } from "./lib/push.js";
@@ -83,8 +92,6 @@ app.use(
 app.set("io", io);
 
 // ── AUTO-UPDATE ENDPOINTS ──
-const updatesDir = path.resolve(process.cwd(), "updates");
-const androidUpdatesDir = path.join(updatesDir, "android");
 const desktopUpdateHistoryDir = path.join(updatesDir, "history");
 fs.mkdirSync(updatesDir, { recursive: true });
 fs.mkdirSync(androidUpdatesDir, { recursive: true });
@@ -100,42 +107,6 @@ type DesktopUpdateHistoryItem = DesktopUpdateMetadata & {
   isLatest: boolean;
 };
 
-const desktopUpdateVersionPattern = /^\d+(?:\.\d+){1,3}$/;
-
-function normalizeDesktopUpdateVersion(value: unknown): string {
-  if (typeof value !== "string") {
-    return "";
-  }
-
-  const normalized = value.trim().replace(/^v/i, "");
-  return desktopUpdateVersionPattern.test(normalized) ? normalized : "";
-}
-
-function parseDesktopUpdateVersionPart(part: string): number {
-  const match = part.match(/\d+/);
-  return match ? Number.parseInt(match[0], 10) || 0 : 0;
-}
-
-function compareDesktopUpdateVersions(left: string, right: string): number {
-  const leftParts = left.split(".");
-  const rightParts = right.split(".");
-  const maxLength = Math.max(leftParts.length, rightParts.length);
-
-  for (let index = 0; index < maxLength; index += 1) {
-    const leftPart = index < leftParts.length ? parseDesktopUpdateVersionPart(leftParts[index]) : 0;
-    const rightPart = index < rightParts.length ? parseDesktopUpdateVersionPart(rightParts[index]) : 0;
-
-    if (leftPart > rightPart) {
-      return 1;
-    }
-    if (leftPart < rightPart) {
-      return -1;
-    }
-  }
-
-  return 0;
-}
-
 function readDesktopUpdateMetadata(versionFile: string): DesktopUpdateMetadata | null {
   if (!fs.existsSync(versionFile)) {
     return null;
@@ -144,7 +115,7 @@ function readDesktopUpdateMetadata(versionFile: string): DesktopUpdateMetadata |
   try {
     const stat = fs.statSync(versionFile);
     const info = JSON.parse(fs.readFileSync(versionFile, "utf-8")) as { version?: string; notes?: string };
-    const version = normalizeDesktopUpdateVersion(info.version);
+    const version = normalizeVersion(info.version);
     if (!version) {
       return null;
     }
@@ -190,7 +161,7 @@ function collectDesktopUpdateHistory(): DesktopUpdateHistoryItem[] {
   }
 
   return [...entries.values()].sort((left, right) => {
-    const versionCompare = compareDesktopUpdateVersions(right.version, left.version);
+    const versionCompare = compareVersions(right.version, left.version);
     if (versionCompare !== 0) {
       return versionCompare;
     }
@@ -200,7 +171,7 @@ function collectDesktopUpdateHistory(): DesktopUpdateHistoryItem[] {
 }
 
 function resolveDesktopUpdateBundle(requestedVersion?: string): { filePath: string; downloadName: string } | null {
-  const version = normalizeDesktopUpdateVersion(requestedVersion);
+  const version = normalizeVersion(requestedVersion);
   const latestMetadata = readDesktopUpdateMetadata(path.join(updatesDir, "version.json"));
   const latestExePath = path.join(updatesDir, "ChatDesktop.exe");
 
@@ -261,7 +232,7 @@ app.get("/update/download", (req, res) => {
   res.setHeader("Pragma", "no-cache");
   res.setHeader("Expires", "0");
 
-  const requestedVersion = normalizeDesktopUpdateVersion(req.query.version);
+  const requestedVersion = normalizeVersion(req.query.version);
   const bundle = resolveDesktopUpdateBundle(requestedVersion || undefined);
   if (!bundle) {
     return res.status(404).json({ error: "Update file not found" });
@@ -518,61 +489,23 @@ app.get("/monitor/api/session", adminRequired, (req, res) => {
   res.json({ ok: true, user: req.user });
 });
 
-function readLatestClientVersions() {
-  const read = (dir: string) => readDesktopUpdateMetadata(path.join(dir, "version.json"))?.version ?? null;
-  return { desktop: read(updatesDir), mobile: read(androidUpdatesDir) };
-}
-
 app.get("/monitor/api/stats", adminRequired, async (_req, res) => {
   const stats = await getStats();
-  const latest: Record<string, string | null> = readLatestClientVersions();
-  const sockets = [...io.sockets.sockets.values()];
+  const devices = connectedDevices(io);
   const online = stats.online.map((user) => ({
     ...user,
-    devices: sockets
-      .filter((socket) => socket.data.userId === user.userId)
-      .map((socket) => {
-        const type = String(socket.data.clientType || "web");
-        const version = normalizeDesktopUpdateVersion(socket.data.clientVersion);
-        const newest = latest[type];
-        return {
-          type,
-          version,
-          outdated: Boolean(newest && version && compareDesktopUpdateVersions(version, newest) < 0)
-        };
-      })
+    devices: devices.filter((device) => device.userId === user.userId)
   }));
   res.json({ ...stats, online });
 });
 
-// The app checks for an update itself, which may take it 10 seconds.
-const CLIENT_UPDATE_REPLY_MS = 15000;
-const CLIENT_UPDATE_REPLIES = ["latest", "updating", "waiting", "asked", "failed"];
-
-/** Tells the apps of one user, or of everybody, to update now. Apps before 2.3.71 don't reply. */
 app.post("/monitor/api/update-clients", adminRequired, async (req, res) => {
   const { userId, all } = (req.body ?? {}) as { userId?: unknown; all?: unknown };
-  if (all !== true && (typeof userId !== "string" || !userId)) {
+  if (all === true) return res.json({ devices: await orderUpdates(io, req.user!.id, "all") });
+  if (typeof userId !== "string" || !userId) {
     return res.status(400).json({ message: "userId yoki all kerak." });
   }
-  const targets = [...io.sockets.sockets.values()].filter(
-    (socket) =>
-      ["desktop", "mobile"].includes(socket.data.clientType) && (all === true || socket.data.userId === userId)
-  );
-  console.info("[Update] ordered", { by: req.user?.id, userId: all === true ? "all" : userId, devices: targets.length });
-  const devices = await Promise.all(
-    targets.map(async (socket) => {
-      const reply = await socket
-        .timeout(CLIENT_UPDATE_REPLY_MS)
-        .emitWithAck("app:update")
-        .catch(() => "no-reply");
-      return {
-        type: socket.data.clientType,
-        result: CLIENT_UPDATE_REPLIES.includes(reply) ? reply : "no-reply"
-      };
-    })
-  );
-  return res.json({ devices });
+  return res.json({ devices: await orderUpdates(io, req.user!.id, { userId }) });
 });
 
 app.get("/monitor/api/events", adminRequired, (req, res) => {
@@ -750,6 +683,7 @@ import { startMessageScheduler } from "./lib/scheduler.js";
 registerSocketHandlers(io);
 startMessageScheduler(io);
 startBotUpdateCleanup();
+void startServerConsole(io);
 
 server.listen(env.PORT, () => {
   console.log(`Server running on http://localhost:${env.PORT}`);

@@ -335,9 +335,10 @@ export function renderMessage(
         </div>
       );
     }
-    return renderTextWithLinks(
-      normalizeLegacyCallLogText(raw),
-      onMentionClick,
+    return (
+      <span className="message-text">
+        {renderTextWithLinks(normalizeLegacyCallLogText(raw), onMentionClick)}
+      </span>
     );
   }
   if (message.type === "LOCATION") {

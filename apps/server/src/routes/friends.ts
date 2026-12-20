@@ -3,6 +3,7 @@ import type { Server } from "socket.io";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { botChatAllowed } from "../lib/bots.js";
+import { CONSOLE_EMAIL } from "../lib/serverConsole.js";
 import { authRequired } from "../middleware/auth.js";
 import { isUserOnline } from "../lib/presence.js";
 
@@ -134,6 +135,8 @@ export function createFriendsRouter(io: Server) {
       where: {
         id: { not: me.id },
         isEmailVerified: true,
+        // Administrators have it without searching.
+        email: { not: CONSOLE_EMAIL },
         OR: [
           { displayName: { contains: q, mode: "insensitive" } },
           { username: { contains: q, mode: "insensitive" } },

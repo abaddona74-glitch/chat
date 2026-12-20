@@ -1,4 +1,4 @@
 {
-    "version": "2.3.65",
-    "notes": "Chatni scroll qilganda tepada sana ko'rinadi; Mention ro'yxatida faqat guruh a'zolari, rasmi yo'qlarga harf; Username ni bir bosishda nusxalash; Oxirgi xabar ko'rinmay qolishi tuzatildi"
+    "version": "2.3.66",
+    "notes": "Hamma ovozlarni bitta surgich bilan boshqarish; Menyuda Bot yaratish"
 }

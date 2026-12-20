@@ -167,7 +167,7 @@ import {
   loadActiveCallState,
   saveActiveCallState,
 } from "./lib/callState";
-import { loadMicFilters } from "./lib/micFilters";
+import { loadMicFilters, saveMicFilters } from "./lib/micFilters";
 import type { MicFilters } from "./lib/micFilters";
 import type {
   IncomingCallPayload
@@ -889,6 +889,13 @@ function App() {
   const {
     applyRNNoiseFilter,
   } = useNoiseFilter({
+    noiseReduction,
+    micFilters,
+    onStrongUnavailable: () => {
+      const next = { ...micFiltersRef.current, strong: false };
+      setMicFilters(next);
+      saveMicFilters(next);
+    },
     micVolume,
     micGainNodeRef,
     noiseReductionRef,

@@ -2,10 +2,15 @@ import { MutableRefObject, useRef, useEffect } from "react";
 import toast from "react-hot-toast";
 import modelUrl from "@sapphi-red/gtcrn-wasm/gtcrn.wasm?url";
 import workletUrl from "../worklets/micCleaner.worklet.ts?worker&url";
-import { MicFilters, createMicChain } from "../lib/micFilters";
+import { MicFilters, createMicChain, wantsStrongModel } from "../lib/micFilters";
+import { loadStrongModel, strongModel } from "../lib/strongNoiseModel";
 import { normalizeVolumeLevel } from "../utils/formatters";
 
 type NoiseFilterOptions = {
+  noiseReduction: boolean;
+  micFilters: MicFilters;
+  /** The strong mode can't be used here: called after the user was told why. */
+  onStrongUnavailable: () => void;
   micVolume: number;
   micGainNodeRef: MutableRefObject<GainNode | null>;
   noiseReductionRef: MutableRefObject<boolean>;
@@ -15,6 +20,9 @@ type NoiseFilterOptions = {
 
 /** Noise suppression chain for the microphone. */
 export function useNoiseFilter({
+  noiseReduction,
+  micFilters,
+  onStrongUnavailable,
   micVolume,
   micGainNodeRef,
   noiseReductionRef,
@@ -34,6 +42,22 @@ export function useNoiseFilter({
     };
     modelLoadRef.current = load();
   }, []);
+
+  const onStrongUnavailableRef = useRef(onStrongUnavailable);
+  onStrongUnavailableRef.current = onStrongUnavailable;
+  const strongWanted = wantsStrongModel(noiseReduction, micFilters);
+  useEffect(() => {
+    if (!strongWanted) return;
+    // Ready before the next call, and joins a call that is already going.
+    loadStrongModel().then(
+      () => micChainUpdatersRef.current.forEach((update) => update()),
+      (error) => {
+        console.error("Strong noise model was not loaded:", error);
+        toast.error("Kuchli filtr yuklanmadi. Internetni tekshirib, qayta yoqing.");
+        onStrongUnavailableRef.current();
+      },
+    );
+  }, [strongWanted]);
 
   const applyRNNoiseFilter = async (
     rawStream: MediaStream,
@@ -97,13 +121,16 @@ export function useNoiseFilter({
       }
       await audioCtx.audioWorklet.addModule(workletUrl);
       const source = audioCtx.createMediaStreamSource(rawStream);
+      let sentStrongModel = wantsStrongModel(noiseReductionRef.current, micFiltersRef.current)
+        ? strongModel()
+        : null;
       const cleaner = new AudioWorkletNode(audioCtx, "mic-cleaner", {
         numberOfInputs: 1,
         numberOfOutputs: 1,
         outputChannelCount: [1],
         channelCount: 1,
         channelCountMode: "explicit",
-        processorOptions: { model },
+        processorOptions: { model, strongModel: sentStrongModel },
       });
       await new Promise<void>((resolve, reject) => {
         cleaner.port.onmessage = ({ data }) =>
@@ -113,7 +140,24 @@ export function useNoiseFilter({
       });
 
       const chain = createMicChain(audioCtx, cleaner);
-      const updateChain = () => chain.update(noiseReductionRef.current, micFiltersRef.current);
+      const updateChain = () => {
+        const strong = strongModel();
+        if (strong && !sentStrongModel && wantsStrongModel(noiseReductionRef.current, micFiltersRef.current)) {
+          sentStrongModel = strong;
+          new AudioWorkletNode(audioCtx, "strong-model-carrier", { processorOptions: { strongModel: strong } });
+        }
+        chain.update(noiseReductionRef.current, micFiltersRef.current);
+      };
+      cleaner.port.onmessage = ({ data }) => {
+        if (data !== "strong-slow" && data !== "strong-failed") return;
+        console.warn("[Mic]", data);
+        toast.error(
+          data === "strong-slow"
+            ? "Kompyuter kuchli filtrga ulgurmayapti, oddiysi yoqildi."
+            : "Kuchli filtr ishlamadi, oddiysi yoqildi.",
+        );
+        onStrongUnavailableRef.current();
+      };
       updateChain();
 
       const outputGain = audioCtx.createGain();

@@ -1,5 +1,9 @@
+import { isNativeMobileRuntime } from "../platform/bridge";
+
 export interface MicFilters {
   noise: boolean;
+  /** The bigger noise model. */
+  strong: boolean;
   keys: boolean;
   gate: boolean;
   level: boolean;
@@ -11,6 +15,7 @@ export type MicFilterKey = keyof MicFilters;
 const STORAGE_KEY = "mic_filters";
 const DEFAULTS: MicFilters = {
   noise: true,
+  strong: false,
   keys: true,
   gate: true,
   level: true,
@@ -49,6 +54,12 @@ export function micConstraints(enabled: boolean, filters: MicFilters, deviceId: 
   };
 }
 
+/** Phones can't run the strong model in time. */
+export const hasStrongFilter = !isNativeMobileRuntime;
+
+export const wantsStrongModel = (enabled: boolean, filters: MicFilters) =>
+  hasStrongFilter && enabled && filters.noise && filters.strong;
+
 export interface MicChain {
   input: AudioNode;
   output: AudioNode;
@@ -72,9 +83,12 @@ export function createMicChain(ctx: BaseAudioContext, cleaner: AudioWorkletNode)
       compressor.knee.value = level ? 15 : 0;
       compressor.ratio.value = level ? 3 : 1;
       cleaner.port.postMessage({
-        noise: enabled && filters.noise,
-        keys: enabled && filters.keys,
-        gate: enabled && filters.gate,
+        filters: {
+          noise: enabled && filters.noise,
+          strong: wantsStrongModel(enabled, filters),
+          keys: enabled && filters.keys,
+          gate: enabled && filters.gate,
+        },
       });
     },
   };

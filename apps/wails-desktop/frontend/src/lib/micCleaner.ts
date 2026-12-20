@@ -1,19 +1,30 @@
 /** Cleans the microphone frame by frame. Free of Web Audio, so it can be measured outside the app. */
 
-/** 16 ms at 48 kHz */
-export const FRAME = 768;
-/** How many samples late the model answers. */
-const MODEL_DELAY = 890;
+export type NoiseModel = {
+  /** Samples it takes at once, at 48 kHz. */
+  frame: number;
+  /** How many samples late it answers. */
+  delay: number;
+  /** Knows only what is below 8 kHz. */
+  narrow: boolean;
+  /** Takes and returns `frame` samples. */
+  process: (frame: Float32Array) => Float32Array;
+};
+export type ModelTraits = Omit<NoiseModel, "process">;
+export const GTCRN: ModelTraits = { frame: 768, delay: 890, narrow: true };
+export const DEEP_FILTER: ModelTraits = { frame: 480, delay: 1440, narrow: false };
 
 /** A frame is speech when the model left most of it in place... */
 const MIN_KEPT_DB = -9;
 /** ...and it isn't much quieter than the speaker usually is, as people in the background are. */
 const BELOW_SPEAKER_DB = 20;
 const MIN_LOUDNESS_DB = -56;
-/** The gate stays open for this many frames after the last word. */
-const HOLD_FRAMES = 14;
+/** Sound lasting this long is speech (32 ms)... */
+const CONFIRM_SAMPLES = 1536;
+/** ...and the gate stays open for this long after the last word (224 ms). */
+const HOLD_SAMPLES = 10752;
 const CLOSED = 0.02;
-/** For the first frame of what may be a word: the next one tells. */
+/** For the start of what may be a word. */
 const AJAR = 0.6;
 const CLICK_CREST = 5;
 const CLICK_GAIN = 0.08;
@@ -55,33 +66,35 @@ export type CleanerFilters = { noise: boolean; keys: boolean; gate: boolean };
 export class MicCleaner {
   filters: CleanerFilters = { noise: true, keys: true, gate: true };
 
-  private late = new Float32Array(MODEL_DELAY + FRAME);
+  private late: Float32Array;
   private rumble = inTurn(biquad("high", 80), biquad("high", 80));
   private air = inTurn(biquad("high", 7600, 0.541), biquad("high", 7600, 1.307));
   private presenceIn = inTurn(biquad("high", 4000), biquad("low", 7200));
   private presenceOut = inTurn(biquad("high", 4000), biquad("low", 7200));
   private speakerDb = -30;
-  private heardFrames = 0;
+  private heard = 0;
   private hold = 0;
   private gain = CLOSED;
   private airGain = 0;
 
-  /** `denoise` takes and returns FRAME samples and knows only what is below 8 kHz. */
-  constructor(private denoise: (frame: Float32Array) => Float32Array) {}
+  constructor(private model: NoiseModel) {
+    this.late = new Float32Array(model.delay + model.frame);
+  }
 
   process(input: Float32Array, output: Float32Array) {
     const { noise, keys, gate } = this.filters;
+    const { frame, delay, narrow } = this.model;
     const late = this.late;
-    late.copyWithin(0, FRAME);
-    for (let i = 0; i < FRAME; i++) late[MODEL_DELAY + i] = this.rumble(input[i]);
-    const clean = this.denoise(late.subarray(MODEL_DELAY));
+    late.copyWithin(0, frame);
+    for (let i = 0; i < frame; i++) late[delay + i] = this.rumble(input[i]);
+    const clean = this.model.process(late.subarray(delay));
 
     let before = 0;
     let after = 0;
     let presenceBefore = 0;
     let presenceAfter = 0;
     let peak = 0;
-    for (let i = 0; i < FRAME; i++) {
+    for (let i = 0; i < frame; i++) {
       const a = late[i];
       const b = clean[i];
       const pa = this.presenceIn(a);
@@ -92,28 +105,29 @@ export class MicCleaner {
       presenceAfter += pb * pb;
       peak = Math.max(peak, Math.abs(pa));
     }
-    const loudness = db(after / FRAME);
-    const kept = loudness - db(before / FRAME);
+    const loudness = db(after / frame);
+    const kept = loudness - db(before / frame);
     const heard =
       kept > MIN_KEPT_DB &&
       loudness > Math.max(MIN_LOUDNESS_DB, this.speakerDb - BELOW_SPEAKER_DB);
-    this.heardFrames = heard ? this.heardFrames + 1 : 0;
-    if (this.heardFrames >= 2) {
-      this.hold = HOLD_FRAMES;
-      this.speakerDb += (loudness - this.speakerDb) * (loudness > this.speakerDb ? 0.2 : 0.01);
+    this.heard = heard ? this.heard + frame : 0;
+    if (this.heard >= CONFIRM_SAMPLES) {
+      this.hold = HOLD_SAMPLES;
+      this.speakerDb +=
+        (loudness - this.speakerDb) * (loudness > this.speakerDb ? 0.2 : 0.01) * (frame / GTCRN.frame);
     } else if (this.hold > 0) {
-      this.hold--;
+      this.hold -= frame;
     }
 
     const open = !gate || this.hold > 0;
     const click =
-      keys && kept < MIN_KEPT_DB && peak > CLICK_CREST * Math.sqrt(presenceBefore / FRAME) && peak > 0.003;
+      keys && kept < MIN_KEPT_DB && peak > CLICK_CREST * Math.sqrt(presenceBefore / frame) && peak > 0.003;
     const target = click ? CLICK_GAIN : open ? 1 : heard ? AJAR : CLOSED;
     const gainStep = target > this.gain || click ? 1 / 96 : 1 / 2400;
-    // Above 8 kHz the model is deaf, so that part follows what it did just below.
-    const airTarget = open && !click ? Math.min(1, presenceAfter / (presenceBefore + 1e-12)) : 0;
+    // Above 8 kHz a narrow model is deaf, so that part follows what it did just below.
+    const airTarget = narrow && open && !click ? Math.min(1, presenceAfter / (presenceBefore + 1e-12)) : 0;
     const airStep = airTarget > this.airGain ? 1 / 240 : 1 / 480;
-    for (let i = 0; i < FRAME; i++) {
+    for (let i = 0; i < frame; i++) {
       this.gain += (target - this.gain) * gainStep;
       this.airGain += (airTarget - this.airGain) * airStep;
       const raw = late[i];

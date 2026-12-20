@@ -4,6 +4,7 @@ import { stopLoop } from "../lib/sounds";
 import { MOBILE_CALL_ACTION_TYPE_ID, MOBILE_CALL_ACCEPT_ACTION_ID, MOBILE_CALL_DECLINE_ACTION_ID, MOBILE_CALL_CHANNEL_ID, MOBILE_MESSAGE_CHANNEL_ID, MOBILE_UPDATE_CHANNEL_ID, MOBILE_CALL_NOTIFICATION_ID } from "../lib/mobileNotificationIds";
 import { NotificationTarget } from "../lib/notificationTarget";
 import { isNativeMobileRuntime } from "../platform/bridge";
+import { ChatNotification } from "../platform/chatNotification";
 import { hasNativeIncomingCall, IncomingCall } from "../platform/incomingCall";
 import { CallStatus } from "../types";
 
@@ -20,7 +21,6 @@ export function useMobileNotifications({
   callStatusRef,
 }: MobileNotificationsOptions) {
   const mobileCallNotificationsReadyRef = useRef(false);
-  const mobileMessageNotificationIdRef = useRef(300000);
   const mobileUpdateNotificationIdRef = useRef(910000);
 
   const ensureMobileCallNotificationsReady = useCallback(async () => {
@@ -183,7 +183,7 @@ export function useMobileNotifications({
   );
 
   const showMobileMessageNotification = useCallback(
-    async (title: string, body: string, target?: NotificationTarget) => {
+    async (title: string, body: string, target?: NotificationTarget, avatarUrl?: string) => {
       if (!isNativeMobileRuntime) {
         return;
       }
@@ -199,31 +199,12 @@ export function useMobileNotifications({
       }
 
       try {
-        mobileMessageNotificationIdRef.current += 1;
-        if (mobileMessageNotificationIdRef.current > 900000) {
-          mobileMessageNotificationIdRef.current = 300000;
-        }
-
-        await LocalNotifications.schedule({
-          notifications: [
-            {
-              id: mobileMessageNotificationIdRef.current,
-              title,
-              body,
-              largeBody: body,
-              channelId: MOBILE_MESSAGE_CHANNEL_ID,
-              smallIcon: "ic_stat_call",
-              iconColor: "#22c55e",
-              extra: {
-                kind: "incoming-message",
-                ...(target?.chatMode === "user"
-                  ? { chatMode: "user", userId: target.userId }
-                  : target?.chatMode === "group"
-                    ? { chatMode: "group", groupId: target.groupId }
-                    : {}),
-              },
-            },
-          ],
+        await ChatNotification.show({
+          title,
+          body,
+          chatMode: target?.chatMode,
+          chatId: target?.chatMode === "group" ? target.groupId : target?.userId,
+          avatarUrl,
         });
       } catch (error) {
         console.warn("[Mobile] message notification failed:", error);

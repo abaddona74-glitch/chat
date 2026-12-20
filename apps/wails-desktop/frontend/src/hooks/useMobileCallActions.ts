@@ -6,6 +6,7 @@ import { startLoop } from "../lib/sounds";
 import { MOBILE_CALL_DECLINE_ACTION_ID } from "../lib/mobileNotificationIds";
 import { NotificationTarget, readNotificationTarget } from "../lib/notificationTarget";
 import { isNativeMobileRuntime } from "../platform/bridge";
+import { ChatNotification } from "../platform/chatNotification";
 import { hasNativeIncomingCall, IncomingCall } from "../platform/incomingCall";
 import { CallStatus } from "../types";
 
@@ -84,12 +85,6 @@ export function useMobileCallActions({
       "localNotificationActionPerformed",
       (event) => {
         const notificationKind = event.notification.extra?.kind;
-        if (notificationKind === "incoming-message") {
-          const target = readNotificationTarget(event.notification.extra);
-          openNotificationTarget(target);
-          return;
-        }
-
         if (notificationKind !== "incoming-call") {
           return;
         }
@@ -106,6 +101,15 @@ export function useMobileCallActions({
     )
       .then((handle) => {
         notificationActionHandle = handle;
+      })
+      .catch(() => { });
+
+    let chatOpenHandle: PluginListenerHandle | undefined;
+    ChatNotification.addListener("open", (target) => {
+      openNotificationTarget(readNotificationTarget(target));
+    })
+      .then((handle) => {
+        chatOpenHandle = handle;
       })
       .catch(() => { });
 
@@ -140,6 +144,7 @@ export function useMobileCallActions({
       void appStateHandle?.remove();
       void notificationActionHandle?.remove();
       void nativeCallActionHandle?.remove();
+      void chatOpenHandle?.remove();
     };
   }, [
     clearMobileCallNotification,

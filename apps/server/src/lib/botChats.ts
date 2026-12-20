@@ -113,6 +113,7 @@ function openPrivate(io: Server, bot: BotAccount, user: User): BotChatDoor {
         void sendPushToUser(user.id, {
           title: bot.displayName,
           body: buildPushPreview(created),
+          avatarUrl: bot.avatarUrl,
           data: { kind: "message", senderId: bot.id }
         }).catch(() => undefined);
       }
@@ -178,6 +179,7 @@ function openGroup(
         void sendPushToUser(userId, {
           title: group.name,
           body: buildPushPreview(created, bot.displayName),
+          avatarUrl: group.avatarUrl,
           data: { kind: "group-message", groupId, senderId: bot.id }
         }).catch(() => undefined);
       }

@@ -719,11 +719,12 @@ export function registerSocketHandlers(io: Server) {
       if (!isUserOnline(payload.recipientId)) {
         const sender = await prisma.user.findUnique({
           where: { id: userId },
-          select: { displayName: true },
+          select: { displayName: true, avatarUrl: true },
         });
         await sendPushToUser(payload.recipientId, {
           title: sender?.displayName ?? "Yangi xabar",
           body: buildPushPreview(message),
+          avatarUrl: sender?.avatarUrl,
           data: {
             kind: "message",
             senderId: userId,
@@ -1261,7 +1262,7 @@ export function registerSocketHandlers(io: Server) {
       });
       const group = await prisma.group.findUnique({
         where: { id: payload.groupId },
-        select: { name: true },
+        select: { name: true, avatarUrl: true },
       });
 
       for (const m of members) {
@@ -1270,6 +1271,7 @@ export function registerSocketHandlers(io: Server) {
           await sendPushToUser(m.userId, {
             title: group?.name ?? "Guruh",
             body: buildPushPreview(message, message.sender?.displayName),
+            avatarUrl: group?.avatarUrl,
             data: {
               kind: "group-message",
               groupId: payload.groupId,

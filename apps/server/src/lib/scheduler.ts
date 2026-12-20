@@ -111,7 +111,7 @@ export function startMessageScheduler(io: Server) {
             });
             const group = await prisma.group.findUnique({
               where: { id: item.groupId },
-              select: { name: true },
+              select: { name: true, avatarUrl: true },
             });
 
             for (const m of members) {
@@ -120,6 +120,7 @@ export function startMessageScheduler(io: Server) {
                 await sendPushToUser(m.userId, {
                   title: group?.name ?? "Guruh",
                   body: buildPushPreview(message, message.sender?.displayName),
+                  avatarUrl: group?.avatarUrl,
                   data: {
                     kind: "group-message",
                     groupId: item.groupId,
@@ -218,11 +219,12 @@ export function startMessageScheduler(io: Server) {
             if (!isUserOnline(item.recipientId)) {
               const sender = await prisma.user.findUnique({
                 where: { id: item.senderId },
-                select: { displayName: true },
+                select: { displayName: true, avatarUrl: true },
               });
               await sendPushToUser(item.recipientId, {
                 title: sender?.displayName ?? "Yangi xabar",
                 body: buildPushPreview(message),
+                avatarUrl: sender?.avatarUrl,
                 data: {
                   kind: "message",
                   senderId: item.senderId,

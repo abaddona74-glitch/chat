@@ -176,9 +176,14 @@ export function createMessagesRouter(io: Server) {
     void notifyBot(message);
 
     if (!isUserOnline(payload.recipientId)) {
+      const sender = await prisma.user.findUnique({
+        where: { id: me.id },
+        select: { displayName: true, avatarUrl: true },
+      });
       await sendPushToUser(payload.recipientId, {
-        title: me.email,
+        title: sender?.displayName ?? "Yangi xabar",
         body: buildPushPreview(message),
+        avatarUrl: sender?.avatarUrl,
         data: {
           kind: "message",
           senderId: me.id,

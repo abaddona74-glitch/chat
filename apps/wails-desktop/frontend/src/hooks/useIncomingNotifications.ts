@@ -9,7 +9,7 @@ type IncomingNotificationsOptions = {
   isWails: boolean;
   users: PublicUser[];
   groups: Group[];
-  showMobileMessageNotification: (title: string, body: string, target?: NotificationTarget | undefined) => Promise<void>;
+  showMobileMessageNotification: (title: string, body: string, target?: NotificationTarget | undefined, avatarUrl?: string) => Promise<void>;
   setChatMode: Dispatch<SetStateAction<ChatMode>>;
   setSelectedUserId: Dispatch<SetStateAction<string>>;
   setSelectedGroupId: Dispatch<SetStateAction<string>>;
@@ -125,7 +125,7 @@ export function useIncomingNotifications({
       }
 
       if (isNativeMobileRuntime) {
-        await showMobileMessageNotification(heading, look?.sender ? `${look.sender}: ${body}` : body, target);
+        await showMobileMessageNotification(heading, look?.sender ? `${look.sender}: ${body}` : body, target, look?.avatarUrl);
       }
     },
     [isWails, showMobileMessageNotification],

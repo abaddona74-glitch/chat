@@ -34,6 +34,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(IncomingCallPlugin.class);
+        registerPlugin(ChatNotificationPlugin.class);
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();

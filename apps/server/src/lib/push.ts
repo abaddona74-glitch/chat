@@ -9,7 +9,22 @@ type PushPayload = {
   body: string;
   data?: Record<string, string>;
   channelId?: string;
+  /** Photo of the chat; the Android app draws it, older versions ignore it. */
+  avatarUrl?: string | null;
 };
+
+/** Only our own uploads and Google profile photos: a phone must not be sent to just any address. */
+export function pushAvatarUrl(avatarUrl: string | null | undefined): string | undefined {
+  if (!avatarUrl) return undefined;
+  try {
+    const url = new URL(avatarUrl, env.PUBLIC_BASE_URL);
+    if (url.pathname.startsWith("/uploads/")) return new URL(url.pathname, env.PUBLIC_BASE_URL).href;
+    if (url.protocol === "https:" && url.hostname.endsWith(".googleusercontent.com")) return url.href;
+  } catch {
+    // Not an address.
+  }
+  return undefined;
+}
 
 let messagingInstance: admin.messaging.Messaging | null | undefined;
 
@@ -120,6 +135,7 @@ async function sendPushToTokens(tokens: string[], payload: PushPayload) {
     return { total: 0, success: 0, failed: 0 };
   }
 
+  const avatar = pushAvatarUrl(payload.avatarUrl);
   try {
     const response = await messaging.sendEachForMulticast({
       tokens,
@@ -127,7 +143,7 @@ async function sendPushToTokens(tokens: string[], payload: PushPayload) {
         title: payload.title,
         body: payload.body,
       },
-      data: payload.data,
+      data: avatar ? { ...payload.data, avatar } : payload.data,
       android: {
         priority: "high",
         notification: {

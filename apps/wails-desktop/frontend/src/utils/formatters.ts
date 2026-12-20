@@ -9,6 +9,8 @@ export function normalizeFileUrl(
   if (url.startsWith("/")) return `${API_URL}${url}`;
   try {
     const u = new URL(url);
+    // Google profile photos are not ours to serve.
+    if (u.hostname.endsWith(".googleusercontent.com")) return url;
     return `${API_URL}${u.pathname}`;
   } catch {
     return url;

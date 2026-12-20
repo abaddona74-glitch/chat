@@ -2194,7 +2194,11 @@ function App() {
         socket.on("app:update", startRemoteUpdate);
         socket.on("connect", () => {
           // Members, roles and who may write can have changed while the connection was down.
-          if (hasSocketConnectedOnceRef.current) void fetchGroups();
+          if (hasSocketConnectedOnceRef.current) {
+            void fetchGroups();
+            // Messages sent meanwhile, also from people who weren't in the list yet.
+            fetchUsers().catch(() => undefined);
+          }
           hasSocketConnectedOnceRef.current = true;
           setIsSocketConnected(true);
           void syncZeroTierNetworks(socket);

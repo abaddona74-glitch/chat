@@ -372,3 +372,43 @@ model Incident {
 
   @@index([status, lastAt])
 }
+
+enum FixStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+  REJECTED
+}
+
+/// Work for the "usta": the program on the administrator's computer where Claude repairs the code.
+model FixJob {
+  id         Int       @id @default(autoincrement())
+  /// Not a relation: the job stays when the old incident is cleaned away.
+  incidentId Int?
+  task       String
+  /// Cardinal gave it by itself, so it counts towards the daily limit.
+  auto       Boolean   @default(false)
+  status     FixStatus @default(QUEUED)
+  /// How many times a worker took it.
+  tries      Int       @default(0)
+  summary    String?
+  checks     String?
+  diff       String?
+  branch     String?
+  createdAt  DateTime  @default(now())
+  /// A running job whose worker has been silent for long is given out again.
+  seenAt     DateTime?
+  finishedAt DateTime?
+
+  @@index([status, id])
+}
+
+/// The one row of settings Cardinal keeps.
+model CardinalState {
+  id           Int       @id @default(1)
+  autoFix      Boolean   @default(true)
+  workerSeenAt DateTime?
+  /// Why the worker cannot work, in its own words.
+  workerNote   String?
+}

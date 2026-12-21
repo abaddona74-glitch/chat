@@ -19,6 +19,7 @@ import { createFriendsRouter } from "./routes/friends.js";
 import { ttsRouter } from "./routes/tts.js";
 import { devRouter } from "./routes/dev.js";
 import { incidentsRouter } from "./routes/incidents.js";
+import { workerRouter } from "./routes/worker.js";
 import { createBotsRouter } from "./routes/bots.js";
 import { createBotApiRouter } from "./routes/botApi.js";
 import { startBotUpdateCleanup } from "./lib/bots.js";
@@ -677,6 +678,7 @@ app.use("/upload", uploadRouter);
 app.use("/tts", ttsRouter);
 app.use("/dev", devRouter);
 app.use("/incidents", incidentsRouter);
+app.use("/worker", workerRouter);
 app.use("/bots", createBotsRouter(io));
 app.use(createBotApiRouter(io));
 

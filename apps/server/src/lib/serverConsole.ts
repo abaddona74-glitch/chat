@@ -8,7 +8,9 @@ import { openBotChat } from "./botChats.js";
 import { callbackQueryId } from "./botFormat.js";
 import type { InlineButton } from "./botMarkup.js";
 import { botUpdates, hashBotSecret, newBotSecret, type BotAccount } from "./bots.js";
+import { asCode, when, type Reply } from "./cardinalText.js";
 import { connectedDevices, latestVersions, orderUpdates, type Device, type UpdateResult } from "./clientUpdates.js";
+import { auto, diff, fix, fixByItself, jobs, reject } from "./fixJobs.js";
 import { OWN_LOG, reportIncidents } from "./incidents.js";
 import { getRecentLogs } from "./monitor.js";
 import { prisma } from "./prisma.js";
@@ -30,6 +32,8 @@ const COMMANDS = [
   { command: "update", description: "Ilovani yangilash: /update ism yoki /update all" },
   { command: "change", description: "Profilingizni o'zgartirish: /change name Yangi ism" },
   { command: "errors", description: "Hal bo'lmagan xatolar" },
+  { command: "fix", description: "Tuzatish: /fix 12 yoki /fix muammoni yozing" },
+  { command: "jobs", description: "Ustadagi vazifalar" },
   { command: "stats", description: "Server holati" },
   { command: "logs", description: "Server jurnalidagi oxirgi xatolar" },
   { command: "help", description: "Buyruqlar ro'yxati" }
@@ -43,6 +47,11 @@ const HELP = [
   "/error 12: bitta xato haqida to'liq",
   "/done 12: xato hal bo'ldi, qaytalansa yana yozaman",
   "/mute 12: bu xato haqida boshqa yozmayman",
+  "",
+  "/fix 12: xatoni ustaga berish, /fix matn: istalgan muammoni",
+  "/jobs: ustadagi vazifalar, /diff 3: nima o'zgargani, /reject 3: rad etish",
+  "/auto on yoki /auto off: yangi xatolarni o'zim ustaga beraymi",
+  "",
   "/online: kim ulangan, qaysi versiyada",
   "/view ism: odam haqida ma'lumot",
   "/update ism: uning ilovasini yangilash",
@@ -70,14 +79,10 @@ const UPDATE_RESULT: Record<UpdateResult, string> = {
 const MAX_LIST = 20;
 const MAX_TEXT = 4000;
 
-type Reply = string | { text: string; buttons: InlineButton[][] };
 type Person = Pick<User, "id" | "displayName" | "username">;
 
 const deviceText = (device: Device) =>
   `${DEVICE[device.type] ?? device.type}${device.version && ` v${device.version}`}${device.outdated ? " (eski)" : ""}`;
-
-const when = (date: Date) =>
-  date.toLocaleString("ru-RU", { timeZone: "Asia/Tashkent", dateStyle: "short", timeStyle: "short" });
 
 function duration(seconds: number) {
   const [days, hours, minutes] = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60];
@@ -255,10 +260,6 @@ async function stats(io: Server): Promise<Reply> {
 
 const SOURCE: Record<string, string> = { server: "server", desktop: "kompyuter ilovasi", mobile: "telefon ilovasi", web: "brauzer" };
 
-/** Shown as code: an app may send anything as its error, and it must not turn into links or bold text. */
-const asCode = (text: string) =>
-  `\`${text.replace(/`/g, "'").replace(/\s+/g, " ").replace(/\w+:\/\/|\bwww\./gi, "")}\``;
-
 const incidentLine = (i: Incident) =>
   `**#${i.id}** ${SOURCE[i.source] ?? i.source}${i.version ? ` v${i.version}` : ""}, ${i.count} marta, ${when(i.lastAt)}\n${asCode(i.title.slice(0, 200))}`;
 
@@ -272,16 +273,17 @@ const closeButtons = ({ id }: Incident): InlineButton[] => [
 
 const MAX_NOTICE = 5;
 
-function notice(incidents: Incident[]): Reply {
+function notice(incidents: Incident[], taken: Set<number>): Reply {
   const shown = incidents.slice(0, MAX_NOTICE);
   const rest = incidents.length - shown.length;
+  const given = taken.size ? "\n\nUstaga berdim: /jobs" : "";
   const title = (i: Incident) => (i.noticedAt ? "Xato yana chiqdi" : "Yangi xato");
   if (incidents.length === 1) {
     const [only] = incidents;
-    return { text: `${title(only)}\n\n${incidentLine(only)}`, buttons: [...openButtons(incidents), closeButtons(only)] };
+    return { text: `${title(only)}\n\n${incidentLine(only)}${given}`, buttons: [...openButtons(incidents), closeButtons(only)] };
   }
   return {
-    text: [`Xatolar: ${incidents.length}`, ...shown.map(incidentLine), ...(rest ? [`Yana ${rest} ta: /errors`] : [])].join("\n\n"),
+    text: [`Xatolar: ${incidents.length}`, ...shown.map(incidentLine), ...(rest ? [`Yana ${rest} ta: /errors`] : [])].join("\n\n") + given,
     buttons: openButtons(shown)
   };
 }
@@ -311,7 +313,7 @@ async function oneError(command: "error" | "done" | "mute", words: string): Prom
   const lines = incident.detail.split("\n").filter((line) => line.trim()).slice(0, 15);
   return {
     text: [incidentLine(incident), `Birinchi marta: ${when(incident.firstAt)}`, lines.map((line) => asCode(line.trim().slice(0, 200))).join("\n")].join("\n\n"),
-    buttons: [closeButtons(incident)]
+    buttons: [[{ text: "Ustaga berish", callback_data: `/fix ${id}` }], closeButtons(incident)]
   };
 }
 
@@ -345,6 +347,16 @@ async function run(io: Server, adminId: string, text: string): Promise<Reply> {
     case "done":
     case "mute":
       return oneError(command.toLowerCase() as "error" | "done" | "mute", words.trim());
+    case "fix":
+      return fix(words.trim());
+    case "jobs":
+      return jobs();
+    case "auto":
+      return auto(words.trim());
+    case "diff":
+      return diff(words.trim());
+    case "reject":
+      return reject(words.trim());
     case "logs":
       return logs();
     default:
@@ -388,6 +400,9 @@ async function findOrCreateAccount(): Promise<BotAccount> {
     return { ...user, bot };
   });
 }
+
+/** Writes to every administrator; silent until Cardinal has started. */
+export let tellAdmins: (reply: Reply) => Promise<void> = async () => undefined;
 
 export async function startServerConsole(io: Server) {
   try {
@@ -445,11 +460,12 @@ export async function startServerConsole(io: Server) {
     // Who knew it under its former name is greeted once more.
     for (const admin of before?.displayName === NAME ? admins : await everyAdmin()) await send(admin, HELP);
 
-    reportIncidents(async (incidents) => {
+    tellAdmins = async (reply) => {
       for (const admin of await everyAdmin()) {
-        await send(admin, notice(incidents)).catch((error) => console.error(OWN_LOG, "Xabar yuborilmadi:", error));
+        await send(admin, reply).catch((error) => console.error(OWN_LOG, "Xabar yuborilmadi:", error));
       }
-    });
+    };
+    reportIncidents(async (incidents) => tellAdmins(notice(incidents, await fixByItself(incidents))));
   } catch (error) {
     console.error("[Console] Cardinal ishga tushmadi:", error);
   }

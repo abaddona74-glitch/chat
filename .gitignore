@@ -32,3 +32,6 @@ scratch/
 test-results/
 .venv/
 graphify-out/
+
+# The usta: its address, token and database
+/tools/usta/usta.local.json

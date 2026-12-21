@@ -18,6 +18,7 @@ import { usersRouter } from "./routes/users.js";
 import { createFriendsRouter } from "./routes/friends.js";
 import { ttsRouter } from "./routes/tts.js";
 import { devRouter } from "./routes/dev.js";
+import { incidentsRouter } from "./routes/incidents.js";
 import { createBotsRouter } from "./routes/bots.js";
 import { createBotApiRouter } from "./routes/botApi.js";
 import { startBotUpdateCleanup } from "./lib/bots.js";
@@ -29,10 +30,13 @@ import {
   orderUpdates,
   updatesDir
 } from "./lib/clientUpdates.js";
+import { collectIncidents } from "./lib/incidents.js";
 import { startServerConsole } from "./lib/serverConsole.js";
 import { registerSocketHandlers } from "./socket.js";
 import { getRecentEvents, getRecentLogs, getStats, subscribeLogs, subscribeMonitor } from "./lib/monitor.js";
 import { sendPushUpdateAvailableToAndroid } from "./lib/push.js";
+
+collectIncidents();
 
 // Support multiple client origins (desktop + web + dev)
 const allowedOrigins = env.CLIENT_URL.split(",").map((o) => o.trim());
@@ -45,6 +49,8 @@ function isOriginAllowed(origin: string | undefined): boolean {
   return false;
 }
 
+const foreignOrigin = () => Object.assign(new Error("CORS taqiqlangan"), { expose: true, status: 403 });
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -55,7 +61,7 @@ const io = new Server(server, {
       if (isOriginAllowed(origin)) {
         cb(null, true);
       } else {
-        cb(new Error("CORS taqiqlangan"), false);
+        cb(foreignOrigin(), false);
       }
     },
     credentials: true
@@ -71,7 +77,7 @@ app.use(
       if (isOriginAllowed(origin)) {
         cb(null, true);
       } else {
-        cb(new Error("CORS taqiqlangan"), false);
+        cb(foreignOrigin(), false);
       }
     },
     credentials: true
@@ -670,10 +676,17 @@ app.use("/groups", createGroupsRouter(io));
 app.use("/upload", uploadRouter);
 app.use("/tts", ttsRouter);
 app.use("/dev", devRouter);
+app.use("/incidents", incidentsRouter);
 app.use("/bots", createBotsRouter(io));
 app.use(createBotApiRouter(io));
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  // A wrong request, such as broken JSON or a foreign origin, is the fault of whoever sent it.
+  const { expose, status } = (error ?? {}) as { expose?: boolean; status?: number };
+  if (expose && status) {
+    console.warn("[HTTP]", status, String(error));
+    return res.status(status).json({ message: "Noto'g'ri so'rov." });
+  }
   console.error(error);
   return res.status(500).json({ message: "Server xatosi." });
 });

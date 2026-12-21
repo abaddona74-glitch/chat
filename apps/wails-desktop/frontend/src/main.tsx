@@ -9,6 +9,7 @@ import { Quit } from "../wailsjs/runtime/runtime";
 import { ResizeEdges } from "./components/window/ResizeEdges";
 import { TitleBar } from "./components/window/TitleBar";
 import { isWailsRuntime } from "./platform/bridge";
+import { reportCrash, watchCrashes } from "./lib/crashReport";
 import type { NotificationLook } from "./lib/notificationTarget";
 import { getInitialLetter } from "./utils/formatters";
 
@@ -17,6 +18,7 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { err
   static getDerivedStateFromError(error: Error) { return { error }; }
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error("React Error Boundary:", error, info);
+    reportCrash(error);
   }
   render() {
     if (this.state.error) {
@@ -202,4 +204,5 @@ async function bootstrap() {
   );
 }
 
+watchCrashes();
 void bootstrap();

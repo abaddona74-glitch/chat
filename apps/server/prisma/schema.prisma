@@ -345,3 +345,30 @@ model BotUpdate {
   @@index([botId, id])
   @@index([createdAt])
 }
+
+enum IncidentStatus {
+  OPEN
+  MUTED
+  DONE
+}
+
+/// One kind of error, of the server or of an app, however many times it happened. Cardinal reports them.
+model Incident {
+  id          Int            @id @default(autoincrement())
+  /// Hash of the source and the message without its changing parts.
+  fingerprint String         @unique
+  /// server, desktop, mobile or web
+  source      String
+  title       String
+  detail      String
+  version     String?
+  count       Int            @default(1)
+  status      IncidentStatus @default(OPEN)
+  /// The administrators have still to be told.
+  notice      Boolean        @default(true)
+  noticedAt   DateTime?
+  firstAt     DateTime       @default(now())
+  lastAt      DateTime       @default(now())
+
+  @@index([status, lastAt])
+}

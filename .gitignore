@@ -24,6 +24,8 @@ Thumbs.db
 /apps/server/server*.err
 /apps/server/chat-server-deploy.tar.gz
 /apps/server/audio.mp3
+/apps/server/running.pid
+/apps/server/last-crash.txt
 env-backup.zip
 *.zip
 scratch/

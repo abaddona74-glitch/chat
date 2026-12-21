@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { User } from "@prisma/client";
+import type { Incident, User } from "@prisma/client";
 import sharp from "sharp";
 import type { Server } from "socket.io";
 import { env } from "../config/env.js";
@@ -9,14 +9,17 @@ import { callbackQueryId } from "./botFormat.js";
 import type { InlineButton } from "./botMarkup.js";
 import { botUpdates, hashBotSecret, newBotSecret, type BotAccount } from "./bots.js";
 import { connectedDevices, latestVersions, orderUpdates, type Device, type UpdateResult } from "./clientUpdates.js";
+import { OWN_LOG, reportIncidents } from "./incidents.js";
 import { getRecentLogs } from "./monitor.js";
 import { prisma } from "./prisma.js";
 import { profileUpdateSchema, updateProfile } from "./profile.js";
 
 /**
- * "Server konsoli": a chat only administrators have, where they run the server with commands.
+ * "Cardinal": a chat only administrators have. It tells them what broke and runs the server by their commands.
  * It is a bot that lives in the server itself; nobody owns it and its token is never known.
  */
+
+const NAME = "Cardinal";
 
 /** What the account is found by. Nobody can register such an address. */
 export const CONSOLE_EMAIL = "server-console@bots.invalid";
@@ -26,14 +29,20 @@ const COMMANDS = [
   { command: "view", description: "Odam haqida: /view ism" },
   { command: "update", description: "Ilovani yangilash: /update ism yoki /update all" },
   { command: "change", description: "Profilingizni o'zgartirish: /change name Yangi ism" },
+  { command: "errors", description: "Hal bo'lmagan xatolar" },
   { command: "stats", description: "Server holati" },
-  { command: "logs", description: "Oxirgi xatolar" },
+  { command: "logs", description: "Server jurnalidagi oxirgi xatolar" },
   { command: "help", description: "Buyruqlar ro'yxati" }
 ];
 
 const HELP = [
-  "**Server konsoli**",
+  "**Cardinal**",
+  "Server va ilovalarni kuzataman. Biror narsa buzilsa, o'zim yozaman.",
   "",
+  "/errors: hal bo'lmagan xatolar",
+  "/error 12: bitta xato haqida to'liq",
+  "/done 12: xato hal bo'ldi, qaytalansa yana yozaman",
+  "/mute 12: bu xato haqida boshqa yozmayman",
   "/online: kim ulangan, qaysi versiyada",
   "/view ism: odam haqida ma'lumot",
   "/update ism: uning ilovasini yangilash",
@@ -42,7 +51,7 @@ const HELP = [
   "/change username yangi_nom: username'ingizni o'zgartirish",
   "/change status matn: holatingizni o'zgartirish",
   "/stats: server holati",
-  "/logs: oxirgi xatolar",
+  "/logs: server jurnalidagi oxirgi xatolar",
   "",
   "Ism o'rniga username yoki email ham yozsa bo'ladi."
 ].join("\n");
@@ -244,6 +253,68 @@ async function stats(io: Server): Promise<Reply> {
   ].join("\n");
 }
 
+const SOURCE: Record<string, string> = { server: "server", desktop: "kompyuter ilovasi", mobile: "telefon ilovasi", web: "brauzer" };
+
+/** Shown as code: an app may send anything as its error, and it must not turn into links or bold text. */
+const asCode = (text: string) =>
+  `\`${text.replace(/`/g, "'").replace(/\s+/g, " ").replace(/\w+:\/\/|\bwww\./gi, "")}\``;
+
+const incidentLine = (i: Incident) =>
+  `**#${i.id}** ${SOURCE[i.source] ?? i.source}${i.version ? ` v${i.version}` : ""}, ${i.count} marta, ${when(i.lastAt)}\n${asCode(i.title.slice(0, 200))}`;
+
+const openButtons = (incidents: Incident[]): InlineButton[][] =>
+  incidents.map((i) => [{ text: `#${i.id} batafsil`, callback_data: `/error ${i.id}` }]);
+
+const closeButtons = ({ id }: Incident): InlineButton[] => [
+  { text: "Hal bo'ldi", callback_data: `/done ${id}` },
+  { text: "Boshqa yozma", callback_data: `/mute ${id}` }
+];
+
+const MAX_NOTICE = 5;
+
+function notice(incidents: Incident[]): Reply {
+  const shown = incidents.slice(0, MAX_NOTICE);
+  const rest = incidents.length - shown.length;
+  const title = (i: Incident) => (i.noticedAt ? "Xato yana chiqdi" : "Yangi xato");
+  if (incidents.length === 1) {
+    const [only] = incidents;
+    return { text: `${title(only)}\n\n${incidentLine(only)}`, buttons: [...openButtons(incidents), closeButtons(only)] };
+  }
+  return {
+    text: [`Xatolar: ${incidents.length}`, ...shown.map(incidentLine), ...(rest ? [`Yana ${rest} ta: /errors`] : [])].join("\n\n"),
+    buttons: openButtons(shown)
+  };
+}
+
+async function errors(): Promise<Reply> {
+  const where = { status: "OPEN" } as const;
+  const [open, total] = await Promise.all([
+    prisma.incident.findMany({ where, orderBy: { lastAt: "desc" }, take: 10 }),
+    prisma.incident.count({ where })
+  ]);
+  if (total === 0) return "Hal bo'lmagan xato yo'q.";
+  return { text: [`Hal bo'lmagan xatolar: ${total}`, ...open.map(incidentLine)].join("\n\n"), buttons: openButtons(open) };
+}
+
+async function oneError(command: "error" | "done" | "mute", words: string): Promise<Reply> {
+  const id = Number(/^#?(\d{1,9})$/.exec(words)?.[1]);
+  const incident = id ? await prisma.incident.findUnique({ where: { id } }) : null;
+  if (!incident) return "Bunday xato yo'q. Ro'yxati: /errors";
+  if (command === "done") {
+    await prisma.incident.update({ where: { id }, data: { status: "DONE", notice: false } });
+    return `#${id} yopildi. Qaytalansa, yana yozaman.`;
+  }
+  if (command === "mute") {
+    await prisma.incident.update({ where: { id }, data: { status: "MUTED", notice: false } });
+    return `#${id} haqida boshqa yozmayman. Qaytarish: /done ${id}`;
+  }
+  const lines = incident.detail.split("\n").filter((line) => line.trim()).slice(0, 15);
+  return {
+    text: [incidentLine(incident), `Birinchi marta: ${when(incident.firstAt)}`, lines.map((line) => asCode(line.trim().slice(0, 200))).join("\n")].join("\n\n"),
+    buttons: [closeButtons(incident)]
+  };
+}
+
 function logs(): Reply {
   const lines = getRecentLogs(2000)
     .filter((line) => line.level === "error" || line.level === "warn")
@@ -268,6 +339,12 @@ async function run(io: Server, adminId: string, text: string): Promise<Reply> {
       return change(io, adminId, words.trim());
     case "stats":
       return stats(io);
+    case "errors":
+      return errors();
+    case "error":
+    case "done":
+    case "mute":
+      return oneError(command.toLowerCase() as "error" | "done" | "mute", words.trim());
     case "logs":
       return logs();
     default:
@@ -276,27 +353,27 @@ async function run(io: Server, adminId: string, text: string): Promise<Reply> {
 }
 
 async function makeAvatar() {
-  const name = "server-console.png";
+  const name = "cardinal.png";
   const file = path.resolve(process.cwd(), env.UPLOAD_DIR, name);
   if (!fs.existsSync(file)) {
-    // Iconsax "code-1"
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#0f766e"/><g transform="translate(56 56) scale(6)"><path fill="#fff" d="M16.19 2H7.81C4.17 2 2 4.17 2 7.81v8.37C2 19.83 4.17 22 7.81 22h8.37c3.64 0 5.81-2.17 5.81-5.81V7.81C22 4.17 19.83 2 16.19 2ZM9.94 13.27a7.077 7.077 0 0 1-2.72 2.4.742.742 0 0 1-1-.33.745.745 0 0 1 .34-1.01c.87-.43 1.61-1.09 2.14-1.89.18-.27.18-.61 0-.88-.54-.8-1.28-1.46-2.14-1.89a.74.74 0 0 1-.34-1.01c.18-.37.63-.52 1-.33 1.1.55 2.04 1.38 2.72 2.4.52.77.52 1.77 0 2.54ZM17 15.75h-4c-.41 0-.75-.34-.75-.75s.34-.75.75-.75h4c.41 0 .75.34.75.75s-.34.75-.75.75Z"/></g></svg>`;
+    // Iconsax "radar"
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#9f1d35"/><g transform="translate(56 56) scale(6)"><path fill="#fff" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm0 17.75c-4.27 0-7.75-3.48-7.75-7.75 0-1.36.36-2.69 1.03-3.86a.75.75 0 0 1 1.02-.28l6.07 3.49c.36.21.48.66.28 1.02-.21.36-.66.48-1.02.28L6.24 9.56c-.32.77-.49 1.6-.49 2.44 0 3.45 2.8 6.25 6.25 6.25s6.25-2.8 6.25-6.25a6.252 6.252 0 0 0-10-5 .75.75 0 0 1-.9-1.2A7.715 7.715 0 0 1 12 4.25c4.27 0 7.75 3.48 7.75 7.75s-3.48 7.75-7.75 7.75Z"/></g></svg>`;
     await sharp(Buffer.from(svg)).png().toFile(file);
   }
   return `/uploads/${name}`;
 }
 
 async function findOrCreateAccount(): Promise<BotAccount> {
-  const details = { description: "Serverni buyruqlar bilan boshqarish.", commands: COMMANDS };
+  const details = { description: "Serverni kuzatadi va boshqaradi.", commands: COMMANDS };
   const avatarUrl = await makeAvatar();
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.upsert({
       where: { email: CONSOLE_EMAIL },
-      update: { avatarUrl },
+      update: { avatarUrl, displayName: NAME },
       create: {
         email: CONSOLE_EMAIL,
         passwordHash: "!",
-        displayName: "Server konsoli",
+        displayName: NAME,
         avatarUrl,
         isBot: true,
         isEmailVerified: true
@@ -314,6 +391,7 @@ async function findOrCreateAccount(): Promise<BotAccount> {
 
 export async function startServerConsole(io: Server) {
   try {
+    const before = await prisma.user.findUnique({ where: { email: CONSOLE_EMAIL }, select: { displayName: true } });
     const bot = await findOrCreateAccount();
 
     const send = async (admin: User, reply: Reply) => {
@@ -362,9 +440,17 @@ export async function startServerConsole(io: Server) {
     });
     for (const admin of admins) {
       await prisma.botChat.create({ data: { botId: bot.id, userId: admin.id } });
-      await send(admin, HELP);
     }
+    const everyAdmin = () => prisma.user.findMany({ where: { isAdmin: true, isBot: false } });
+    // Who knew it under its former name is greeted once more.
+    for (const admin of before?.displayName === NAME ? admins : await everyAdmin()) await send(admin, HELP);
+
+    reportIncidents(async (incidents) => {
+      for (const admin of await everyAdmin()) {
+        await send(admin, notice(incidents)).catch((error) => console.error(OWN_LOG, "Xabar yuborilmadi:", error));
+      }
+    });
   } catch (error) {
-    console.error("[Console] Server konsoli ishga tushmadi:", error);
+    console.error("[Console] Cardinal ishga tushmadi:", error);
   }
 }

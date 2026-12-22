@@ -7,7 +7,18 @@ import {
   VolumeCross,
   RotateLeft,
   CloseCircle,
+  FolderOpen,
+  ReceiveSquare,
 } from "iconsax-react";
+import toast from "react-hot-toast";
+import {
+  FileExistsInDownloads,
+  GetDownloadPath,
+  SaveFileFromURL,
+  ShowInExplorer,
+  isWailsRuntime,
+} from "../../platform/bridge";
+import { ProgressRing } from "./ProgressRing";
 import { PlayIcon, RangeBar, formatClock } from "./MediaControls";
 
 export type MusicTrack = {
@@ -26,6 +37,8 @@ export type MusicTrack = {
 export type MusicPlaybackState = {
   track: MusicTrack | null;
   isPlaying: boolean;
+  /** Asked to play, but the sound has not come yet. */
+  loading?: boolean;
   progress: number;
   currentTime: number;
   duration: number;
@@ -120,6 +133,69 @@ export function extractMusicTitle(fileName: string | null | undefined): {
   return { artist: "", title: name };
 }
 
+/** Saves the track, then opens the folder it is in. Phones and browsers only save. */
+function MusicDownloadButton({ src, fileName }: { src: string; fileName: string }) {
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Song names often have characters Windows does not allow in a file name.
+  const localName = fileName.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/[. ]+$/, "") || "audio";
+
+  useEffect(() => {
+    let current = true;
+    FileExistsInDownloads(localName)
+      .then((exists) => current && setSaved(exists))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [localName]);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      if (!(await SaveFileFromURL(src, localName))) throw new Error("not saved");
+      setSaved(isWailsRuntime);
+      toast.success("Musiqa yuklab olindi");
+    } catch {
+      toast.error("Musiqani yuklab bo'lmadi");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const show = async () => {
+    try {
+      // The file may have been deleted or moved since.
+      if (!(await FileExistsInDownloads(localName))) {
+        setSaved(false);
+        toast.error("Fayl topilmadi, qayta yuklab oling");
+        return;
+      }
+      await ShowInExplorer(await GetDownloadPath(localName));
+    } catch {
+      toast.error("Papkani ochib bo'lmadi");
+    }
+  };
+
+  if (saving) {
+    return (
+      <div className="mp-btn music-saving" title="Yuklab olinmoqda">
+        <ProgressRing percent={25} size={22} />
+      </div>
+    );
+  }
+  const label = saved ? "Papkada ko'rsatish" : "Yuklab olish";
+  return (
+    <button type="button" className="mp-btn" onClick={saved ? show : save} aria-label={label} title={label}>
+      {saved ? (
+        <FolderOpen size={20} variant="Linear" color="currentColor" />
+      ) : (
+        <ReceiveSquare size={20} variant="Linear" color="currentColor" />
+      )}
+    </button>
+  );
+}
+
 /** Telegram-style Music Player in message bubble (UI only — no <audio>) */
 export function MusicMessagePlayer({
   src,
@@ -138,6 +214,7 @@ export function MusicMessagePlayer({
 
   const isActiveTrack = playback.track?.src === src;
   const isPlaying = isActiveTrack && playback.isPlaying;
+  const isLoading = isActiveTrack && !!playback.loading;
   const progress = isActiveTrack ? playback.progress : 0;
   const currentTime = isActiveTrack ? playback.currentTime : 0;
   const duration = isActiveTrack ? playback.duration : 0;
@@ -153,11 +230,13 @@ export function MusicMessagePlayer({
     <div className={`music-player${isMine ? " mine" : ""}`}>
       <button
         type="button"
-        className="mp-round"
+        className={`mp-round${isLoading ? " loading" : ""}`}
         onClick={togglePlay}
-        aria-label={isPlaying ? "To'xtatish" : "Ijro etish"}
+        aria-label={isPlaying || isLoading ? "To'xtatish" : "Ijro etish"}
+        aria-busy={isLoading}
       >
-        <PlayIcon playing={isPlaying} size={18} />
+        <PlayIcon playing={isPlaying || isLoading} size={18} />
+        {isLoading && <ProgressRing percent={25} size={38} />}
       </button>
       <div className="music-info">
         <div className="music-title" title={title || fileName || undefined}>
@@ -176,6 +255,7 @@ export function MusicMessagePlayer({
           />
         )}
       </div>
+      <MusicDownloadButton src={src} fileName={fileName || title || "audio"} />
     </div>
   );
 }
@@ -216,87 +296,78 @@ export function GlobalMusicController() {
   }, []);
 
   useEffect(() => {
+    /** The track shows at once, with a ring turning until its sound comes. */
+    const startTrack = (a: HTMLAudioElement, track: MusicTrack) => {
+      if (currentSrcRef.current !== track.src) {
+        a.src = track.src;
+        a.defaultPlaybackRate = track.isVoice ? voiceSpeed : 1;
+        a.load();
+        currentSrcRef.current = track.src;
+      }
+      a.volume = volume;
+      cancelAnimationFrame(animRef.current);
+      emitMusicState({
+        track,
+        isPlaying: false,
+        loading: true,
+        progress: 0,
+        currentTime: 0,
+        duration: getEffectiveDuration(a.duration, track.durationHintSec),
+      });
+      resume(a);
+    };
+
+    const resume = (a: HTMLAudioElement) => {
+      const src = currentSrcRef.current;
+      emitMusicState({ ...globalMusicState, loading: a.readyState < HTMLMediaElement.HAVE_FUTURE_DATA });
+      a.play()
+        .then(() => {
+          emitMusicState({ ...globalMusicState, isPlaying: true, loading: false });
+          startProgressLoop();
+        })
+        .catch((error: unknown) => {
+          // Another track was chosen, or this one was paused before it began.
+          if (currentSrcRef.current !== src) return;
+          if ((error as DOMException)?.name === "AbortError") {
+            emitMusicState({ ...globalMusicState, isPlaying: false, loading: false });
+            return;
+          }
+          // Forgotten, so that the next press loads it anew.
+          currentSrcRef.current = "";
+          emitMusicState({ track: null, isPlaying: false, progress: 0, currentTime: 0, duration: 0 });
+          toast.error("Audioni ochib bo'lmadi");
+        });
+    };
+
     const handler = (cmd: MusicCommand) => {
       const a = audioRef.current;
       if (!a) return;
 
       switch (cmd.type) {
         case "play": {
-          if (currentSrcRef.current !== cmd.track.src) {
-            a.src = cmd.track.src;
-            a.defaultPlaybackRate = cmd.track.isVoice ? voiceSpeed : 1;
-            a.load();
-            currentSrcRef.current = cmd.track.src;
-          }
-          a.volume = volume;
-          a.play()
-            .then(() => {
-              const effectiveDuration = getEffectiveDuration(
-                a.duration,
-                cmd.track.durationHintSec,
-              );
-              emitMusicState({
-                track: cmd.track,
-                isPlaying: true,
-                progress: 0,
-                currentTime: 0,
-                duration: effectiveDuration,
-              });
-              startProgressLoop();
-            })
-            .catch(() => {});
+          startTrack(a, cmd.track);
           break;
         }
         case "pause": {
           a.pause();
           cancelAnimationFrame(animRef.current);
-          emitMusicState({ ...globalMusicState, isPlaying: false });
+          emitMusicState({ ...globalMusicState, isPlaying: false, loading: false });
           break;
         }
         case "resume": {
-          a.play()
-            .then(() => {
-              emitMusicState({ ...globalMusicState, isPlaying: true });
-              startProgressLoop();
-            })
-            .catch(() => {});
+          resume(a);
           break;
         }
         case "toggle": {
           const isCurrentTrack = globalMusicState.track?.src === cmd.track.src;
-          if (isCurrentTrack && globalMusicState.isPlaying) {
+          if (isCurrentTrack && (globalMusicState.isPlaying || globalMusicState.loading)) {
             a.pause();
             cancelAnimationFrame(animRef.current);
-            emitMusicState({ ...globalMusicState, isPlaying: false });
-          } else if (isCurrentTrack && !globalMusicState.isPlaying) {
-            a.play()
-              .then(() => {
-                emitMusicState({ ...globalMusicState, isPlaying: true });
-                startProgressLoop();
-              })
-              .catch(() => {});
+            emitMusicState({ ...globalMusicState, isPlaying: false, loading: false });
+          } else if (isCurrentTrack) {
+            resume(a);
           } else {
-            a.src = cmd.track.src;
-            a.defaultPlaybackRate = cmd.track.isVoice ? voiceSpeed : 1;
-            a.load();
-            currentSrcRef.current = cmd.track.src;
-            a.volume = volume;
-            a.play()
-              .then(() => {
-                const effectiveDuration = getEffectiveDuration(
-                  a.duration,
-                  cmd.track.durationHintSec,
-                );
-                emitMusicState({
-                  track: cmd.track,
-                  isPlaying: true,
-                  progress: 0,
-                  currentTime: 0,
-                  duration: effectiveDuration,
-                });
-                startProgressLoop();
-              })
-              .catch(() => {});
+            startTrack(a, cmd.track);
           }
           break;
         }
@@ -376,7 +447,7 @@ export function GlobalMusicController() {
   const track = playback.track;
 
   const togglePlay = () => {
-    if (playback.isPlaying) {
+    if (playback.isPlaying || playback.loading) {
       sendMusicCommand({ type: "pause" });
     } else {
       sendMusicCommand({ type: "resume" });
@@ -436,6 +507,12 @@ export function GlobalMusicController() {
             });
           }
         }}
+        onWaiting={() => {
+          if (globalMusicState.isPlaying) emitMusicState({ ...globalMusicState, loading: true });
+        }}
+        onPlaying={() => {
+          if (globalMusicState.loading) emitMusicState({ ...globalMusicState, loading: false });
+        }}
         onEnded={handleEnded}
         style={{ display: "none" }}
       />
@@ -455,7 +532,7 @@ export function GlobalMusicController() {
               onClick={togglePlay}
               style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              <PlayIcon playing={playback.isPlaying} size={18} />
+              <PlayIcon playing={playback.isPlaying || !!playback.loading} size={18} />
             </button>
             <button
               className="gmb-btn"

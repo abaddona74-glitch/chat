@@ -27,6 +27,26 @@
   text-overflow: ellipsis;
 }
 
+.music-player .mp-btn {
+  color: inherit;
+  opacity: 0.8;
+}
+.music-player .mp-btn:hover,
+.music-player .music-saving {
+  opacity: 1;
+}
+.music-player .music-saving {
+  cursor: default;
+}
+/* The ring runs along the edge of the play button until the sound comes. */
+.mp-round.loading {
+  position: relative;
+}
+.mp-round.loading .progress-ring {
+  position: absolute;
+  inset: 0;
+}
+
 .music-player.mine .music-title,
 .music-player.mine .music-artist {
   color: #fff;

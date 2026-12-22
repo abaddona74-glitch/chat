@@ -252,7 +252,8 @@ input[type="range"].volume-slider.aud-slider::-webkit-slider-thumb {
 /* Minimized call strip: spans the chat column, so it can never cover the sidebar or the docked profile panel. */
 .call-strip-area {
   position: fixed;
-  top: calc(84px + var(--titlebar-h));
+  /* Leaves 2px under the floating date (.floating-date). */
+  top: calc(92px + var(--titlebar-h));
   right: 8px;
   transition: right var(--panel-slide);
   z-index: 150;
@@ -260,6 +261,10 @@ input[type="range"].volume-slider.aud-slider::-webkit-slider-thumb {
   justify-content: center;
   container-type: inline-size;
   pointer-events: none;
+}
+/* The music bar pushes the chat down by its height. */
+body:has(.global-music-bar) .call-strip-area {
+  top: calc(134px + var(--titlebar-h));
 }
 .call-strip {
   display: flex;

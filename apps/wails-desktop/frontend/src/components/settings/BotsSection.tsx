@@ -2,23 +2,11 @@ import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Add, ArrowLeft2, Copy } from "iconsax-react";
 import { api } from "../../lib/api";
+import { MyBot, errorText, fetchMyBots, updateMyBot, uploadPhoto } from "../../lib/myBots";
 import { PublicUser } from "../../types";
 import { avatarTint, getInitialLetter, normalizeFileUrl } from "../../utils/formatters";
 import { ConfirmDialog } from "../modals/ConfirmDialog";
 import { Group, Row, SwitchRow } from "./SettingsParts";
-
-type MyBot = {
-  id: string;
-  displayName: string;
-  username: string;
-  avatarUrl: string | null;
-  description: string | null;
-  readAll: boolean;
-  inline: boolean;
-};
-
-const errorText = (error: unknown, fallback: string) =>
-  (error as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
 
 function BotAvatar({ bot }: { bot: MyBot }) {
   return (
@@ -45,9 +33,8 @@ export function BotsSection({
 
   const load = () => {
     setFailed(false);
-    api
-      .get<{ bots: MyBot[] }>("/bots")
-      .then((res) => setBots(res.data.bots))
+    fetchMyBots()
+      .then(setBots)
       .catch(() => setFailed(true));
   };
   useEffect(load, []);
@@ -212,8 +199,7 @@ function BotDetails({ bot, token, onToken, onBack, onChanged, onDeleted, onOpenB
   const update = async (data: Partial<MyBot>) => {
     setBusy(true);
     try {
-      const res = await api.patch<{ bot: MyBot }>(`/bots/${bot.id}`, data);
-      onChanged(res.data.bot);
+      onChanged(await updateMyBot(bot.id, data));
       toast.success("Saqlandi");
     } catch (error) {
       toast.error(errorText(error, "Saqlab bo'lmadi"));
@@ -226,14 +212,9 @@ function BotDetails({ bot, token, onToken, onBack, onChanged, onDeleted, onOpenB
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const form = new FormData();
-    form.append("file", file);
     setBusy(true);
     try {
-      const uploaded = await api.post<{ url: string }>("/upload", form, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      await update({ avatarUrl: uploaded.data.url });
+      await update({ avatarUrl: await uploadPhoto(file) });
     } catch {
       toast.error("Rasmni yuklab bo'lmadi");
       setBusy(false);

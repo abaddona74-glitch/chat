@@ -3978,6 +3978,16 @@ function App() {
             () => toast.error("Botni to'xtatib bo'lmadi"),
           )
         }
+        onBotChanged={(bot) => {
+          setUsers((prev) =>
+            prev.map((u) =>
+              u.id === bot.id
+                ? { ...u, displayName: bot.displayName, avatarUrl: bot.avatarUrl, botDescription: bot.description }
+                : u,
+            ),
+          );
+          setBrokenAvatarIds(({ [bot.id]: _, ...rest }) => rest);
+        }}
         autoAnswerConfig={autoAnswerConfig}
         onToggleAutoAnswer={toggleAutoAnswerFor}
         callStatus={callStatus}

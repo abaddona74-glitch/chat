@@ -629,6 +629,17 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.bot-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bot-panel-form {
+  padding: 0;
+}
+.right-panel .bot-panel-form input {
+  margin-top: 0;
+}
 
 /* Buttons under a bot's message */
 .bot-inline {

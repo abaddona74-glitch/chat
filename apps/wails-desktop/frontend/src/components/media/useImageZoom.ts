@@ -5,20 +5,25 @@ type Point = { x: number; y: number };
 const DOUBLE_TAP_SCALE = 2.5;
 const DOUBLE_TAP_MS = 350;
 const KEY_STEP = 1.5;
+/** How far, or how fast, a photo is swiped before letting go closes it. */
+const SWIPE_CLOSE_PX = 110;
+const SWIPE_CLOSE_SPEED = 0.6;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /**
  * Zoom and pan for a photo centred in a full-window stage: wheel, drag, pinch, double tap and
- * the + / - / 0 keys. The transform is written straight to the image, so a gesture never
+ * the + / - / 0 keys. A photo at its normal size is swiped up or down to close it. The transform is written straight to the image, so a gesture never
  * re-renders React.
  */
-export function useImageZoom(url: string) {
+export function useImageZoom(url: string, onClose: () => void) {
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   /** The last press turned into a drag or a pinch, so its click must not close the viewer. */
   const draggedRef = useRef(false);
   const resetRef = useRef<() => void>(() => {});
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -32,6 +37,8 @@ export function useImageZoom(url: string) {
     const pointers = new Map<number, Point>();
     let pressed: Point = { x: 0, y: 0 };
     let lastTap: (Point & { time: number }) | null = null;
+    /** A swipe to close: how far it has gone, its speed (px/ms) and the backdrop's own opacity. */
+    let swipe: { y: number; speed: number; time: number; dim: number } | null = null;
 
     const apply = (smooth: boolean) => {
       if (scale === 1) {
@@ -47,6 +54,23 @@ export function useImageZoom(url: string) {
       image.classList.toggle("smooth", smooth);
       image.style.transform = scale === 1 ? "" : `translate(${x}px, ${y}px) scale(${scale})`;
       stage.classList.toggle("zoomed", scale > 1);
+    };
+
+    const showSwipe = () => {
+      if (!swipe) return;
+      const faded = Math.min(1, Math.abs(swipe.y) / stage.clientHeight);
+      image.classList.remove("smooth");
+      image.style.transform = `translate(0px, ${swipe.y}px)`;
+      stage.style.backgroundColor = `rgba(0, 0, 0, ${swipe.dim * (1 - faded)})`;
+    };
+
+    /** Puts the photo and the backdrop back. */
+    const dropSwipe = (smooth: boolean) => {
+      if (!swipe) return;
+      swipe = null;
+      stage.classList.remove("swiping");
+      stage.style.backgroundColor = "";
+      apply(smooth);
     };
 
     /** Scales around `at` (client coordinates), which stays where it is on the screen. */
@@ -66,6 +90,7 @@ export function useImageZoom(url: string) {
       lastTap = null;
       pointers.clear();
       stage.classList.remove("dragging");
+      dropSwipe(false);
       apply(false);
     };
 
@@ -90,6 +115,7 @@ export function useImageZoom(url: string) {
     const onPointerDown = (e: PointerEvent) => {
       if (e.isPrimary) {
         pointers.clear();
+        dropSwipe(false);
         draggedRef.current = false;
       }
       if (e.button !== 0 || pointers.size === 2) return;
@@ -97,7 +123,10 @@ export function useImageZoom(url: string) {
       if (e.pointerType === "mouse" && (e.target as Element).closest("button")) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 1) pressed = { x: e.clientX, y: e.clientY };
-      else draggedRef.current = true;
+      else {
+        draggedRef.current = true;
+        dropSwipe(false);
+      }
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -108,6 +137,21 @@ export function useImageZoom(url: string) {
         // Start from here, so the photo does not jump by the slack.
         draggedRef.current = true;
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const upright = Math.abs(e.clientY - pressed.y) > Math.abs(e.clientX - pressed.x);
+        if (e.pointerType !== "mouse" && scale === 1 && upright) {
+          const dim = Number(getComputedStyle(stage).backgroundColor.match(/[\d.]+(?=\))/)?.[0]);
+          swipe = { y: 0, speed: 0, time: e.timeStamp, dim };
+          stage.classList.add("swiping");
+        }
+        return;
+      }
+      if (swipe) {
+        const step = e.clientY - pointers.get(e.pointerId)!.y;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        swipe.y += step;
+        swipe.speed = step / Math.max(1, e.timeStamp - swipe.time);
+        swipe.time = e.timeStamp;
+        showSwipe();
         return;
       }
       const before = grip();
@@ -123,6 +167,14 @@ export function useImageZoom(url: string) {
     const onPointerEnd = (e: PointerEvent) => {
       if (!pointers.delete(e.pointerId)) return;
       if (!pointers.size) stage.classList.remove("dragging");
+      if (swipe) {
+        // A finger that rested before letting go was not flicking.
+        const speed = e.timeStamp - swipe.time < 60 ? swipe.speed * Math.sign(swipe.y) : 0;
+        const far = Math.abs(swipe.y) > SWIPE_CLOSE_PX && speed > -SWIPE_CLOSE_SPEED;
+        // Closing leaves the photo where it is; it fades from there.
+        if (e.type === "pointerup" && (far || speed > SWIPE_CLOSE_SPEED)) onCloseRef.current();
+        else dropSwipe(true);
+      }
       if (draggedRef.current || e.type === "pointercancel" || e.target !== image) {
         lastTap = null;
         return;

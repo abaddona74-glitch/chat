@@ -29,11 +29,18 @@
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
 }
 
-/* Zoom and pan: useImageZoom.ts */
+/* Zoom, pan and swipe to close: useImageZoom.ts */
 .lightbox-photo {
   overflow: hidden;
   touch-action: none;
   user-select: none;
+  transition: background-color 0.18s ease;
+}
+.lightbox-photo.swiping {
+  transition: none;
+}
+.lightbox-photo.swiping button {
+  visibility: hidden;
 }
 .lightbox-frame {
   display: flex;
@@ -58,6 +65,7 @@
   cursor: grabbing;
 }
 @media (prefers-reduced-motion: reduce) {
+  .lightbox-photo,
   .lightbox-image.smooth {
     transition: none;
   }

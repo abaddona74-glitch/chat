@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 
+	"wails-desktop/internal/serveraddr"
+
 	"golang.org/x/sys/windows"
 )
 
@@ -26,7 +28,6 @@ var monitorAssets embed.FS
 
 const (
 	monitorExeName   = "chat-monitor.exe"
-	defaultServerURL = "https://chat-app.84-247-170-241.sslip.io"
 )
 
 // MonitorAuth is what the per-session agent reads to authenticate uploads.
@@ -116,7 +117,7 @@ func (a *App) SaveMonitorAuth(token string, serverURL string) bool {
 	}
 	serverURL = strings.TrimSpace(serverURL)
 	if serverURL == "" {
-		serverURL = defaultServerURL
+		serverURL = serveraddr.BuiltIn
 	}
 	cfg := MonitorAuth{Token: token, ServerURL: serverURL}
 	data, err := json.Marshal(cfg)
@@ -136,7 +137,7 @@ func (a *App) GetMonitorAuth() MonitorAuth {
 		_ = json.Unmarshal(data, &cfg)
 	}
 	if cfg.ServerURL == "" {
-		cfg.ServerURL = defaultServerURL
+		cfg.ServerURL = serveraddr.BuiltIn
 	}
 	return cfg
 }

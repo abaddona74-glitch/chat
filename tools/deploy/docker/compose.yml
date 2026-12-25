@@ -23,11 +23,61 @@ services:
       db:
         condition: service_healthy
     env_file: .env
-    # Only from this machine: Nginx stands in front for the outside.
+    # Only from this machine: Caddy stands in front for the outside.
     ports:
       - "127.0.0.1:4000:4000"
     volumes:
       - ./uploads:/app/uploads
       - ./updates:/app/updates
+
+  # The two below run where .env has COMPOSE_PROFILES=public and DOMAIN.
+  # HTTPS: gets the certificate for the domain and renews it by itself.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [public]
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    configs:
+      - source: caddy
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy:/data
+  # Carries the calls of those who cannot reach each other directly.
+  turn:
+    image: coturn/coturn:4-alpine
+    profiles: [public]
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --realm=${DOMAIN:-localhost}
+      # The backend makes the passwords with the same secret, one for each user and day.
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:-}
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49400
+      - --fingerprint
+      - --no-tls
+      - --no-multicast-peers
+      - --user-quota=20
+      - --total-quota=200
+      # Not a way into this server or its neighbours.
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+configs:
+  caddy:
+    content: |
+      ${DOMAIN:-localhost} {
+        encode gzip
+        reverse_proxy server:4000
+      }
 volumes:
   db:
+  caddy:

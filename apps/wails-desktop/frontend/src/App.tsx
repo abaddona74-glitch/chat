@@ -161,6 +161,7 @@ import { useThemeSettings } from "./hooks/useThemeSettings";
 import { useAppLock } from "./hooks/useAppLock";
 import { useChatBackground } from "./hooks/useChatBackground";
 import { probeAllIceServers } from "./lib/webrtc";
+import { useIceServers } from "./hooks/useIceServers";
 import {
   ACTIVE_CALL_RESUME_WINDOW_MS,
   clearActiveCallState,
@@ -742,6 +743,7 @@ function App() {
     iceProbeResults,
     setIceProbeResults,
   } = useIceProbe();
+  useIceServers(token);
 
   const activeUser = useMemo(
     () => (users ?? []).find((item) => item.id === selectedUserId) ?? null,

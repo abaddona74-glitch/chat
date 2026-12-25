@@ -1,6 +1,7 @@
 import axios from "axios";
+import { SERVER_URL } from "./serverAddress";
 
-export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4000";
+export const API_URL = SERVER_URL;
 const TOKEN_KEY = "chat_token";
 
 export const api = axios.create({

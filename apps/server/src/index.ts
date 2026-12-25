@@ -32,6 +32,7 @@ import {
   updatesDir
 } from "./lib/clientUpdates.js";
 import { collectIncidents } from "./lib/incidents.js";
+import { iceServers } from "./lib/turn.js";
 import { startServerConsole } from "./lib/serverConsole.js";
 import { registerSocketHandlers } from "./socket.js";
 import { getRecentEvents, getRecentLogs, getStats, subscribeLogs, subscribeMonitor } from "./lib/monitor.js";
@@ -667,6 +668,11 @@ app.get("/monitor/stream", adminRequired, (req, res) => {
     unsubscribe();
     unsubscribeLogs();
   });
+});
+
+app.get("/calls/ice", authRequired, (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ iceServers: iceServers(req.user!.id) });
 });
 
 app.use("/auth", authRouter);

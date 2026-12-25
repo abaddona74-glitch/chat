@@ -33,7 +33,7 @@ fs.writeFileSync(
   file,
   JSON.stringify(
     {
-      server: "https://chat-app.84-247-170-241.sslip.io",
+      server: "https://chatdesktop.duckdns.org",
       token: randomBytes(32).toString("hex"),
       repo,
       work: "D:/usta",

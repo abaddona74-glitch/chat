@@ -57,12 +57,14 @@ Exit codes: `0` done, `1` stopped with the running version untouched, `3` needs 
 
 ### Docker: the test server
 
-`--test` deploys to `45.137.70.179` (`ssh root@45.137.70.179`), where the backend and PostgreSQL 16 run in Docker Compose. A bare server with Docker is enough: the first deploy creates `/opt/chat/.env` with random secrets, the database and the containers. Files: `tools/deploy/docker/` and `tools/deploy/remote-docker.sh`.
+`--test` deploys to `45.137.70.179` (`ssh root@45.137.70.179`), where everything runs in one Docker Compose: the backend, PostgreSQL 16, HTTPS (Caddy) and TURN for calls (coturn). A bare server with Docker is enough: the first deploy creates `/opt/chat/.env` with random secrets, the database, the certificate and the containers. Files: `tools/deploy/docker/` and `tools/deploy/remote-docker.sh`.
 
 - Each deploy builds an image `chat-server:<time>`; `chat-server:current` is the running one. A rollback goes back to the previous image, so packages and Prisma return with it. The last 5 are kept.
 - A deploy takes about a minute; when `package.json` changed, two to three, because the packages image (`Dockerfile.packages`) is built again.
 - `--db-push` first saves the database to `/opt/chat/.deploy/db-<time>.sql.gz`. A rollback still leaves the schema new.
-- The backend listens only on `127.0.0.1:4000` of the server. For outside access it needs Nginx and a domain, and real `CLIENT_URL`, `PUBLIC_BASE_URL` and `SMTP_*` in `.env` (then `docker compose up -d`).
+- Open ports: `80` and `443` (Caddy), `3478` TCP and UDP and `49160-49400` UDP (TURN). The backend itself listens only on `127.0.0.1:4000`.
+- Calls need no settings of their own: apps ask `/calls/ice` for the TURN address and a password valid for one day, made from `TURN_SECRET` in `.env`.
+- Only `SMTP_*` (email codes) and Google and Firebase keys are written into `.env` by hand. Then `docker compose up -d`.
 - By hand: `cd /opt/chat && docker compose ps`, `docker compose logs -n 100 server`.
 - The server also runs someone else's bot, `obunabol-bot`. Do not touch it, and do not run `docker system prune`.
 
@@ -87,10 +89,17 @@ See `.agents/rules/client-update-deploy.md` for the full release checklist, **no
 
 ## Domain & Client Configuration
 
-Clients point to `https://chat-app.84-247-170-241.sslip.io` (also `PUBLIC_BASE_URL` in `apps/server/.env.production`). `mytelegramchat.ddns.net` is the earlier domain: it still resolves to the same server and is still listed in `CLIENT_URL` there. The address is set in:
-- `apps/wails-desktop/updater.go` (`UpdateURL`) and `monitor_bindings.go` (`defaultServerURL`)
-- `apps/wails-desktop/frontend/.env` and `.env.production` (`VITE_API_URL`)
+Apps connect to `https://chatdesktop.duckdns.org`, a free DuckDNS name (account: GitHub `abaddona74-glitch`). The address is set in:
+- `apps/wails-desktop/internal/serveraddr/serveraddr.go` (`BuiltIn`: updater and activity monitor)
+- `apps/wails-desktop/frontend/.env` and `.env.production` (`VITE_API_URL`: desktop and Android)
 - `apps/web/.env.production` (`VITE_API_URL`)
-- The ICE servers in `apps/wails-desktop/frontend/src/lib/webrtc.ts` and `apps/web/src/App.tsx`
+- `tools/deploy/deploy.mjs` (`domain`)
 
-The `sslip.io` name contains the IP, so if the IP changes, the name changes too: update all the places above, Nginx and the SSL certificate, and rebuild the clients.
+Versions up to 2.3.77 know only `https://chat-app.84-247-170-241.sslip.io`, which cannot leave its IP.
+
+### When the server moves
+
+1. Copy the database, `uploads/`, `updates/` and `.env` to the new server and deploy there.
+2. Change the IP on duckdns.org. The apps need no update.
+
+If the DuckDNS name itself is lost, write the new address into `server.json` in the repository root and push it to `main`. An app whose server does not answer reads it from GitHub, checks that a chat server answers there, and moves over by itself. So `server.json` decides where everyone connects: keep the repository's write access tight.

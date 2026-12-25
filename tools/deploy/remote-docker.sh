@@ -19,6 +19,8 @@ APP=${APP_DIR:-/opt/chat}
 HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:4000/health}
 HEALTH_SECONDS=${HEALTH_SECONDS:-60}
 DB_PUSH=${DB_PUSH:-0}
+# Used only to write the first .env.
+DOMAIN=${DOMAIN:-}
 KEEP=5
 
 DEPLOY="$APP/.deploy"
@@ -167,16 +169,19 @@ POSTGRES_PASSWORD=$password
 DATABASE_URL=postgresql://chat:$password@db:5432/chat_app?schema=public
 JWT_SECRET=$(openssl rand -hex 32)
 PORT=4000
-CLIENT_URL=http://localhost:5173
-PUBLIC_BASE_URL=http://localhost:4000
+DOMAIN=$DOMAIN
+COMPOSE_PROFILES=${DOMAIN:+public}
+CLIENT_URL=${DOMAIN:+https://$DOMAIN,}http://localhost:5173
+PUBLIC_BASE_URL=$([ -n "$DOMAIN" ] && echo "https://$DOMAIN" || echo http://localhost:4000)
 SMTP_HOST=localhost
 SMTP_PORT=1025
 SMTP_FROM=no-reply@chat.local
 UPLOAD_DIR=uploads
 ENV
     )
-    say "  $APP/.env yaratildi. Domen va pochta (SMTP) manzillarini keyin o'zingiz yozasiz."
+    say "  $APP/.env yaratildi. Email kodlari ketishi uchun SMTP_* ni o'zingiz yozasiz."
   fi
+  if ! grep -q '^TURN_SECRET=' "$APP/.env"; then printf 'TURN_SECRET=%s\n' "$(openssl rand -hex 32)" >>"$APP/.env"; fi
   mkdir -p "$APP/uploads" "$APP/updates" "$RELEASES"
   chown 1000:1000 "$APP/uploads" "$APP/updates"
 

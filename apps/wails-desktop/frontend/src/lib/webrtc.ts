@@ -1,28 +1,22 @@
-export const WEBRTC_ICE_SERVERS: RTCIceServer[] = [
+import { api } from "./api";
+
+const PUBLIC_STUN: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun1.l.google.com:19302" },
-  { urls: "stun:chat-app.84-247-170-241.sslip.io:3478" },
-  {
-    urls: "turn:chat-app.84-247-170-241.sslip.io:3478",
-    username: "chatturn",
-    credential: "9Fzi61Srx5OU9isIoJ8vwJ7N",
-  },
-  {
-    urls: "turn:chat-app.84-247-170-241.sslip.io:3478?transport=tcp",
-    username: "chatturn",
-    credential: "9Fzi61Srx5OU9isIoJ8vwJ7N",
-  },
-  {
-    urls: "turn:chat-app.84-247-170-241.sslip.io:3478",
-    username: "chatuser",
-    credential: "ChatTurnPass2026",
-  },
-  {
-    urls: "turn:chat-app.84-247-170-241.sslip.io:3478?transport=tcp",
-    username: "chatuser",
-    credential: "ChatTurnPass2026",
-  },
 ];
+
+let iceServers = PUBLIC_STUN;
+
+/** Asks the chat server for its TURN servers. False when it did not answer: the ones known before stay. */
+export async function loadIceServers(): Promise<boolean> {
+  try {
+    const { data } = await api.get<{ iceServers: RTCIceServer[] }>("/calls/ice");
+    iceServers = [...PUBLIC_STUN, ...data.iceServers];
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const FORCE_WEBRTC_RELAY = (() => {
   try {
@@ -133,11 +127,12 @@ export async function probeIceServer(
 }
 
 export async function probeAllIceServers(): Promise<IceProbeResult[]> {
+  await loadIceServers();
   console.info(
-    `[ICE-Probe] Boshlandi (${WEBRTC_ICE_SERVERS.length} ta server)`,
+    `[ICE-Probe] Boshlandi (${iceServers.length} ta server)`,
   );
   const results = await Promise.all(
-    WEBRTC_ICE_SERVERS.map((s) => probeIceServer(s)),
+    iceServers.map((s) => probeIceServer(s)),
   );
   results.forEach((r) => {
     console.info(
@@ -152,7 +147,7 @@ export function getRtcConfiguration(): RTCConfiguration {
   // Reorder: working servers first, dead ones last (still kept as fallback)
   const probeResults = loadIceProbeResults();
   const okUrls = new Set(probeResults.filter((r) => r.ok).map((r) => r.url));
-  const sorted = [...WEBRTC_ICE_SERVERS].sort((a, b) => {
+  const sorted = [...iceServers].sort((a, b) => {
     const au = Array.isArray(a.urls) ? a.urls[0] : (a.urls as string);
     const bu = Array.isArray(b.urls) ? b.urls[0] : (b.urls as string);
     const aOk = okUrls.has(au) ? 1 : 0;

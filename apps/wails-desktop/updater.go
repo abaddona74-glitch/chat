@@ -17,12 +17,13 @@ import (
 	"time"
 	"unsafe"
 
+	"wails-desktop/internal/serveraddr"
+
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 const (
 	AppVersion = "2.3.77"
-	UpdateURL  = "https://chat-app.84-247-170-241.sslip.io"
 )
 
 // UpdateInfo represents the update check response
@@ -46,7 +47,7 @@ type UpdateHistoryResponse struct {
 // CheckForUpdate checks the server for a new version
 func (a *App) CheckForUpdate() map[string]interface{} {
 	client := &http.Client{Timeout: 10 * time.Second}
-	checkURL := fmt.Sprintf("%s/update/check?ts=%d", UpdateURL, time.Now().UnixMilli())
+	checkURL := fmt.Sprintf("%s/update/check?ts=%d", serveraddr.Current(), time.Now().UnixMilli())
 	req, err := http.NewRequest(http.MethodGet, checkURL, nil)
 	if err != nil {
 		return map[string]interface{}{"available": false, "error": err.Error()}
@@ -87,7 +88,7 @@ func (a *App) CheckForUpdate() map[string]interface{} {
 // GetUpdateHistory returns all desktop update versions stored on the server.
 func (a *App) GetUpdateHistory() map[string]interface{} {
 	client := &http.Client{Timeout: 10 * time.Second}
-	historyURL := fmt.Sprintf("%s/update/history?ts=%d", UpdateURL, time.Now().UnixMilli())
+	historyURL := fmt.Sprintf("%s/update/history?ts=%d", serveraddr.Current(), time.Now().UnixMilli())
 	req, err := http.NewRequest(http.MethodGet, historyURL, nil)
 	if err != nil {
 		return map[string]interface{}{"versions": []UpdateHistoryItem{}}
@@ -135,7 +136,7 @@ func (a *App) DownloadAndUpdate(version string, allowSameVersion bool) map[strin
 
 func (a *App) downloadAndUpdateInternal(version string, allowSameVersion bool, forceSilent bool) map[string]interface{} {
 	client := &http.Client{Timeout: 5 * time.Minute}
-	downloadURL := fmt.Sprintf("%s/update/download?ts=%d", UpdateURL, time.Now().UnixMilli())
+	downloadURL := fmt.Sprintf("%s/update/download?ts=%d", serveraddr.Current(), time.Now().UnixMilli())
 	if selectedVersion := strings.TrimSpace(version); selectedVersion != "" {
 		downloadURL = fmt.Sprintf("%s&version=%s", downloadURL, url.QueryEscape(selectedVersion))
 	}

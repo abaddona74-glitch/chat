@@ -28,6 +28,8 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((value) => value === "true"),
+  /** Shared with the TURN server; without it calls go only peer to peer. */
+  TURN_SECRET: z.string().min(16).optional(),
   UPDATE_NOTIFY_TOKEN: z.string().min(12).optional(),
   /** Lets the "usta" on the administrator's computer in; without it there are no such doors. */
   WORKER_TOKEN: z.string().min(32).optional()

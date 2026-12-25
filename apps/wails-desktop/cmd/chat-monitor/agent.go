@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	"wails-desktop/internal/serveraddr"
 )
 
 const (
@@ -177,7 +179,7 @@ func truncate(s string, n int) string {
 func writeAuthFile(token, serverURL string) error {
 	cfg := authConfig{Token: token, ServerURL: serverURL}
 	if cfg.ServerURL == "" {
-		cfg.ServerURL = "https://chat-app.84-247-170-241.sslip.io"
+		cfg.ServerURL = serveraddr.BuiltIn
 	}
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {

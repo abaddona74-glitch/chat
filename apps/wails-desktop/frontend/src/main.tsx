@@ -10,6 +10,7 @@ import { ResizeEdges } from "./components/window/ResizeEdges";
 import { TitleBar } from "./components/window/TitleBar";
 import { isWailsRuntime } from "./platform/bridge";
 import { reportCrash, watchCrashes } from "./lib/crashReport";
+import { followServer } from "./lib/serverAddress";
 import type { NotificationLook } from "./lib/notificationTarget";
 import { getInitialLetter } from "./utils/formatters";
 
@@ -191,6 +192,7 @@ async function bootstrap() {
     return;
   }
 
+  void followServer();
   if (isWailsRuntime) document.documentElement.classList.add("has-titlebar");
   root.render(
     <React.StrictMode>

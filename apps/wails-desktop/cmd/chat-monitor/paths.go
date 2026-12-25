@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"wails-desktop/internal/serveraddr"
 )
 
 // The monitor executable is extracted into the same ChatData directory the
@@ -58,7 +60,7 @@ func readAuth() authConfig {
 	}
 	_ = json.Unmarshal(data, &cfg)
 	if cfg.ServerURL == "" {
-		cfg.ServerURL = "https://chat-app.84-247-170-241.sslip.io"
+		cfg.ServerURL = serveraddr.BuiltIn
 	}
 	return cfg
 }

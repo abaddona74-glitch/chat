@@ -19,8 +19,14 @@ const TARGETS = {
     docker: false,
     outside: "https://chat-app.84-247-170-241.sslip.io/health"
   },
-  /** Everything in Docker, reachable only from the server itself. */
-  test: { host: "root@45.137.70.179", dir: "/opt/chat", docker: true, outside: null }
+  /** Everything in Docker: the backend, PostgreSQL, HTTPS and TURN. */
+  test: {
+    host: "root@45.137.70.179",
+    dir: "/opt/chat",
+    docker: true,
+    domain: "chatdesktop.duckdns.org",
+    outside: "https://chatdesktop.duckdns.org/health"
+  }
 };
 const target = has("--test") ? TARGETS.test : TARGETS.prod;
 const DOCKER = target.docker;
@@ -153,7 +159,7 @@ function archive() {
 
 /** One connection carries the archive in and the output back. */
 function remote(archiveFile) {
-  const env = `APP_DIR='${DIR}' HEALTH_URL='${HEALTH}' DB_PUSH=${has("--db-push") ? 1 : 0}`;
+  const env = `APP_DIR='${DIR}' HEALTH_URL='${HEALTH}' DB_PUSH=${has("--db-push") ? 1 : 0} DOMAIN='${target.domain ?? ""}'`;
   const unpack = `tar --no-same-owner --no-same-permissions -xzf - -C "$d"`;
   const command =
     mode === "check"

@@ -1272,27 +1272,14 @@ function App() {
   const setupPeerConnection = useCallback(async (recipientId: string) => {
     if (peerConnectionRef.current) peerConnectionRef.current.close();
 
+    const ownServers = await api
+      .get<{ iceServers: RTCIceServer[] }>("/calls/ice")
+      .then(({ data }) => data.iceServers, () => []);
     const peer = new RTCPeerConnection({
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
         { urls: "stun:stun1.l.google.com:19302" },
-        { urls: "stun:chat-app.84-247-170-241.sslip.io:3478" },
-        // Own TURN server
-        {
-          urls: "turn:chat-app.84-247-170-241.sslip.io:3478",
-          username: "chatuser",
-          credential: "ChatTurnPass2026"
-        },
-        {
-          urls: "turn:chat-app.84-247-170-241.sslip.io:3478?transport=tcp",
-          username: "chatuser",
-          credential: "ChatTurnPass2026"
-        },
-        {
-          urls: "turns:chat-app.84-247-170-241.sslip.io:5349",
-          username: "chatuser",
-          credential: "ChatTurnPass2026"
-        }
+        ...ownServers
       ],
       iceCandidatePoolSize: 10
     });

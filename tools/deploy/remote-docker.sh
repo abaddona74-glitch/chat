@@ -6,7 +6,7 @@
 #   remote.sh rollback <stage>   goes back to the previous version
 #
 # It touches only the containers of the "chat" project, the images "chat-server" and "chat-server-packages", and its own folder.
-# An existing .env, uploads/, updates/ and the database volume are kept.
+# .env.keys comes from the developer's computer each time. An existing .env, uploads/, updates/ and the database volume are kept.
 #
 # Exit codes are those of remote.sh: 0 done, 1 stopped, 3 needs --db-push, 10 rolled back, 11 the old version is down too.
 set -Eeuo pipefail
@@ -54,6 +54,17 @@ healthy() {
   return 1
 }
 
+# The keys that came with this deploy; the ones before are kept until it is known to work.
+put_keys() {
+  [ -f "$STAGE/keys.env" ] || return 0
+  if [ -f "$APP/.env.keys" ]; then cp -p "$APP/.env.keys" "$DEPLOY/keys.before"; else : >"$DEPLOY/keys.before"; fi
+  install -m 600 "$STAGE/keys.env" "$APP/.env.keys"
+}
+
+put_keys_back() {
+  if [ -f "$DEPLOY/keys.before" ]; then mv -f "$DEPLOY/keys.before" "$APP/.env.keys"; fi
+}
+
 # Makes a kept release the running one.
 switch_to() {
   cp "$RELEASES/$1/compose.yml" "$APP/compose.yml" &&
@@ -82,6 +93,7 @@ finish() {
       code=11
     else
       say "[!] Oldingi versiyaga qaytarilmoqda..."
+      put_keys_back
       if switch_to "$OLD" && healthy; then
         say "[!] QAYTARILDI: oldingi versiya yana ishlayapti. Yangi versiya chiqmadi."
         code=10
@@ -142,13 +154,30 @@ done
 
 # ── What differs ──
 
-hashes() { (cd "$1" && find . -type f ! -name remote.sh ! -name release.json -print0 | sort -z | xargs -0 sha256sum); }
+hashes() { (cd "$1" && find . -type f ! -name remote.sh ! -name release.json ! -name keys.env -print0 | sort -z | xargs -0 sha256sum); }
 
 say "[1/5] Serverdagi versiya bilan solishtirilmoqda"
 if [ -n "$OLD" ]; then
   CHANGED=$({ diff <(hashes "$RELEASES/$OLD") <(hashes "$STAGE") || true; } | sed -n 's/^[<>] [0-9a-f]*  \.\///p' | sort -u)
   if [ -n "$CHANGED" ]; then printf '%s\n' "$CHANGED" | head -40 | sed 's/^/    /'; fi
-  if [ -z "$CHANGED" ] && [ "$DB_PUSH" = 0 ]; then
+  KEYS=0
+  if [ -f "$STAGE/keys.env" ] && ! cmp -s "$STAGE/keys.env" "$APP/.env.keys"; then KEYS=1; say "    kalitlar (.env.keys)"; fi
+  if [ -z "$CHANGED" ] && [ "$DB_PUSH" = 0 ] && [ $KEYS = 1 ] && [ "$MODE" = deploy ]; then
+    say "[2/2] Faqat kalitlar o'zgargan: yangilab, qayta ishga tushirilmoqda"
+    put_keys
+    if compose up -d && healthy; then
+      rm -f -- "$DEPLOY/keys.before"
+      say "[OK] Yangi kalitlar bilan ishlayapti."
+      exit 0
+    fi
+    say "[!] Yangi kalitlar bilan ishlamadi. Oxirgi loglar:"
+    compose logs --no-log-prefix -n 20 server 2>&1 | sed 's/^/    /'
+    put_keys_back
+    if compose up -d && healthy; then say "[!] QAYTARILDI: oldingi kalitlar bilan yana ishlayapti."; exit 10; fi
+    say "[XATO] Oldingi kalitlar bilan ham javob bermayapti: cd $APP && docker compose logs -n 100 server"
+    exit 11
+  fi
+  if [ -z "$CHANGED" ] && [ "$DB_PUSH" = 0 ] && [ $KEYS = 0 ]; then
     say "[OK] Serverda shu versiya turibdi. Hech narsa o'zgartirilmadi."
     exit 0
   fi
@@ -179,7 +208,7 @@ SMTP_FROM=no-reply@chat.local
 UPLOAD_DIR=uploads
 ENV
     )
-    say "  $APP/.env yaratildi. Email kodlari ketishi uchun SMTP_* ni o'zingiz yozasiz."
+    say "  $APP/.env yaratildi."
   fi
   if ! grep -q '^TURN_SECRET=' "$APP/.env"; then printf 'TURN_SECRET=%s\n' "$(openssl rand -hex 32)" >>"$APP/.env"; fi
   mkdir -p "$APP/uploads" "$APP/updates" "$RELEASES"
@@ -260,10 +289,12 @@ fi
 
 say "[4/5] Yangi versiyaga o'tilmoqda"
 SWITCHED=1
+put_keys
 switch_to "$TAG" >"$STAGE/up.log" || { cat "$STAGE/up.log"; exit 10; }
 say "[5/5] Tekshirilmoqda: $HEALTH_URL"
 healthy || exit 10
 SWITCHED=0
+rm -f -- "$DEPLOY/keys.before"
 
 ls "$RELEASES" | sort -r | tail -n +$((KEEP + 1)) | while IFS= read -r old; do forget "$old"; done
 docker images chat-server-packages --format '{{.Repository}}:{{.Tag}}' | { grep -vxF "$PACKAGES" || true; } | xargs -r docker rmi >/dev/null 2>&1 || true

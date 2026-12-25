@@ -22,7 +22,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    env_file: .env
+    env_file:
+      # Made on this server by the first deploy.
+      - .env
+      # Mail, Google and the like: every deploy brings it from the developer's computer.
+      - path: .env.keys
+        required: false
     # Only from this machine: Caddy stands in front for the outside.
     ports:
       - "127.0.0.1:4000:4000"

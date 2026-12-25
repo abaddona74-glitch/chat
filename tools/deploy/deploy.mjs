@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const server = path.join(root, "apps/server");
@@ -150,6 +151,20 @@ function pack(release) {
   if (secret) fail(`Paketga maxfiy fayl tushib qoldi: ${secret}`);
 }
 
+/** What each server has of its own and makes by itself. The rest of .env.production goes along with every deploy. */
+const SERVER_OWN = /^(POSTGRES_PASSWORD|DATABASE_URL|JWT_SECRET|TURN_SECRET|PORT|DOMAIN|COMPOSE_PROFILES|CLIENT_URL|PUBLIC_BASE_URL|UPLOAD_DIR)$/;
+
+/** The keys stay out of git: they travel only over SSH. Only their names are shown. */
+function packKeys() {
+  const file = process.env.CHAT_DEPLOY_KEYS || path.join(server, ".env.production");
+  if (!fs.existsSync(file)) return console.log("[!] apps/server/.env.production yo'q: serverdagi kalitlar o'zgarmaydi.");
+  const keys = Object.entries(parseEnv(fs.readFileSync(file, "utf8"))).filter(([name, value]) => value && !SERVER_OWN.test(name));
+  const odd = keys.find(([, value]) => /['\n]/.test(value));
+  if (odd) fail(`.env.production dagi ${odd[0]} da qo'shtirnoq (') yoki yangi qator bor, uni bir qatorga yozing.`);
+  fs.writeFileSync(path.join(stage, "keys.env"), keys.map(([name, value]) => `${name}='${value}'\n`).join(""), { mode: 0o600 });
+  console.log(`Kalitlar (apps/server/.env.production dan): ${keys.map(([name]) => name).join(", ")}`);
+}
+
 function archive() {
   // Beside the staged files, not among them.
   const file = path.join(stage, "package.tgz");
@@ -200,7 +215,7 @@ const SYSTEMD_STEPS = `  1. Yangi kod serverdagisi bilan solishtiriladi; farq bo
   Tegilmaydi: .env, uploads/, updates/, Nginx, TURN va boshqa xizmatlar`;
 
 const DOCKER_STEPS = `  1. Yangi kod serverdagisi bilan solishtiriladi; farq bo'lmasa shu yerda to'xtaydi
-  2. Yangi Docker image yig'iladi; birinchi marta .env ham yaratiladi
+  2. Yangi Docker image yig'iladi; birinchi marta .env ham yaratiladi, kalitlar (pochta, Google) yangilanadi
   3. Baza (PostgreSQL konteyneri) sxema bilan solishtiriladi; o'zgarish faqat --db-push bilan, oldin nusxa olinadi
   4. Yangi image'ga o'tiladi (docker compose up -d)
   5. ${HEALTH} tekshiriladi; o'tmasa oldingi image qaytariladi
@@ -228,6 +243,7 @@ if (mode !== "rollback") {
   const release = describeSource();
   build();
   pack(release);
+  if (DOCKER) packKeys();
 }
 const archiveFile = archive();
 

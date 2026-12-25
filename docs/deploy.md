@@ -74,11 +74,20 @@ To move production to Docker, its database and `uploads/` have to be copied over
 
 ## Deploying Desktop & Android Updates
 
-See `.agents/rules/client-update-deploy.md` for the full release checklist, **noting the updated server host and path**:
-- Target host: `84.247.170.241` (instead of `maxava`)
-- Target path: `/opt/chat/server/updates/` (instead of `/opt/chat/apps/server/updates/`)
-- Desktop artifacts: `/opt/chat/server/updates/ChatDesktop.exe`, `version.json`, and `history/<VERSION>/`
-- Android artifacts: upload **both** `ChatMobile.apk` (`/update/android/download` serves this filename) and `chat-android.apk`, plus `version.json` into `/opt/chat/server/updates/android/`
+`.\deploy_all.cmd "<VERSION>" "<short notes>"` builds both apps and uploads them to `/opt/chat/updates` on the Docker server (`45.137.70.179`). It stops with an error when an upload fails. The checklist is in `.agents/rules/client-update-deploy.md`.
+
+To let versions up to 2.3.77 update themselves, the same files would have to be on the old server too, if it ever answers again: `/opt/chat/server/updates/` on `84.247.170.241`.
+
+### ChatFix.exe
+
+For people whose app cannot reach its server any more: a small program to send them. It finds the ChatDesktop on their computer, downloads the newest version from the server and puts it in the same place under the same name, so there is no second copy and `ChatData` stays. It holds no version of its own and need not be rebuilt for a release.
+
+```
+cd apps/wails-desktop
+go build -trimpath -ldflags "-s -w" -o build/bin/ChatFix.exe ./cmd/chat-fix
+```
+
+An exe can also be dropped onto it, to update exactly that one.
 
 ## Shared VPS Warnings (CRITICAL)
 

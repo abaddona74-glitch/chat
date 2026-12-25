@@ -4,7 +4,9 @@ setlocal EnableExtensions
 set "ROOT=%~dp0"
 set "NEW_VER=%~1"
 set "NOTES=%~2"
-set "SERVER=maxava"
+set "SERVER=root@45.137.70.179"
+set "UPDATES=/opt/chat/updates"
+set "SITE=https://chatdesktop.duckdns.org"
 set "DESKTOP_DIR=%ROOT%apps\wails-desktop"
 set "FRONTEND_DIR=%DESKTOP_DIR%\frontend"
 
@@ -59,7 +61,7 @@ if errorlevel 1 (
 :: 5. Android Build
 echo [5/6] Android APK build qilinmoqda...
 cd /d "%FRONTEND_DIR%"
-call run_android_apk.cmd
+call .\run_android_apk.cmd
 if errorlevel 1 (
     echo [XATO] Android build xatolik berdi!
     exit /b 1
@@ -81,24 +83,29 @@ if not exist "%APK%" (
     exit /b 1
 )
 
-:: History va updates papkasi
-ssh %SERVER% "mkdir -p /opt/chat/apps/server/updates/history/%NEW_VER% && mkdir -p /opt/chat/apps/server/updates/android"
-scp -O "%EXE%" %SERVER%:/opt/chat/apps/server/updates/ChatDesktop.exe
-scp -O "%EXE%" %SERVER%:/opt/chat/apps/server/updates/history/%NEW_VER%/ChatDesktop.exe
-scp -O "%VER_JSON%" %SERVER%:/opt/chat/apps/server/updates/version.json
-scp -O "%VER_JSON%" %SERVER%:/opt/chat/apps/server/updates/history/%NEW_VER%/version.json
+:: Avval yoniga yuklanadi, keyin bir zumda almashtiriladi; version.json eng oxirida.
+set "SSH=ssh -o BatchMode=yes -o ConnectTimeout=15"
+set "SCP=scp -o BatchMode=yes -o ConnectTimeout=15"
+set "HIST=%UPDATES%/history/%NEW_VER%"
+%SSH% %SERVER% "mkdir -p %HIST% %UPDATES%/android" || goto upload_failed
+%SCP% "%EXE%" "%SERVER%:%HIST%/ChatDesktop.exe" || goto upload_failed
+%SCP% "%VER_JSON%" "%SERVER%:%HIST%/version.json" || goto upload_failed
+%SCP% "%APK%" "%SERVER%:%UPDATES%/android/new.tmp" || goto upload_failed
+%SCP% "%AND_JSON%" "%SERVER%:%UPDATES%/android/version.tmp" || goto upload_failed
+%SSH% %SERVER% "set -e; cd %UPDATES%; cp %HIST%/ChatDesktop.exe new.tmp; mv -f new.tmp ChatDesktop.exe; cp %HIST%/version.json version.tmp; mv -f version.tmp version.json; cd android; cp new.tmp chat-android.apk; mv -f new.tmp ChatMobile.apk; mv -f version.tmp version.json; chmod -R a+rX %UPDATES%" || goto upload_failed
 
-scp -O "%APK%" %SERVER%:/opt/chat/apps/server/updates/android/ChatMobile.apk
-scp -O "%APK%" %SERVER%:/opt/chat/apps/server/updates/android/chat-android.apk
-scp -O "%AND_JSON%" %SERVER%:/opt/chat/apps/server/updates/android/version.json
-
-:: Health check
+:: Tashqaridan tekshiruv
 echo.
 echo [*] Server tekshiruvi:
-ssh %SERVER% "curl -s http://localhost:4000/update/check && echo '' && curl -s http://localhost:4000/update/android/check && echo ''"
+curl -s -m 20 %SITE%/update/check | findstr /c:"%NEW_VER%" || goto upload_failed
+curl -s -m 20 %SITE%/update/android/check | findstr /c:"%NEW_VER%" || goto upload_failed
 
 echo.
 echo ========================================================
 echo   MUVAFFAQIYATLI DEPLOY QILINDI: v%NEW_VER%
 echo ========================================================
 exit /b 0
+
+:upload_failed
+echo [XATO] Serverga yuklab bo'lmadi: %SERVER%
+exit /b 1

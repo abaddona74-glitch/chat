@@ -31,4 +31,4 @@ echo Applying Android plugin Java compatibility patch...
 powershell -NoProfile -Command "$f='android\capacitor-cordova-android-plugins\build.gradle'; if (Test-Path $f) { $txt=(Get-Content -Raw $f).Replace('JavaVersion.VERSION_21','JavaVersion.VERSION_17'); [System.IO.File]::WriteAllText($f, $txt, [System.Text.UTF8Encoding]::new($false)) }"
 
 cd /d android
-call gradlew.bat assembleDebug
+call .\gradlew.bat assembleDebug

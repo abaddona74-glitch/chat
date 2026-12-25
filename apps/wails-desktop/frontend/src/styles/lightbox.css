@@ -29,6 +29,40 @@
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
 }
 
+/* Zoom and pan: useImageZoom.ts */
+.lightbox-photo {
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.lightbox-frame {
+  display: flex;
+}
+.lightbox-image.smooth {
+  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+.lightbox-photo.zoomed .lightbox-image {
+  border-radius: 0;
+  cursor: grab;
+}
+/* The photo now lies under the buttons and may be white. */
+.lightbox-photo.zoomed :is(.lightbox-copy, .lightbox-close) {
+  border-radius: 50%;
+  background: rgba(10, 18, 26, 0.6);
+}
+.lightbox-photo.zoomed :is(.lightbox-copy, .lightbox-close):hover {
+  background: rgba(10, 18, 26, 0.85);
+}
+.lightbox-photo.dragging,
+.lightbox-photo.dragging .lightbox-image {
+  cursor: grabbing;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lightbox-image.smooth {
+    transition: none;
+  }
+}
+
 .lightbox-close {
   position: fixed;
   top: calc(16px + var(--titlebar-h));

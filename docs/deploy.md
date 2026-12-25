@@ -19,18 +19,40 @@ The backend was migrated from the old server (`maxava` / `45.63.119.229`) to `84
 
 ## Deploying Backend Changes
 
-Because `apps/server` uses native Linux binaries (`sharp`, `@prisma/client`) and `src/monitor.html` is copied during build:
+One command, from PowerShell in the repository root:
 
-1. Build locally: `npm run build -w apps/server`
-2. Sync `apps/server/dist/`, `package.json`, `prisma/`, and any new static assets (`uploads/`) to `/opt/chat/server/` on `84.247.170.241`
-3. On server if dependencies or Prisma schema changed:
-   ```bash
-   cd /opt/chat/server
-   npm install --no-audit --no-fund
-   npx prisma generate
-   npx prisma db push
-   ```
-4. Restart service: `systemctl restart chat-server`
+```powershell
+.\deploy_server.cmd
+```
+
+| Command | What it does |
+|---|---|
+| `.\deploy_server.cmd --dry-run` | Builds, validates and lists the steps. Never connects to the server. |
+| `.\deploy_server.cmd --check` | Connects and shows what differs (files, packages, database SQL). Changes nothing. |
+| `.\deploy_server.cmd` | Deploys. |
+| `.\deploy_server.cmd --db-push` | Deploys and applies the schema change to the database. |
+| `.\deploy_server.cmd --rollback` | Puts the previous version back. |
+
+It refuses to deploy uncommitted changes in `apps/server`; `--allow-dirty` overrides that. It deploys the current branch, whichever that is.
+
+What a deploy does (`tools/deploy/deploy.mjs` here, `tools/deploy/remote.sh` on the server):
+
+1. Builds locally and sends `dist/`, `prisma/` and `package.json` over one SSH connection.
+2. Compares them with the running version and stops if nothing changed.
+3. Only if packages changed: `npm install`. Only if packages or `schema.prisma` changed: `prisma generate`. Both run in a copy of `node_modules` (Linux binaries), while the old version keeps serving.
+4. Compares the database with the schema. If the schema changed and the database lacks something, it prints the SQL and stops; `--db-push` continues. SQL that drops something is never run automatically: review it, apply it by hand, then deploy again.
+5. Swaps the files, restarts `chat-server` and waits for five answers in a row from `http://127.0.0.1:4000/health`.
+6. If they do not come within 60 seconds, prints the last log lines, puts the old version back and checks it.
+
+It never touches `.env`, `uploads/`, `updates/`, Nginx, TURN or other services. New static assets for `uploads/` and new `.env` values still go to the server by hand, before the deploy.
+
+**Rollback does not cover the database.** After `--db-push`, a rollback returns the code, packages and Prisma files, but the schema stays new. So keep schema changes additive (new tables, nullable columns or columns with a default), which the old code can live with. Before a risky change, take a `pg_dump` of `chat_app` first.
+
+On the server, `/opt/chat/server/.deploy/` holds the last 5 versions (`backups/`), the version that failed last (`failed/`), the log (`last.log`) and the running commit (`current.json`). If the connection drops midway, the deploy finishes or rolls back by itself; read `last.log`.
+
+Exit codes: `0` done, `1` stopped with the running version untouched, `3` needs `--db-push`, `10` failed and rolled back, `11` the old version does not answer either, `255` no SSH connection.
+
+`CHAT_DEPLOY_HOST` and `CHAT_DEPLOY_DIR` point it at another server. Do not use `apps/server/deploy.sh` and `package-for-deploy.sh`: they are for the old PM2 server.
 
 ## Deploying Desktop & Android Updates
 
@@ -51,10 +73,10 @@ See `.agents/rules/client-update-deploy.md` for the full release checklist, **no
 
 ## Domain & Client Configuration
 
-Clients currently point to `https://mytelegramchat.ddns.net`:
-- `apps/wails-desktop/updater.go` (`UpdateURL`)
+Clients point to `https://chat-app.84-247-170-241.sslip.io` (also `PUBLIC_BASE_URL` in `apps/server/.env.production`). `mytelegramchat.ddns.net` is the earlier domain: it still resolves to the same server and is still listed in `CLIENT_URL` there. The address is set in:
+- `apps/wails-desktop/updater.go` (`UpdateURL`) and `monitor_bindings.go` (`defaultServerURL`)
 - `apps/wails-desktop/frontend/.env` and `.env.production` (`VITE_API_URL`)
 - `apps/web/.env.production` (`VITE_API_URL`)
-- `WEBRTC_ICE_SERVERS` in `apps/wails-desktop/frontend/src/App.tsx` and `apps/web/src/App.tsx`
+- The ICE servers in `apps/wails-desktop/frontend/src/lib/webrtc.ts` and `apps/web/src/App.tsx`
 
-If the IP changes while keeping `mytelegramchat.ddns.net`, only DNS + Nginx + SSL on the server need updating (no client rebuild required). If the domain name changes, update all four locations above and rebuild clients.
+The `sslip.io` name contains the IP, so if the IP changes, the name changes too: update all the places above, Nginx and the SSL certificate, and rebuild the clients.

@@ -1,0 +1,8 @@
+# Node and the packages. Built only when this file or package.json changes, see remote-docker.sh.
+FROM node:22-slim
+# By this label the deploy finds its own leftovers.
+LABEL app=chat-server
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json ./
+RUN npm install --include=dev --no-audit --no-fund --loglevel=error

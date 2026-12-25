@@ -1,0 +1,33 @@
+# Everything the backend needs on one server. Written by the deploy: change it in the repository, not on the server.
+name: chat
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: chat_app
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "chat", "-d", "chat_app"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  server:
+    image: chat-server:${CHAT_TAG:-current}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    # Only from this machine: Nginx stands in front for the outside.
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./uploads:/app/uploads
+      - ./updates:/app/updates
+volumes:
+  db:

@@ -1,4 +1,4 @@
-// Deploys the backend with one command. See docs/deploy.md; the server half is remote.sh.
+// Deploys the backend with one command. See docs/deploy.md; the server halves are remote.sh and remote-docker.sh.
 import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -9,10 +9,25 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const server = path.join(root, "apps/server");
 
-const HOST = process.env.CHAT_DEPLOY_HOST || "root@84.247.170.241";
-const DIR = process.env.CHAT_DEPLOY_DIR || "/opt/chat/server";
+const args = process.argv.slice(2);
+const has = (flag) => args.includes(flag);
+
+const TARGETS = {
+  prod: {
+    host: "root@84.247.170.241",
+    dir: "/opt/chat/server",
+    docker: false,
+    outside: "https://chat-app.84-247-170-241.sslip.io/health"
+  },
+  /** Everything in Docker, reachable only from the server itself. */
+  test: { host: "root@45.137.70.179", dir: "/opt/chat", docker: true, outside: null }
+};
+const target = has("--test") ? TARGETS.test : TARGETS.prod;
+const DOCKER = target.docker;
+const HOST = process.env.CHAT_DEPLOY_HOST || target.host;
+const DIR = process.env.CHAT_DEPLOY_DIR || target.dir;
 const HEALTH = process.env.CHAT_DEPLOY_HEALTH || "http://127.0.0.1:4000/health";
-const PUBLIC = process.env.CHAT_DEPLOY_PUBLIC || "https://chat-app.84-247-170-241.sslip.io/health";
+const OUTSIDE = process.env.CHAT_DEPLOY_PUBLIC || target.outside;
 /** Tests put another program in place of ssh, its parts divided by "|". */
 const [SSH, ...SSH_ARGS] = (process.env.CHAT_DEPLOY_SSH || "ssh").split("|");
 
@@ -24,12 +39,10 @@ const HELP = `Backendni serverga chiqarish:
   .\\deploy_server.cmd --db-push   deploy + baza sxemasini yangilash
   .\\deploy_server.cmd --rollback  oldingi versiyaga qo'lda qaytish
 
+  --test          production o'rniga sinov serveri (Docker); boshqa parametrlar bilan birga ishlaydi
   --allow-dirty   apps/server da commit qilinmagan o'zgarish bo'lsa ham davom etadi`;
 
-const known = ["--dry-run", "--check", "--db-push", "--rollback", "--allow-dirty", "--help"];
-const args = process.argv.slice(2);
-const has = (flag) => args.includes(flag);
-
+const known = ["--dry-run", "--check", "--db-push", "--rollback", "--test", "--allow-dirty", "--help"];
 function fail(message, code = 1) {
   console.error(`\n[XATO] ${message}`);
   process.exit(code);
@@ -69,15 +82,10 @@ function filesIn(dir) {
     .sort();
 }
 
+/** Everything sent is text, and goes with Linux line endings: bash does not read the Windows ones. */
 function put(from, to) {
   fs.mkdirSync(path.dirname(path.join(stage, to)), { recursive: true });
-  fs.copyFileSync(from, path.join(stage, to));
-}
-
-/** The server's bash does not read Windows line endings. */
-function putScript() {
-  const script = fs.readFileSync(path.join(root, "tools/deploy/remote.sh"), "utf8");
-  fs.writeFileSync(path.join(stage, "remote.sh"), script.replaceAll("\r\n", "\n"));
+  fs.writeFileSync(path.join(stage, to), fs.readFileSync(from, "utf8").replaceAll("\r\n", "\n"));
 }
 
 function describeSource() {
@@ -125,6 +133,7 @@ function pack(release) {
     if (fs.existsSync(path.join(root, file))) put(path.join(root, file), file.replace("apps/server/", ""));
   }
   put(path.join(server, "package.json"), "package.json");
+  if (DOCKER) for (const file of ["Dockerfile", "Dockerfile.packages", "compose.yml"]) put(path.join(root, "tools/deploy/docker", file), file);
   fs.writeFileSync(path.join(stage, "release.json"), `${JSON.stringify(release, null, 2)}\n`);
 
   const files = filesIn(stage);
@@ -150,7 +159,7 @@ function remote(archiveFile) {
     mode === "check"
       ? `set -e; umask 022; d=$(mktemp -d); ${unpack}; ${env} bash "$d/remote.sh" check "$d"`
       : // Apart from the connection: were it lost midway, the server would still finish or roll back.
-        `set -e; umask 022; cd '${DIR}'; mkdir -p .deploy; chmod 700 .deploy; d=$(mktemp -d "$PWD/.deploy/in.XXXXXX"); ${unpack}; ` +
+        `set -e; umask 022; ${DOCKER ? `mkdir -p '${DIR}'; ` : ""}cd '${DIR}'; mkdir -p .deploy; chmod 700 .deploy; d=$(mktemp -d "$PWD/.deploy/in.XXXXXX"); ${unpack}; ` +
         `: >"$d.log"; ` +
         `${env} setsid nohup bash "$d/remote.sh" ${mode} "$d" >>"$d.log" 2>&1 </dev/null & p=$!; ` +
         `tail --pid=$p -n +1 -f "$d.log" 2>/dev/null || true; r=0; wait $p || r=$?; rm -f "$d.log"; exit $r`;
@@ -165,9 +174,9 @@ function remote(archiveFile) {
 }
 
 async function checkOutside() {
-  console.log(`\n== Tashqaridan tekshirilmoqda: ${PUBLIC}`);
+  console.log(`\n== Tashqaridan tekshirilmoqda: ${OUTSIDE}`);
   try {
-    const answer = await fetch(PUBLIC, { signal: AbortSignal.timeout(15_000) });
+    const answer = await fetch(OUTSIDE, { signal: AbortSignal.timeout(15_000) });
     if (answer.ok) return console.log("[OK] Tashqaridan ham javob beryapti.");
     console.log(`[!] Server ichkarida ishlayapti, lekin tashqaridan HTTP ${answer.status} keldi. Nginx'ni tekshiring.`);
   } catch (error) {
@@ -175,6 +184,22 @@ async function checkOutside() {
     console.log("    Nginx, firewall yoki shu kompyuterning tarmog'ini tekshiring.");
   }
 }
+
+const SYSTEMD_STEPS = `  1. Yangi kod serverdagisi bilan solishtiriladi; farq bo'lmasa shu yerda to'xtaydi
+  2. Paketlar o'zgargan bo'lsa npm install, paket yoki sxema o'zgargan bo'lsa prisma generate (ishlab turgan versiya yonida)
+  3. Sxema o'zgargan va baza unga mos bo'lmasa SQL ko'rsatiladi va to'xtaydi; faqat --db-push bilan davom etadi
+  4. Eski versiya .deploy/backups/ ga olinadi, yangisi qo'yiladi, systemctl restart chat-server
+  5. ${HEALTH} tekshiriladi; o'tmasa oldingi versiya qaytariladi
+
+  Tegilmaydi: .env, uploads/, updates/, Nginx, TURN va boshqa xizmatlar`;
+
+const DOCKER_STEPS = `  1. Yangi kod serverdagisi bilan solishtiriladi; farq bo'lmasa shu yerda to'xtaydi
+  2. Yangi Docker image yig'iladi; birinchi marta .env ham yaratiladi
+  3. Baza (PostgreSQL konteyneri) sxema bilan solishtiriladi; o'zgarish faqat --db-push bilan, oldin nusxa olinadi
+  4. Yangi image'ga o'tiladi (docker compose up -d)
+  5. ${HEALTH} tekshiriladi; o'tmasa oldingi image qaytariladi
+
+  Tegilmaydi: mavjud .env, uploads/, updates/ va boshqa konteynerlar`;
 
 function describePlan(archiveFile) {
   const files = filesIn(stage).filter((file) => file !== "package.tgz");
@@ -187,18 +212,12 @@ function describePlan(archiveFile) {
   package.json, release.json (versiya haqida), remote.sh (serverdagi qadamlar)
 
 == Deploy qilinsa, ${HOST}:${DIR} da:
-  1. Yangi kod serverdagisi bilan solishtiriladi; farq bo'lmasa shu yerda to'xtaydi
-  2. Paketlar o'zgargan bo'lsa npm install, paket yoki sxema o'zgargan bo'lsa prisma generate (ishlab turgan versiya yonida)
-  3. Sxema o'zgargan va baza unga mos bo'lmasa SQL ko'rsatiladi va to'xtaydi; faqat --db-push bilan davom etadi
-  4. Eski versiya .deploy/backups/ ga olinadi, yangisi qo'yiladi, systemctl restart chat-server
-  5. ${HEALTH} tekshiriladi; o'tmasa oldingi versiya qaytariladi
+${DOCKER ? DOCKER_STEPS : SYSTEMD_STEPS}
 
-  Tegilmaydi: .env, uploads/, updates/, Nginx, TURN va boshqa xizmatlar
-
-[OK] Dry run: serverga ulanilmadi. Serverdagi farqni ko'rish uchun: .\\deploy_server.cmd --check`);
+[OK] Dry run: serverga ulanilmadi. Serverdagi farqni ko'rish uchun: .\\deploy_server.cmd ${has("--test") ? "--test " : ""}--check`);
 }
 
-putScript();
+put(path.join(root, "tools/deploy", DOCKER ? "remote-docker.sh" : "remote.sh"), "remote.sh");
 if (mode !== "rollback") {
   const release = describeSource();
   build();
@@ -216,5 +235,5 @@ const code = remote(archiveFile);
 if (code === 255) {
   fail(`Server bilan aloqa yo'q yoki uzildi. Uzilgan bo'lsa ham, boshlangan deploy serverda o'zi yakunlanadi: ${DIR}/.deploy/last.log`, 255);
 }
-if (code === 0 && mode !== "check") await checkOutside();
+if (code === 0 && mode !== "check" && OUTSIDE) await checkOutside();
 process.exitCode = code;

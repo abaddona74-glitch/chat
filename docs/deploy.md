@@ -32,10 +32,11 @@ One command, from PowerShell in the repository root:
 | `.\deploy_server.cmd` | Deploys. |
 | `.\deploy_server.cmd --db-push` | Deploys and applies the schema change to the database. |
 | `.\deploy_server.cmd --rollback` | Puts the previous version back. |
+| `... --test` | Any of the above on the test server instead of production. |
 
 It refuses to deploy uncommitted changes in `apps/server`; `--allow-dirty` overrides that. It deploys the current branch, whichever that is.
 
-What a deploy does (`tools/deploy/deploy.mjs` here, `tools/deploy/remote.sh` on the server):
+What a production deploy does (`tools/deploy/deploy.mjs` here, `tools/deploy/remote.sh` on the server):
 
 1. Builds locally and sends `dist/`, `prisma/` and `package.json` over one SSH connection.
 2. Compares them with the running version and stops if nothing changed.
@@ -53,6 +54,19 @@ On the server, `/opt/chat/server/.deploy/` holds the last 5 versions (`backups/`
 Exit codes: `0` done, `1` stopped with the running version untouched, `3` needs `--db-push`, `10` failed and rolled back, `11` the old version does not answer either, `255` no SSH connection.
 
 `CHAT_DEPLOY_HOST` and `CHAT_DEPLOY_DIR` point it at another server. Do not use `apps/server/deploy.sh` and `package-for-deploy.sh`: they are for the old PM2 server.
+
+### Docker: the test server
+
+`--test` deploys to `45.137.70.179` (`ssh root@45.137.70.179`), where the backend and PostgreSQL 16 run in Docker Compose. A bare server with Docker is enough: the first deploy creates `/opt/chat/.env` with random secrets, the database and the containers. Files: `tools/deploy/docker/` and `tools/deploy/remote-docker.sh`.
+
+- Each deploy builds an image `chat-server:<time>`; `chat-server:current` is the running one. A rollback goes back to the previous image, so packages and Prisma return with it. The last 5 are kept.
+- A deploy takes about a minute; when `package.json` changed, two to three, because the packages image (`Dockerfile.packages`) is built again.
+- `--db-push` first saves the database to `/opt/chat/.deploy/db-<time>.sql.gz`. A rollback still leaves the schema new.
+- The backend listens only on `127.0.0.1:4000` of the server. For outside access it needs Nginx and a domain, and real `CLIENT_URL`, `PUBLIC_BASE_URL` and `SMTP_*` in `.env` (then `docker compose up -d`).
+- By hand: `cd /opt/chat && docker compose ps`, `docker compose logs -n 100 server`.
+- The server also runs someone else's bot, `obunabol-bot`. Do not touch it, and do not run `docker system prune`.
+
+To move production to Docker, its database and `uploads/` have to be copied over first; then set `docker: true` for `prod` in `deploy.mjs`.
 
 ## Deploying Desktop & Android Updates
 

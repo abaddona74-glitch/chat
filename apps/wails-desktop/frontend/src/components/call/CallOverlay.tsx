@@ -400,12 +400,12 @@ export function CallOverlay({
         <div className="call-strip">
           <Call size={16} color="var(--accent-text)" variant="Linear" />
           <span
+            className="call-pulse"
             style={{
               width: 8,
               height: 8,
               borderRadius: "50%",
               background: statusColor,
-              animation: "pulse 1.5s infinite",
             }}
           />
           <span
@@ -1001,6 +1001,7 @@ export function CallOverlay({
                     })()}
                     {p.speaking && (
                       <span
+                        className="call-pulse"
                         style={{
                           position: "absolute",
                           bottom: -2,
@@ -1010,7 +1011,6 @@ export function CallOverlay({
                           borderRadius: "50%",
                           background: "#4caf50",
                           border: "2px solid var(--bg-card)",
-                          animation: "pulse 1s infinite",
                         }}
                       />
                     )}

@@ -18,6 +18,7 @@ import {
   ShowInExplorer,
   isWailsRuntime,
 } from "../../platform/bridge";
+import { isWindowAway } from "../../lib/windowAway";
 import { ProgressRing } from "./ProgressRing";
 import { PlayIcon, RangeBar, formatClock } from "./MediaControls";
 
@@ -268,10 +269,15 @@ export function GlobalMusicController() {
   const [repeat, setRepeat] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const animRef = useRef<number>(0);
+  const awayTimerRef = useRef(0);
   const currentSrcRef = useRef<string>("");
 
-  const startProgressLoop = useCallback(() => {
+  const stopProgressLoop = () => {
     cancelAnimationFrame(animRef.current);
+    window.clearTimeout(awayTimerRef.current);
+  };
+  const startProgressLoop = useCallback(() => {
+    stopProgressLoop();
     const tick = () => {
       const a = audioRef.current;
       if (a) {
@@ -290,7 +296,9 @@ export function GlobalMusicController() {
           duration: effectiveDuration,
         });
       }
-      animRef.current = requestAnimationFrame(tick);
+      // Nobody watches the progress in the background: twice a second is enough there.
+      if (isWindowAway()) awayTimerRef.current = window.setTimeout(tick, 500);
+      else animRef.current = requestAnimationFrame(tick);
     };
     animRef.current = requestAnimationFrame(tick);
   }, []);
@@ -305,7 +313,7 @@ export function GlobalMusicController() {
         currentSrcRef.current = track.src;
       }
       a.volume = volume;
-      cancelAnimationFrame(animRef.current);
+      stopProgressLoop();
       emitMusicState({
         track,
         isPlaying: false,
@@ -350,7 +358,7 @@ export function GlobalMusicController() {
         }
         case "pause": {
           a.pause();
-          cancelAnimationFrame(animRef.current);
+          stopProgressLoop();
           emitMusicState({ ...globalMusicState, isPlaying: false, loading: false });
           break;
         }
@@ -362,7 +370,7 @@ export function GlobalMusicController() {
           const isCurrentTrack = globalMusicState.track?.src === cmd.track.src;
           if (isCurrentTrack && (globalMusicState.isPlaying || globalMusicState.loading)) {
             a.pause();
-            cancelAnimationFrame(animRef.current);
+            stopProgressLoop();
             emitMusicState({ ...globalMusicState, isPlaying: false, loading: false });
           } else if (isCurrentTrack) {
             resume(a);
@@ -412,7 +420,7 @@ export function GlobalMusicController() {
           a.pause();
           a.src = "";
           currentSrcRef.current = "";
-          cancelAnimationFrame(animRef.current);
+          stopProgressLoop();
           emitMusicState({
             track: null,
             isPlaying: false,
@@ -433,7 +441,7 @@ export function GlobalMusicController() {
 
   const handleEnded = useCallback(() => {
     if (!repeat) {
-      cancelAnimationFrame(animRef.current);
+      stopProgressLoop();
       emitMusicState({
         track: null,
         isPlaying: false,

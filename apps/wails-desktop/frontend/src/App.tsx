@@ -1406,6 +1406,7 @@ function App() {
   const {
     waiting: waitingInvites,
     setOpenChat: setOpenInviteChat,
+    stopRing: stopInviteRing,
     dismissInvite,
     sendInvite,
     answerInvite,
@@ -1414,6 +1415,7 @@ function App() {
   } = useGameInvites({
     socketRef,
     currentUserIdRef,
+    callStatusRef,
     users,
     groups,
     setMessages,
@@ -1443,6 +1445,10 @@ function App() {
           }
           if (parsed?.kind === "invite-answer") {
             void answerInvite(parsed.inviteId, parsed.answer);
+            return;
+          }
+          if (parsed?.kind === "invite-hide") {
+            stopInviteRing(parsed.inviteId);
             return;
           }
           openNotificationTarget(readNotificationTarget(parsed));

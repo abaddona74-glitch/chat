@@ -1,7 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { Toaster } from "react-hot-toast";
-import { Call, CallSlash, Warning2 } from "iconsax-react";
+import { Call, CallSlash, CloseCircle, TickCircle, Warning2 } from "iconsax-react";
 import App from "./App";
 import "./styles.css";
 import * as WailsApp from "../wailsjs/go/main/App";
@@ -11,7 +11,6 @@ import { TitleBar } from "./components/window/TitleBar";
 import { isWailsRuntime } from "./platform/bridge";
 import { reportCrash, watchCrashes } from "./lib/crashReport";
 import { followServer } from "./lib/serverAddress";
-import { ANSWERS } from "./lib/gameInvites";
 import type { NotificationLook } from "./lib/notificationTarget";
 import type { GameAnswer } from "./types";
 import { getInitialLetter } from "./utils/formatters";
@@ -108,11 +107,12 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
   };
 
   /** The app answers without coming to the front: the person may be in a game. */
-  const answerInviteAndQuit = async (answer: GameAnswer) => {
+  const tellAndQuit = async (choice: { kind: "invite-answer"; answer: GameAnswer } | { kind: "invite-hide" }) => {
     const mainApp = (window as any)?.go?.main?.App;
-    await mainApp?.SetPendingNotificationTarget?.(JSON.stringify({ kind: "invite-answer", inviteId, answer }));
+    await mainApp?.SetPendingNotificationTarget?.(JSON.stringify({ ...choice, inviteId }));
     Quit();
   };
+  const answerInviteAndQuit = (answer: GameAnswer) => void tellAndQuit({ kind: "invite-answer", answer });
 
   return (
     <div
@@ -135,7 +135,9 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
         aria-label="Bildirishnomani yashirish"
         onClick={(event) => {
           event.stopPropagation();
-          Quit();
+          // The app is still ringing for it.
+          if (inviteId) void tellAndQuit({ kind: "invite-hide" });
+          else Quit();
         }}
       >
         ×
@@ -147,18 +149,32 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
         <div className="desktop-toast-body">{body || "Sizga bildirishnoma keldi"}</div>
       </div>
       {inviteId && (
-        <div className="desktop-toast-answers" onClick={(event) => event.stopPropagation()}>
-          {ANSWERS.map(({ answer, label }) => (
-            <button
-              key={answer}
-              type="button"
-              className={answer === "YES" ? "yes" : undefined}
-              onClick={() => void answerInviteAndQuit(answer)}
-              onKeyDown={(event) => event.stopPropagation()}
-            >
-              {label}
-            </button>
-          ))}
+        <div
+          className="desktop-toast-answers"
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          <button type="button" className="desktop-toast-later" onClick={() => answerInviteAndQuit("SOON")}>
+            Keyinroq
+          </button>
+          <button
+            className="desktop-toast-action accept"
+            type="button"
+            title="Qabul qilish"
+            aria-label="Qabul qilish"
+            onClick={() => answerInviteAndQuit("YES")}
+          >
+            <TickCircle size={26} variant="Linear" color="currentColor" />
+          </button>
+          <button
+            className="desktop-toast-action decline"
+            type="button"
+            title="Rad etish"
+            aria-label="Rad etish"
+            onClick={() => answerInviteAndQuit("NO")}
+          >
+            <CloseCircle size={26} variant="Linear" color="currentColor" />
+          </button>
         </div>
       )}
       {isIncomingCall && (

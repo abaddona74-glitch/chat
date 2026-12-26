@@ -156,28 +156,24 @@
 .desktop-toast-answers {
   display: flex;
   flex-basis: 100%;
-  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
 }
-.desktop-toast-answers button {
-  flex: 1 1 auto;
+.desktop-toast-later {
   height: 36px;
-  border-radius: 10px;
+  margin-right: auto;
+  padding: 0 14px;
+  border-radius: 18px;
   background: rgba(255, 255, 255, 0.12);
   color: inherit;
   font-size: 13.5px;
   font-weight: 600;
 }
-.desktop-toast-answers button:hover {
+.desktop-toast-later:hover {
   background: rgba(255, 255, 255, 0.2);
 }
-.desktop-toast-answers button.yes {
-  background: #16a34a;
-  color: #fff;
-}
-.desktop-toast-answers button.yes:hover {
-  background: #15803d;
-}
-.desktop-toast-answers button:focus-visible {
+.desktop-toast-later:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }

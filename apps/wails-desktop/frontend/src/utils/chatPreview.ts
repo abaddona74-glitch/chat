@@ -34,6 +34,7 @@ export function chatPreview(
   senderName?: string,
 ): string {
   const content = contentOf(message);
+  if (message.isService) return content;
   if (message.senderId === currentUserId) return `Siz: ${content}`;
   return senderName ? `${senderName}: ${content}` : content;
 }

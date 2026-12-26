@@ -2,6 +2,7 @@ import React from "react";
 import { Call, CallSlash, Location } from "iconsax-react";
 import { Message } from "../types";
 import {
+  formatReadReceiptTime,
   normalizeLegacyCallLogText,
   normalizeFileUrl,
 } from "./formatters";
@@ -401,12 +402,7 @@ export function renderMessage(
         durationSec={message.durationSec}
         caption={[
           senderName,
-          new Date(message.createdAt).toLocaleString([], {
-            day: "numeric",
-            month: "short",
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
+          formatReadReceiptTime(message.createdAt),
         ]
           .filter(Boolean)
           .join(" • ")}

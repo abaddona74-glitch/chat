@@ -8,6 +8,7 @@ import { isNativeMobileRuntime, StartP2PSender, CancelP2PTransfer } from "../pla
 import { PublicUser, ChatMode, MessageType, FriendRequestItem, Message, ZeroTierNetwork, LastMessage, BotCallbackAnswer, BotKeyboard } from "../types";
 import { buildMessagePreview } from "../utils/messageUtils";
 import { NotificationTarget } from "../lib/notificationTarget";
+import { withReaction } from "./useReactions";
 
 type ChatSocketHandlersOptions = {
   usersRef: MutableRefObject<PublicUser[]>;
@@ -360,6 +361,16 @@ export function useChatSocketHandlers({
             }),
           );
 
+          // Read here or on another device: the badge goes everywhere.
+          const readFrom = payload.fromSenderId;
+          if (readFrom) {
+            setUnreadCounts((prev) => {
+              if (!prev[readFrom]) return prev;
+              const { [readFrom]: _, ...others } = prev;
+              return others;
+            });
+          }
+
           // If I'm currently in this conversation as sender, mark read receipts as seen.
           const isChatOpenAndFocused =
             selectedUserIdRef.current === payload.readByUserId &&
@@ -397,50 +408,19 @@ export function useChatSocketHandlers({
         },
       );
 
-      socket.on(
-        "message:react",
-        (payload: { messageId: string; userId: string; emoji: string }) => {
-          if (!payload?.messageId || !payload?.emoji) return;
-          setMessageReactions((prev) => {
-            const msgReactions = { ...(prev[payload.messageId] || {}) };
-            const userList = [...(msgReactions[payload.emoji] || [])];
-            if (!userList.includes(payload.userId)) {
-              userList.push(payload.userId);
-              msgReactions[payload.emoji] = userList;
-            }
-            const next = { ...prev, [payload.messageId]: msgReactions };
-            try {
-              localStorage.setItem("chat_message_reactions", JSON.stringify(next));
-            } catch { }
-            return next;
-          });
-        },
-      );
-
-      socket.on(
-        "group:message:react",
-        (payload: {
-          groupId: string;
-          messageId: string;
-          userId: string;
-          emoji: string;
-        }) => {
-          if (!payload?.messageId || !payload?.emoji) return;
-          setMessageReactions((prev) => {
-            const msgReactions = { ...(prev[payload.messageId] || {}) };
-            const userList = [...(msgReactions[payload.emoji] || [])];
-            if (!userList.includes(payload.userId)) {
-              userList.push(payload.userId);
-              msgReactions[payload.emoji] = userList;
-            }
-            const next = { ...prev, [payload.messageId]: msgReactions };
-            try {
-              localStorage.setItem("chat_message_reactions", JSON.stringify(next));
-            } catch { }
-            return next;
-          });
-        },
-      );
+      // Servers before 2.3.79 did not tell when a reaction was taken back.
+      const applyReaction = (payload: {
+        messageId: string;
+        userId: string;
+        emoji: string;
+        active?: boolean;
+      }) => {
+        if (!payload?.messageId || !payload?.emoji) return;
+        const { messageId, userId, emoji, active = true } = payload;
+        setMessageReactions((prev) => withReaction(prev, messageId, userId, emoji, active));
+      };
+      socket.on("message:react", applyReaction);
+      socket.on("group:message:react", applyReaction);
 
       // ── P2P ZeroTier File Transfer Listeners ──
       socket.on(

@@ -1,0 +1,198 @@
+/* What the chat pane shows besides messages: nothing open, empty, loading, notes, the way back down. */
+
+.chat-panel.no-chat > :not(.no-chat-open) {
+  display: none !important;
+}
+.chat-placeholder {
+  flex: none;
+  max-width: 320px;
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  /* A chat that opens at once never shows it. */
+  animation: chat-state-in 0.2s ease 0.15s backwards;
+}
+.chat-placeholder.no-chat-open {
+  grid-row: 1 / -1;
+  align-self: center;
+}
+.chat-placeholder strong {
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+.chat-placeholder p {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.chat-placeholder .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+@keyframes chat-state-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.messages-loading {
+  align-self: center;
+  margin: auto;
+  font-size: 13px;
+  color: var(--muted);
+  animation: chat-state-in 0.2s ease 0.25s backwards;
+}
+.messages-loading.older {
+  flex: none;
+  margin: 0;
+  padding: 6px 0;
+}
+
+.service-message {
+  align-self: center;
+  max-width: 80%;
+  margin: 6px 0;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.service-message.msg-highlighted {
+  color: var(--text);
+}
+
+/* Goes last inside the scrolling box and takes no room among the messages. */
+.to-end-anchor {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  flex: none;
+  height: 0;
+  margin-top: -4px;
+}
+.to-end-btn {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  animation: chat-state-in 0.15s ease;
+}
+.to-end-btn:hover {
+  background: var(--panel-hover);
+}
+.to-end-count {
+  position: absolute;
+  top: -8px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.found-heading {
+  padding: 12px 14px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.user-preview-row mark {
+  background: none;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.mobile-bottom-nav-btn {
+  position: relative;
+}
+.mobile-nav-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.crash-screen {
+  min-height: 100vh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 32px;
+  background: #18222d;
+  color: #e6edf3;
+  text-align: center;
+}
+.crash-screen h1 {
+  font-size: 20px;
+}
+.crash-screen p,
+.crash-screen summary {
+  font-size: 14px;
+  color: #9fb0c0;
+}
+.crash-screen button {
+  margin-top: 8px;
+  padding: 11px 22px;
+  border: 0;
+  border-radius: 10px;
+  background: #0e7c66;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.crash-screen details {
+  max-width: min(680px, 100%);
+  margin-top: 12px;
+}
+.crash-screen summary {
+  cursor: pointer;
+}
+.crash-screen pre {
+  max-height: 200px;
+  margin-top: 8px;
+  overflow: auto;
+  text-align: left;
+  font-size: 12px;
+  color: #9fb0c0;
+}

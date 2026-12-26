@@ -167,10 +167,6 @@ export function useChatOrganizer({
   const getGroupTimestamp = useCallback(
     (g: Group): number => {
       if (chatActivity[g.id]) return chatActivity[g.id];
-      if (g.updatedAt) {
-        const t = new Date(g.updatedAt).getTime();
-        if (!isNaN(t) && t > 0) return t;
-      }
       if (g.createdAt) {
         const t = new Date(g.createdAt).getTime();
         if (!isNaN(t) && t > 0) return t;
@@ -210,6 +206,7 @@ export function useChatOrganizer({
       list = list.filter(
         (u) =>
           u.displayName.toLowerCase().includes(q) ||
+          u.username?.toLowerCase().includes(q.replace(/^@/, "")) ||
           u.email.toLowerCase().includes(q),
       );
     }

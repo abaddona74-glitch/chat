@@ -47,6 +47,9 @@ import { useReadReceipts } from "./hooks/useReadReceipts";
 import { useVoiceActivity } from "./hooks/useVoiceActivity";
 import { useAutoAnswer } from "./hooks/useAutoAnswer";
 import { useReactions } from "./hooks/useReactions";
+import { useChatScroll } from "./hooks/useChatScroll";
+import { useMessageSearch } from "./hooks/useMessageSearch";
+import { EmptyChat, NoChatOpen } from "./components/chat/ChatPlaceholder";
 import { useReplyAndEdit } from "./hooks/useReplyAndEdit";
 import { useSidebarWidth } from "./hooks/useSidebarWidth";
 import { useStartupSettings } from "./hooks/useStartupSettings";
@@ -93,6 +96,7 @@ import {
   Microphone2,
   Clock,
   ArrowLeft,
+  ArrowDown2,
   Bookmark2,
   HambergerMenu,
   Keyboard,
@@ -109,6 +113,7 @@ import {
   GroupRole,
   ZeroTierNetwork,
   AutoAnswerConfig,
+  FoundMessage,
   FriendRequestItem,
 } from "./types";
 import { AutoAnswerModal } from "./components/modals/AutoAnswerModal";
@@ -323,13 +328,7 @@ function App() {
   const [showForwardModal, setShowForwardModal] = useState(false);
 
   const scrollToMessage = (msgId?: string | null) => {
-    if (!msgId) return;
-    const el = document.getElementById(`msg-${msgId}`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-      el.classList.add("msg-highlighted");
-      setTimeout(() => el.classList.remove("msg-highlighted"), 2000);
-    }
+    if (msgId) void showMessageRef.current(msgId);
   };
 
   const {
@@ -545,6 +544,7 @@ function App() {
   const groupMessagesRef = useRef<GroupMessage[]>([]);
   const usersRef = useRef<PublicUser[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const showMessageRef = useRef<(messageId: string) => Promise<void>>(async () => { });
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const callAnswerTimeoutRef = useRef<number | null>(null);
   const localCallStreamRef = useRef<MediaStream | null>(null);
@@ -791,76 +791,6 @@ function App() {
 
   const isWails = isWailsRuntime;
   const updateActionLabel = isNativeMobileRuntime ? "Yangilashni o'rnatish" : "Yangilash";
-
-  // ── AUTO-SCROLL TO BOTTOM ──
-  const scrollToBottom = useCallback((smooth = false) => {
-    setTimeout(() => {
-      messagesEndRef.current?.scrollIntoView(
-        smooth ? { behavior: "smooth" } : undefined,
-      );
-    }, 50);
-  }, []);
-
-  // Scroll when messages change (new message received/sent)
-  useEffect(() => {
-    if (messages.length > 0) scrollToBottom(true);
-  }, [messages, scrollToBottom]);
-
-  useEffect(() => {
-    if (groupMessages.length > 0) scrollToBottom(true);
-  }, [groupMessages, scrollToBottom]);
-
-  // Bring the "typing" row into view, but only for someone already reading the newest messages
-  useEffect(() => {
-    if (!typingFromUserId && !groupTypingUserId) return;
-    const box = messagesEndRef.current?.parentElement;
-    if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 120) {
-      box.scrollTop = box.scrollHeight;
-    }
-  }, [typingFromUserId, groupTypingUserId]);
-
-  // A narrower chat wraps its messages into more lines: keep the newest one in view while
-  // the profile panel or the window changes the width, unless the reader has scrolled up.
-  useEffect(() => {
-    const box = messagesEndRef.current?.parentElement;
-    if (!box) return;
-    let atBottom = true;
-    let lastTop = box.scrollTop;
-    const onScroll = () => {
-      if (box.scrollHeight - box.scrollTop - box.clientHeight < 40) atBottom = true;
-      else if (box.scrollTop < lastTop) atBottom = false;
-      lastTop = box.scrollTop;
-    };
-    const stayAtBottom = () => {
-      if (atBottom) box.scrollTop = box.scrollHeight;
-    };
-    const observer = new ResizeObserver(stayAtBottom);
-    box.addEventListener("scroll", onScroll, { passive: true });
-    // Pictures and fonts that arrive late make the messages taller.
-    box.addEventListener("load", stayAtBottom, true);
-    document.fonts.addEventListener("loadingdone", stayAtBottom);
-    observer.observe(box);
-    return () => {
-      box.removeEventListener("scroll", onScroll);
-      box.removeEventListener("load", stayAtBottom, true);
-      document.fonts.removeEventListener("loadingdone", stayAtBottom);
-      observer.disconnect();
-    };
-  }, [currentUser?.id, selectedUserId, selectedGroupId]);
-
-  // Scroll when switching to a different chat
-  useEffect(() => {
-    scrollToBottom();
-  }, [selectedUserId, scrollToBottom]);
-  useEffect(() => {
-    scrollToBottom();
-  }, [selectedGroupId, scrollToBottom]);
-
-  // On phones the list is hidden until the chat opens, so earlier scrolls had no effect
-  useLayoutEffect(() => {
-    const box = messagesEndRef.current?.parentElement;
-    if (isMobileChatOpen && box) box.scrollTop = box.scrollHeight;
-  }, [isMobileChatOpen]);
 
   useKeepComposerFocus(textareaRef);
 
@@ -1150,7 +1080,9 @@ function App() {
     setSelectedGroupId("");
     setGroupMessages([]);
     setChatMode("user");
-    setSidebarTab("contacts");
+    setSidebarTab("all");
+    setUnreadCounts({});
+    setMentionCounts({});
     disconnectSocket(socketRef);
   }, []);
   const logout = () => {
@@ -1356,6 +1288,11 @@ function App() {
     checkPendingReadsOnActivityRef.current = checkPendingReadsOnActivity;
   }, [checkPendingReadsOnActivity]);
 
+  const { toggleReaction, messageReactions, setMessageReactions } = useReactions({
+    currentUserIdRef,
+    socketRef,
+  });
+
   const {
     fetchUsers,
     fetchFriends,
@@ -1363,13 +1300,20 @@ function App() {
     fetchGroups,
     fetchGroupMessages,
     fetchMe,
+    loadOlder,
+    hasOlder,
+    isLoadingOlder,
   } = useChatData({
     setUsers,
     updateChatActivity,
     noteLastMessage,
+    chatModeRef,
     selectedUserIdRef,
-    setSelectedUserId,
-    currentUserIdRef,
+    selectedGroupIdRef,
+    messagesRef,
+    groupMessagesRef,
+    setUnreadCounts,
+    setMessageReactions,
     setIncomingFriendRequests,
     setOutgoingFriendRequests,
     setMessages,
@@ -1834,17 +1778,6 @@ function App() {
   speakerVolumeRef.current = speakerVolume;
 
   const {
-    toggleReaction,
-    messageReactions,
-    setMessageReactions,
-  } = useReactions({
-    currentUserIdRef,
-    socketRef,
-    selectedGroupIdRef,
-    selectedUserIdRef,
-  });
-
-  const {
     attachGroupHandlers,
   } = useGroupSocketHandlers({
     setGroups,
@@ -2180,10 +2113,7 @@ function App() {
     let cancelled = false;
     const run = async (attempt = 1): Promise<void> => {
       try {
-        await fetchMe();
-        await fetchUsers();
-        await fetchGroups();
-        await fetchFriends();
+        await Promise.all([fetchMe(), fetchUsers(), fetchGroups(), fetchFriends()]);
         if (cancelled) {
           return;
         }
@@ -2325,6 +2255,69 @@ function App() {
     stopCall,
   });
 
+  const chatKey = `${chatMode}:${chatMode === "user" ? selectedUserId : selectedGroupId}`;
+  const { isAway: isAwayFromEnd, newBelow, toEnd, leaveEnd } = useChatScroll({
+    endRef: messagesEndRef,
+    messages: chatMode === "user" ? messages : groupMessages,
+    chatKey,
+    currentUserId: currentUser?.id ?? "",
+    hasOlder,
+    loadOlder,
+    isTyping: Boolean(typingFromUserId || groupTypingUserId),
+  });
+
+  // Finds the message in the open chat, going back through the history when it is an old one.
+  showMessageRef.current = async (messageId) => {
+    const isStillOpen = () => chatKeyRef.current === chatKey;
+    let el = document.getElementById(`msg-${messageId}`);
+    leaveEnd();
+    const waiting = window.setTimeout(() => toast.loading("Xabar qidirilmoqda...", { id: "show-message" }), 400);
+    while (!el && isStillOpen() && (await loadOlder(100))) {
+      // The new rows are in the page after the next frame.
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      el = document.getElementById(`msg-${messageId}`);
+    }
+    window.clearTimeout(waiting);
+    toast.dismiss("show-message");
+    if (!isStillOpen()) return;
+    if (!el) {
+      toast("Bu xabar topilmadi: u o'chirilgan bo'lishi mumkin.");
+      return;
+    }
+    const isFar = Math.abs(el.getBoundingClientRect().top) > 3 * window.innerHeight;
+    el.scrollIntoView({ behavior: isFar ? "auto" : "smooth", block: "center" });
+    el.classList.add("msg-highlighted");
+    window.setTimeout(() => el.classList.remove("msg-highlighted"), 2000);
+  };
+  const chatKeyRef = useRef(chatKey);
+  chatKeyRef.current = chatKey;
+
+  const { foundMessages, isSearchingMessages } = useMessageSearch(chatSearch);
+  const messageToShowRef = useRef<{ chatKey: string; id: string } | null>(null);
+  const openFoundMessage = (found: FoundMessage) => {
+    const isUser = found.chatMode === "user";
+    const key = `${found.chatMode}:${found.chatId}`;
+    setIsSelectionMode(false);
+    setSelectedMessageIds(new Set());
+    if (isMobileViewport) setIsMobileChatOpen(true);
+    if (key === chatKey) {
+      scrollToMessage(found.id);
+      return;
+    }
+    messageToShowRef.current = { chatKey: key, id: found.id };
+    setChatMode(found.chatMode);
+    setSelectedUserId(isUser ? found.chatId : "");
+    setSelectedGroupId(isUser ? "" : found.chatId);
+  };
+  useEffect(() => {
+    const wanted = messageToShowRef.current;
+    const shown: { id: string }[] = chatMode === "user" ? messages : groupMessages;
+    if (!wanted || wanted.chatKey !== chatKey || shown.length === 0) return;
+    messageToShowRef.current = null;
+    // After the chat has gone to its end.
+    window.setTimeout(() => scrollToMessage(wanted.id), 50);
+  }, [messages, groupMessages, chatMode, chatKey]);
+
   useEffect(() => {
     if (!selectedUserId || !token || chatMode !== "user") {
       return;
@@ -2384,7 +2377,7 @@ function App() {
     setSelectedUserId(u.id);
     setSelectedGroupId("");
     if (isMobileViewport) setIsMobileChatOpen(true);
-    setSidebarTab("contacts");
+    else setSidebarTab("all");
     void fetchUsers();
   };
 
@@ -2844,6 +2837,11 @@ function App() {
   });
 
   useEffect(() => {
+    // The bottom tabs are only on phones; the wide list starts with every chat.
+    if (!isMobileViewport) {
+      setSidebarTab("all");
+      return;
+    }
     if (mobileBottomTab === "chats") {
       setSidebarTab("contacts");
       setIsMobileChatOpen(false);
@@ -2857,7 +2855,7 @@ function App() {
     if (mobileBottomTab === "settings" || mobileBottomTab === "profile") {
       setIsMobileChatOpen(false);
     }
-  }, [mobileBottomTab]);
+  }, [mobileBottomTab, isMobileViewport]);
 
   useEffect(() => {
     const onResize = () => {
@@ -2961,6 +2959,8 @@ function App() {
     );
   }
 
+  const isChatOpen =
+    chatMode === "user" ? Boolean(activeUser) || selectedUserId === currentUser.id : Boolean(activeGroup);
   const hasPanelTarget =
     chatMode === "user" ? Boolean(activeUser && activeUser.id !== currentUser.id) : Boolean(activeGroup);
   const panelOpen = rightOpen && hasPanelTarget;
@@ -3162,7 +3162,7 @@ function App() {
             setSelectedUserId(u.id);
             setSelectedGroupId("");
             if (isMobileViewport) setIsMobileChatOpen(true);
-            setSidebarTab("contacts");
+            else setSidebarTab("all");
           }}
           onCall={
             callStatus === "idle" && profileViewUser.id !== currentUser.id
@@ -3261,6 +3261,12 @@ function App() {
         setIsAddFriendOpen={setIsAddFriendOpen}
         filteredGroups={filteredGroups}
         unreadUnifiedChats={unreadUnifiedChats}
+        foundMessages={foundMessages}
+        chatName={(chatId) =>
+          users.find((u) => u.id === chatId)?.displayName ?? groups.find((g) => g.id === chatId)?.name
+        }
+        isSearchingMessages={isSearchingMessages}
+        openFoundMessage={openFoundMessage}
       />
 
       {/* ── SIDEBAR RESIZE HANDLE ── */}
@@ -3269,7 +3275,13 @@ function App() {
         onMouseDown={handleSidebarMouseDown}
       />
 
-      <main className="chat-panel">
+      <main className={`chat-panel${isChatOpen ? "" : " no-chat"}`}>
+        {!isChatOpen && (
+          <NoChatOpen
+            hasChats={users.length + groups.length > 0}
+            onAddFriend={() => setIsAddFriendOpen(true)}
+          />
+        )}
         <header className="chat-header">
           {isMobileViewport && isMobileChatOpen && (
             <button
@@ -3430,14 +3442,11 @@ function App() {
         <section
           className={`messages${isSelectionMode ? " selection-active" : ""}`}
         >
-          <FloatingDate key={`${chatMode}:${selectedUserId}:${selectedGroupId}`} />
+          <FloatingDate key={chatKey} />
+          {isLoadingOlder && <p className="messages-loading older">Oldingi xabarlar...</p>}
           {chatMode === "user" && (
             <>
-              {isLoadingMessages && (
-                <p style={{ color: "var(--muted)", textAlign: "center" }}>
-                  Yuklanmoqda...
-                </p>
-              )}
+              {isLoadingMessages && <p className="messages-loading">Yuklanmoqda...</p>}
               {!isLoadingMessages && (
                 <MessageList
                   messages={messages}
@@ -3460,9 +3469,14 @@ function App() {
                   onAvatarFailed={markAvatarBroken}
                 />
               )}
-              {botToStart && !isLoadingMessages && messages.length === 0 && (
-                <BotIntro bot={botToStart} />
-              )}
+              {isChatOpen &&
+                !isLoadingMessages &&
+                messages.length === 0 &&
+                (botToStart ? (
+                  <BotIntro bot={botToStart} />
+                ) : (
+                  <EmptyChat isSaved={selectedUserId === currentUser.id} />
+                ))}
               {typingFromUserId === selectedUserId && (
                 <div className="typing-indicator-row">
                   <span className="typing-name">yozmoqda</span>
@@ -3478,11 +3492,7 @@ function App() {
 
           {chatMode === "group" && (
             <>
-              {isLoadingGroupMessages && (
-                <p style={{ color: "var(--muted)", textAlign: "center" }}>
-                  Yuklanmoqda...
-                </p>
-              )}
+              {isLoadingGroupMessages && <p className="messages-loading">Yuklanmoqda...</p>}
               {!isLoadingGroupMessages && (
                 <MessageList
                   messages={groupMessages}
@@ -3523,6 +3533,20 @@ function App() {
                 </div>
               )}
             </>
+          )}
+          {isAwayFromEnd && (
+            <div className="to-end-anchor">
+              <button
+                type="button"
+                className="to-end-btn"
+                onClick={() => toEnd(true)}
+                title="Oxirgi xabarga o'tish"
+                aria-label={newBelow ? `${newBelow} ta yangi xabar, oxiriga o'tish` : "Oxirgi xabarga o'tish"}
+              >
+                {newBelow > 0 && <span className="to-end-count">{newBelow}</span>}
+                <ArrowDown2 size={20} variant="Linear" color="currentColor" />
+              </button>
+            </div>
           )}
           <div ref={messagesEndRef} />
         </section>
@@ -3834,6 +3858,8 @@ function App() {
         leftOpen={leftOpen}
         isMobileChatOpen={isMobileChatOpen}
         mobileBottomTab={mobileBottomTab}
+        unreadDirect={users.reduce((sum, u) => sum + (unreadCounts[u.id] ?? 0), 0)}
+        unreadInGroups={groups.reduce((sum, g) => sum + (unreadCounts[g.id] ?? 0), 0)}
         setMobileBottomTab={(tab) => {
           setSettingsStart("general");
           setMobileBottomTab(tab);

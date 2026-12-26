@@ -1,4 +1,4 @@
-import React, { useRef, useState, useLayoutEffect } from "react";
+import React, { useEffect, useRef, useState, useLayoutEffect } from "react";
 import toast from "react-hot-toast";
 import {
   Bookmark,
@@ -20,6 +20,22 @@ import { API_URL } from "../../lib/api";
 import { Message, GroupMessage } from "../../types";
 import { BrowserOpenURL, OpenMiniBrowser } from "../../platform/bridge";
 import { URL_REGEX } from "../../utils/linkUtils";
+
+/** Escape closes the menu, and only the menu. */
+function useCloseOnEscape(isOpen: boolean, onClose: () => void) {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      close.current();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [isOpen]);
+}
 
 export interface ChatContextMenuState {
   x: number;
@@ -66,6 +82,9 @@ export function ChatContextMenu({
   const menuRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const [confirmClear, setConfirmClear] = useState(false);
+  useCloseOnEscape(Boolean(contextMenu), onClose);
+  // Asked once must not mean agreed for the next chat.
+  useEffect(() => setConfirmClear(false), [contextMenu]);
 
   useLayoutEffect(() => {
     if (!contextMenu) return;
@@ -93,7 +112,14 @@ export function ChatContextMenu({
 
   return (
     <>
-      <div className="context-menu-backdrop" onClick={onClose} />
+      <div
+        className="context-menu-backdrop"
+        onClick={onClose}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onClose();
+        }}
+      />
       <div
         ref={menuRef}
         className="context-menu"
@@ -239,6 +265,7 @@ export function MessageContextMenu({
 }: MessageContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  useCloseOnEscape(Boolean(msgContextMenu), onClose);
 
   useLayoutEffect(() => {
     if (!msgContextMenu) return;
@@ -273,7 +300,14 @@ export function MessageContextMenu({
 
   return (
     <>
-      <div className="context-menu-backdrop" onClick={onClose} />
+      <div
+        className="context-menu-backdrop"
+        onClick={onClose}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onClose();
+        }}
+      />
       <div
         ref={menuRef}
         className="context-menu"

@@ -7,13 +7,20 @@ type MobileBottomNavProps = {
   isMobileChatOpen: boolean;
   mobileBottomTab: MobileBottomTab;
   setMobileBottomTab: Dispatch<SetStateAction<MobileBottomTab>>;
+  unreadDirect: number;
+  unreadInGroups: number;
 };
+
+const Unread = ({ count }: { count: number }) =>
+  count > 0 ? <i className="mobile-nav-badge">{count > 99 ? "99+" : count}</i> : null;
 
 export function MobileBottomNav({
   leftOpen,
   isMobileChatOpen,
   mobileBottomTab,
   setMobileBottomTab,
+  unreadDirect,
+  unreadInGroups,
 }: MobileBottomNavProps) {
   return (
     <nav
@@ -25,6 +32,7 @@ export function MobileBottomNav({
         onClick={() => setMobileBottomTab("chats")}
       >
         <MessageText size="22" variant={mobileBottomTab === "chats" ? "Bold" : "Linear"} color="currentColor" />
+        <Unread count={unreadDirect} />
         <span>Suhbatlar</span>
       </button>
       <button
@@ -32,6 +40,7 @@ export function MobileBottomNav({
         onClick={() => setMobileBottomTab("groups")}
       >
         <People size="22" variant={mobileBottomTab === "groups" ? "Bold" : "Linear"} color="currentColor" />
+        <Unread count={unreadInGroups} />
         <span>Guruhlar</span>
       </button>
       <button

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { lastMessageSelect, trimPreview } from "../lib/lastMessages.js";
 import { isUserOnline } from "../lib/presence.js";
 import { prisma } from "../lib/prisma.js";
+import { unreadByUser } from "../lib/unread.js";
 import { authRequired } from "../middleware/auth.js";
 
 const router = Router();
@@ -27,7 +28,7 @@ const createThemeProfileSchema = z.object({
 
 router.get("/", authRequired, async (req, res) => {
   const me = req.user!;
-  const [sentMessages, receivedMessages, acceptedFriendships, botChats] = await Promise.all([
+  const [sentMessages, receivedMessages, acceptedFriendships, botChats, unread] = await Promise.all([
     prisma.message.groupBy({
       by: ["recipientId"],
       where: {
@@ -55,7 +56,8 @@ router.get("/", authRequired, async (req, res) => {
       },
       select: { senderId: true, receiverId: true }
     }),
-    prisma.botChat.findMany({ where: { userId: me.id }, select: { botId: true, active: true, keyboard: true } })
+    prisma.botChat.findMany({ where: { userId: me.id }, select: { botId: true, active: true, keyboard: true } }),
+    unreadByUser(me.id)
   ]);
 
   const allowedUserIds = new Set<string>();
@@ -165,6 +167,7 @@ router.get("/", authRequired, async (req, res) => {
         isOnline: isUserOnline(user.id),
         lastMessageAt: lastMessageMap.get(user.id)?.toISOString() ?? null,
         lastMessage: lastMessageByUser.get(user.id) ?? null,
+        unreadCount: unread.get(user.id) ?? 0,
         zerotierNetworks
       };
     })

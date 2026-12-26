@@ -1,4 +1,4 @@
-import { api } from "./api";
+import { api, readPersistedToken } from "./api";
 
 const PUBLIC_STUN: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
@@ -9,6 +9,8 @@ let iceServers = PUBLIC_STUN;
 
 /** Asks the chat server for its TURN servers. False when it did not answer: the ones known before stay. */
 export async function loadIceServers(): Promise<boolean> {
+  // The server gives them only to someone signed in.
+  if (!readPersistedToken()) return false;
   try {
     const { data } = await api.get<{ iceServers: RTCIceServer[] }>("/calls/ice");
     iceServers = [...PUBLIC_STUN, ...data.iceServers];

@@ -38,35 +38,53 @@ const codeLimiter = rateLimit({
   message: { message: "Xavfsizlik: Tasdiqlash kodi uchun juda ko'p urinishlar qilindi. 5 daqiqadan so'ng qayta urinib ko'ring." }
 });
 
+const emailField = z.string().trim().email("Email manzil noto'g'ri yozilgan.").toLowerCase();
+const passwordField = z
+  .string()
+  .min(6, "Parol kamida 6 ta belgidan iborat bo'lsin.")
+  .max(64, "Parol 64 ta belgidan oshmasin.");
+const codeField = z.string().trim().length(6, "Kod 6 ta raqamdan iborat.");
+
+/** Tells the user which field to correct. */
+const whatIsWrong = (error: z.ZodError) =>
+  error.issues[0]?.code === "invalid_type" ? "Barcha maydonlarni to'ldiring." : error.issues[0].message;
+
+const RESEND_AFTER_MS = 50_000;
+
 const registerSchema = z.object({
-  email: z.string().email().toLowerCase(),
-  password: z.string().min(6).max(64),
-  displayName: z.string().min(2).max(40)
+  email: emailField,
+  password: passwordField,
+  displayName: z
+    .string()
+    .trim()
+    .min(2, "Ism kamida 2 ta harfdan iborat bo'lsin.")
+    .max(40, "Ism 40 ta harfdan oshmasin.")
 });
 
 const verifyEmailSchema = z.object({
-  email: z.string().email().toLowerCase(),
-  code: z.string().length(6)
+  email: emailField,
+  code: codeField
 });
 
 const loginSchema = z.object({
-  email: z.string().email().toLowerCase(),
-  password: z.string().min(6).max(64)
+  email: emailField,
+  // Its length says nothing here: a wrong password is wrong however long it is.
+  password: z.string().min(1, "Parolni kiriting.").max(200, "Email yoki parol noto'g'ri.")
 });
 
 const twoFALoginSchema = z.object({
   tempToken: z.string().min(10),
-  code: z.string().length(6)
+  code: codeField
 });
 
 const forgotPasswordSchema = z.object({
-  email: z.string().email().toLowerCase()
+  email: emailField
 });
 
 const resetPasswordSchema = z.object({
-  email: z.string().email().toLowerCase(),
-  code: z.string().length(6),
-  newPassword: z.string().min(6).max(64)
+  email: emailField,
+  code: codeField,
+  newPassword: passwordField
 });
 
 const setup2FASchema = z.object({
@@ -442,7 +460,7 @@ function renderAuthSuccessPage(options: {
 router.post("/register", authLimiter, async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ message: "Noto'g'ri so'rov ma'lumotlari." });
+    return res.status(400).json({ message: whatIsWrong(parsed.error) });
   }
 
   const { email, password, displayName } = parsed.data;
@@ -490,10 +508,32 @@ router.post("/register", authLimiter, async (req, res) => {
   return res.json({ message: "Tasdiqlash kodi emailingizga yuborildi." });
 });
 
+/** A new code for an account that was made but not confirmed. Says nothing about who is registered. */
+router.post("/resend-code", authLimiter, async (req, res) => {
+  const parsed = forgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: whatIsWrong(parsed.error) });
+
+  const { email } = parsed.data;
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (user && !user.isEmailVerified && !user.isBot) {
+    const sentAt = (user.emailVerifyExpiresAt?.getTime() ?? 0) - env.EMAIL_CODE_TTL_MINUTES * 60_000;
+    // Someone else's mailbox must not be flooded from here.
+    if (Date.now() - sentAt > RESEND_AFTER_MS) {
+      const emailVerifyCode = generateSixDigitCode();
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { emailVerifyCode, emailVerifyExpiresAt: addMinutes(new Date(), env.EMAIL_CODE_TTL_MINUTES) }
+      });
+      await sendVerificationEmail(email, emailVerifyCode);
+    }
+  }
+  return res.json({ message: "Tasdiqlash kodi emailingizga yuborildi." });
+});
+
 router.post("/verify-email", codeLimiter, async (req, res) => {
   const parsed = verifyEmailSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ message: "Noto'g'ri so'rov ma'lumotlari." });
+    return res.status(400).json({ message: whatIsWrong(parsed.error) });
   }
   const { email, code } = parsed.data;
 
@@ -536,7 +576,7 @@ router.post("/verify-email", codeLimiter, async (req, res) => {
 router.post("/login", authLimiter, async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ message: "Noto'g'ri so'rov ma'lumotlari." });
+    return res.status(400).json({ message: whatIsWrong(parsed.error) });
   }
   const { email, password } = parsed.data;
 
@@ -551,7 +591,7 @@ router.post("/login", authLimiter, async (req, res) => {
   }
 
   if (!user.isEmailVerified) {
-    return res.status(403).json({ message: "Email tasdiqlanmagan." });
+    return res.status(403).json({ message: "Email tasdiqlanmagan.", needsVerification: true });
   }
 
   if (user.isTwoFAEnabled) {
@@ -572,7 +612,7 @@ router.post("/login", authLimiter, async (req, res) => {
 router.post("/login/2fa", codeLimiter, async (req, res) => {
   const parsed = twoFALoginSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ message: "Noto'g'ri so'rov ma'lumotlari." });
+    return res.status(400).json({ message: whatIsWrong(parsed.error) });
   }
   const { tempToken, code } = parsed.data;
 
@@ -833,7 +873,7 @@ router.get("/google/poll", (req, res) => {
 router.post("/forgot-password", authLimiter, async (req, res) => {
   const parsed = forgotPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ message: "Noto'g'ri so'rov ma'lumotlari." });
+    return res.status(400).json({ message: whatIsWrong(parsed.error) });
   }
 
   const { email } = parsed.data;
@@ -859,7 +899,7 @@ router.post("/forgot-password", authLimiter, async (req, res) => {
 router.post("/reset-password", codeLimiter, async (req, res) => {
   const parsed = resetPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ message: "Noto'g'ri so'rov ma'lumotlari." });
+    return res.status(400).json({ message: whatIsWrong(parsed.error) });
   }
 
   const { email, code, newPassword } = parsed.data;

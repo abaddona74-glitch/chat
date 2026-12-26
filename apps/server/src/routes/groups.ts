@@ -6,6 +6,8 @@ import { notifyBotMemberships, notifyGroupBots, notifyGroupChange } from "../lib
 import { groupInclude, groupMessageExtras, removeFromGroup, setMuted, whyCannotWrite } from "../lib/groups.js";
 import { lastMessageSelect, trimPreview } from "../lib/lastMessages.js";
 import { prisma } from "../lib/prisma.js";
+import { reactionSelect } from "../lib/reactions.js";
+import { unreadByGroup } from "../lib/unread.js";
 import { authRequired } from "../middleware/auth.js";
 
 const createGroupSchema = z.object({
@@ -124,7 +126,8 @@ export function createGroupsRouter(io: Server) {
         groupId: group.id,
         senderId: me.id,
         type: MessageType.TEXT,
-        text: `${myName} "${name}" guruhini yaratdi`
+        text: `${myName} "${name}" guruhini yaratdi`,
+        isService: true
       },
       include: groupMessageExtras
     });
@@ -156,17 +159,20 @@ export function createGroupsRouter(io: Server) {
       orderBy: { updatedAt: "desc" }
     });
 
-    const newest = await prisma.groupMessage.groupBy({
-      by: ["groupId"],
-      where: { groupId: { in: groups.map((g) => g.id) } },
-      _max: { createdAt: true }
-    });
+    const [newest, unread] = await Promise.all([
+      prisma.groupMessage.groupBy({
+        by: ["groupId"],
+        where: { groupId: { in: groups.map((g) => g.id) } },
+        _max: { createdAt: true }
+      }),
+      unreadByGroup(me.id)
+    ]);
     const lastMessages = newest.length
       ? await prisma.groupMessage.findMany({
           where: {
             OR: newest.map((item) => ({ groupId: item.groupId, createdAt: item._max.createdAt! }))
           },
-          select: { ...lastMessageSelect, groupId: true }
+          select: { ...lastMessageSelect, groupId: true, isService: true }
         })
       : [];
     const lastMessageByGroup = new Map(
@@ -174,7 +180,11 @@ export function createGroupsRouter(io: Server) {
     );
 
     return res.json({
-      groups: groups.map((g) => ({ ...g, lastMessage: lastMessageByGroup.get(g.id) ?? null }))
+      groups: groups.map((g) => ({
+        ...g,
+        lastMessage: lastMessageByGroup.get(g.id) ?? null,
+        unreadCount: unread.get(g.id) ?? 0
+      }))
     });
   });
 
@@ -299,14 +309,15 @@ export function createGroupsRouter(io: Server) {
     ]);
     const myName = meUser?.displayName || me.email;
     const addedNames = newUsers.map((u) => u.displayName).join(", ");
-    const systemText = `${myName} ${addedNames} ni guruhga qo'shdi`;
+    const systemText = `${myName} ${addedNames}ni guruhga qo'shdi`;
 
     const systemMsg = await prisma.groupMessage.create({
       data: {
         groupId,
         senderId: me.id,
         type: MessageType.TEXT,
-        text: systemText
+        text: systemText,
+        isService: true
       },
       include: groupMessageExtras
     });
@@ -512,6 +523,7 @@ export function createGroupsRouter(io: Server) {
     const messages = await prisma.groupMessage.findMany({
       where: { groupId },
       include: {
+        reactions: reactionSelect,
         replyTo: {
           select: {
             id: true,

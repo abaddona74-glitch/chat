@@ -17,6 +17,21 @@ export type LastMessage = {
   text?: string | null;
   fileName?: string | null;
   fileMime?: string | null;
+  isService?: boolean;
+  createdAt: string;
+};
+
+export type MessageReaction = { emoji: string; userId: string };
+
+/** A message found by its words, in any chat. */
+export type FoundMessage = {
+  id: string;
+  chatMode: "user" | "group";
+  chatId: string;
+  senderId: string;
+  /** Only for groups. */
+  senderName: string | null;
+  text: string;
   createdAt: string;
 };
 
@@ -36,6 +51,8 @@ export type PublicUser = {
   clientVersion?: string | null;
   lastMessageAt?: string | null;
   lastMessage?: LastMessage | null;
+  /** Messages from this person not read yet, as counted by the server. */
+  unreadCount?: number;
   zerotierNetworks?: ZeroTierNetwork[] | null;
   isBot?: boolean;
   /** For bots: this user has started it and has not stopped it since. */
@@ -112,6 +129,7 @@ export type Message = {
   deletedForRecipient?: boolean;
   createdAt: string;
   isPending?: boolean;
+  reactions?: MessageReaction[];
 };
 
 export type GroupRole = "OWNER" | "ADMIN" | "MEMBER";
@@ -126,6 +144,7 @@ export type Group = {
   members?: GroupMember[];
   _count?: { members: number };
   lastMessage?: LastMessage | null;
+  unreadCount?: number;
 };
 
 export type GroupMember = {
@@ -155,6 +174,9 @@ export type GroupMessage = {
   durationSec?: number | null;
   replyToId?: string | null;
   replyTo?: Partial<GroupMessage> | null;
+  /** "Someone joined" and the like. */
+  isService?: boolean;
+  reactions?: MessageReaction[];
   replyMarkup?: Message["replyMarkup"];
   viaBot?: string | null;
   editedAt?: string | null;

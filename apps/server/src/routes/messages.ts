@@ -5,6 +5,7 @@ import { z } from "zod";
 import { isUserOnline } from "../lib/presence.js";
 import { buildPushPreview, sendPushToUser } from "../lib/push.js";
 import { prisma } from "../lib/prisma.js";
+import { reactionSelect } from "../lib/reactions.js";
 import { authRequired } from "../middleware/auth.js";
 import { canMessageUser } from "./friends.js";
 import { notifyBot } from "../lib/bots.js";
@@ -13,6 +14,9 @@ const getMessagesQuerySchema = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30)
 });
+
+const SEARCH_LIMIT = 40;
+const searchQuerySchema = z.object({ q: z.string().trim().min(2).max(100) });
 
 const createMessageSchema = z
   .object({
@@ -68,6 +72,59 @@ export function createMessagesRouter(io: Server) {
   const router = Router();
   router.use(authRequired);
 
+  /** Finds words in every chat of the user, the newest first. */
+  router.get("/search", async (req, res) => {
+    const me = req.user!.id;
+    const parsed = searchQuerySchema.safeParse(req.query);
+    if (!parsed.success) return res.status(400).json({ message: "Kamida 2 ta harf yozing." });
+
+    const text = { contains: parsed.data.q.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
+    const newest = { orderBy: { createdAt: "desc" as const }, take: SEARCH_LIMIT };
+    const [direct, inGroups] = await Promise.all([
+      prisma.message.findMany({
+        where: {
+          text,
+          OR: [
+            { senderId: me, deletedForSender: false },
+            { recipientId: me, deletedForRecipient: false }
+          ]
+        },
+        select: { id: true, senderId: true, recipientId: true, text: true, createdAt: true },
+        ...newest
+      }),
+      prisma.groupMessage.findMany({
+        where: { text, isService: false, group: { members: { some: { userId: me } } } },
+        select: {
+          id: true,
+          senderId: true,
+          groupId: true,
+          text: true,
+          createdAt: true,
+          sender: { select: { displayName: true } }
+        },
+        ...newest
+      })
+    ]);
+
+    const results = [
+      ...direct.map(({ recipientId, ...m }) => ({
+        ...m,
+        chatMode: "user" as const,
+        chatId: m.senderId === me ? recipientId : m.senderId,
+        senderName: null
+      })),
+      ...inGroups.map(({ groupId, sender, ...m }) => ({
+        ...m,
+        chatMode: "group" as const,
+        chatId: groupId,
+        senderName: sender.displayName
+      }))
+    ]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, SEARCH_LIMIT);
+    return res.json({ results });
+  });
+
   router.get("/:otherUserId", async (req, res) => {
     const me = req.user!;
     const { otherUserId } = req.params;
@@ -87,6 +144,7 @@ export function createMessagesRouter(io: Server) {
         ]
       },
       include: {
+        reactions: reactionSelect,
         replyTo: {
           select: {
             id: true,

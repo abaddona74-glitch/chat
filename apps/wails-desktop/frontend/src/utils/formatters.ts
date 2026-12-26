@@ -188,6 +188,13 @@ export function normalizeLegacyCallLogText(text: string): string {
   return `Call ended • ${formatCallLogDuration(totalSeconds)}`;
 }
 
+/** Hours and minutes as 14:05, whatever the system's own format is. */
+export function clockTime(date: string | number | Date): string {
+  const d = new Date(date);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return Number.isNaN(d.getTime()) ? "" : `${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
 export function formatLastSeen(lastSeenAt?: string | null): string {
   if (!lastSeenAt) {
     return "oflayn";
@@ -208,10 +215,7 @@ export function formatLastSeen(lastSeenAt?: string | null): string {
   const dayDiff = Math.round(
     (todayStart.getTime() - seenStart.getTime()) / 86400000,
   );
-  const time = seenAt.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const time = clockTime(seenAt);
 
   if (dayDiff < 0) {
     return time;
@@ -266,10 +270,7 @@ export function formatReadReceiptTime(dateString?: string | null): string {
     (todayStart.getTime() - dateStart.getTime()) / 86400000,
   );
 
-  const time = d.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const time = clockTime(d);
 
   if (dayDiff === 0) {
     return `Bugun ${time}`;
@@ -289,7 +290,7 @@ export function mutedUntilLabel(mutedUntil?: string | null): string | null {
   const until = new Date(mutedUntil);
   if (until.getTime() <= Date.now()) return null;
   if (until.getFullYear() > 9000) return "";
-  const time = until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const time = clockTime(until);
   if (until.toDateString() === new Date().toDateString()) return `${time} gacha`;
   const day = String(until.getDate()).padStart(2, "0");
   const month = String(until.getMonth() + 1).padStart(2, "0");
@@ -303,6 +304,12 @@ export function readAxiosMessage(error: unknown, fallback: string): string {
     if (response?.data?.message) {
       return response.data.message;
     }
+  }
+  // Axios names its own failures in English: "Network Error", "timeout of 5000ms exceeded".
+  if (error && typeof error === "object" && "isAxiosError" in error) {
+    return "response" in error && error.response
+      ? fallback
+      : "Serverga ulanib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.";
   }
   if (error instanceof Error && error.message) {
     return error.message;

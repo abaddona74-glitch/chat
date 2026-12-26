@@ -214,6 +214,14 @@ export function useGroupSocketHandlers({
             return;
           }
 
+          if (payload.entries.some((entry) => entry.userId === currentUserIdRef.current)) {
+            setUnreadCounts((prev) => {
+              if (!prev[payload.groupId]) return prev;
+              const { [payload.groupId]: _, ...others } = prev;
+              return others;
+            });
+          }
+
           setGroupMessages((prev) =>
             prev.map((msg) => {
               if (msg.groupId !== payload.groupId) {

@@ -19,7 +19,8 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 401) {
+    // Without a session there is none to expire.
+    if (error?.response?.status === 401 && readPersistedToken()) {
       const message = error.response.data?.message;
       if (
         !message ||

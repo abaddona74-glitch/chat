@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { isNativeMobileRuntime, isWailsRuntime } from "../../platform/bridge";
 import { PublicUser } from "../../types";
 import { readAxiosMessage } from "../../utils/formatters";
+import { CodeField, EmailField, PasswordField, ResendButton } from "./AuthFields";
 
 const isWails = isWailsRuntime;
 
@@ -25,6 +26,10 @@ const GoogleIcon = () => (
     <path fill="none" d="M0 0h48v48H0z"/>
   </svg>
 );
+
+/** The password was right, but the email was never confirmed. */
+const needsVerification = (error: unknown) =>
+  Boolean((error as { response?: { data?: { needsVerification?: boolean } } })?.response?.data?.needsVerification);
 
 interface AuthScreenProps {
   token: string | null;
@@ -93,8 +98,22 @@ export function AuthScreen({
     );
   }
 
+  /** Sends another code; false when it did not go. */
+  const askForCode = async (path: "/auth/resend-code" | "/auth/forgot-password", email = verifyEmail) => {
+    try {
+      await api.post(path, { email });
+      toast.success("Kod emailingizga yuborildi.");
+      return true;
+    } catch (error) {
+      toast.error(readAxiosMessage(error, "Kodni yuborib bo'lmadi."));
+      return false;
+    }
+  };
+
   const handleRegister = async (event: FormEvent) => {
     event.preventDefault();
+    // The answer to the previous try is no longer true.
+    toast.dismiss();
     setIsSubmittingAuth(true);
     try {
       await api.post("/auth/register", {
@@ -114,6 +133,8 @@ export function AuthScreen({
 
   const handleVerifyEmail = async (event: FormEvent) => {
     event.preventDefault();
+    // The answer to the previous try is no longer true.
+    toast.dismiss();
     setIsSubmittingAuth(true);
     try {
       const response = await api.post<{ token: string; user: PublicUser }>(
@@ -134,6 +155,8 @@ export function AuthScreen({
 
   const handleLogin = async (event: FormEvent) => {
     event.preventDefault();
+    // The answer to the previous try is no longer true.
+    toast.dismiss();
     setIsSubmittingAuth(true);
     try {
       const response = await api.post<
@@ -154,6 +177,12 @@ export function AuthScreen({
       onAuthSuccess(response.data.token, response.data.user);
       toast.success("Xush kelibsiz.");
     } catch (error) {
+      if (needsVerification(error)) {
+        const email = loginEmail.trim().toLowerCase();
+        setVerifyEmail(email);
+        if (await askForCode("/auth/resend-code", email)) setAuthStep("verify");
+        return;
+      }
       toast.error(readAxiosMessage(error, "Kirib bo'lmadi."));
     } finally {
       setIsSubmittingAuth(false);
@@ -162,6 +191,8 @@ export function AuthScreen({
 
   const handle2FALogin = async (event: FormEvent) => {
     event.preventDefault();
+    // The answer to the previous try is no longer true.
+    toast.dismiss();
     setIsSubmittingAuth(true);
     try {
       const response = await api.post<{ token: string; user: PublicUser }>(
@@ -182,6 +213,8 @@ export function AuthScreen({
 
   const handleForgotPassword = async (event: FormEvent) => {
     event.preventDefault();
+    // The answer to the previous try is no longer true.
+    toast.dismiss();
     setIsSubmittingAuth(true);
     try {
       await api.post("/auth/forgot-password", {
@@ -199,6 +232,8 @@ export function AuthScreen({
 
   const handleResetPassword = async (event: FormEvent) => {
     event.preventDefault();
+    // The answer to the previous try is no longer true.
+    toast.dismiss();
     setIsSubmittingAuth(true);
     try {
       await api.post("/auth/reset-password", {
@@ -206,8 +241,10 @@ export function AuthScreen({
         code: resetCode.trim(),
         newPassword: resetPassword,
       });
+      setLoginEmail(verifyEmail);
+      setLoginPassword("");
       setAuthStep("login");
-      toast.success("Parol yangilandi.");
+      toast.success("Parol yangilandi. Endi yangi parol bilan kiring.");
     } catch (error) {
       toast.error(readAxiosMessage(error, "Parolni yangilab bo'lmadi."));
     } finally {
@@ -226,26 +263,14 @@ export function AuthScreen({
 
         {authStep === "login" && (
           <form className="form" onSubmit={handleLogin}>
-            <input
-              type="email"
-              placeholder="Email manzil"
-              value={loginEmail}
-              onChange={(event) => setLoginEmail(event.target.value)}
-              required
-            />
-            <input
-              type="password"
-              placeholder="Parol"
-              value={loginPassword}
-              onChange={(event) => setLoginPassword(event.target.value)}
-              required
-            />
+            <EmailField value={loginEmail} onChange={setLoginEmail} autoFocus={!isNativeMobileRuntime} />
+            <PasswordField value={loginPassword} onChange={setLoginPassword} />
             <button
               className="btn-primary"
               disabled={isSubmittingAuth}
               type="submit"
             >
-              Kirish
+              {isSubmittingAuth ? "Kirilmoqda..." : "Kirish"}
             </button>
             <button
               className="btn-secondary"
@@ -259,7 +284,10 @@ export function AuthScreen({
               className="btn-link"
               disabled={isSubmittingAuth}
               type="button"
-              onClick={() => setAuthStep("forgot")}
+              onClick={() => {
+                setForgotEmail(loginEmail);
+                setAuthStep("forgot");
+              }}
             >
               Parolni unutdingizmi?
             </button>
@@ -289,30 +317,28 @@ export function AuthScreen({
             <input
               type="text"
               placeholder="Ism"
+              aria-label="Ism"
+              autoComplete="name"
+              minLength={2}
+              maxLength={40}
               value={registerDisplayName}
               onChange={(event) => setRegisterDisplayName(event.target.value)}
+              autoFocus={!isNativeMobileRuntime}
               required
             />
-            <input
-              type="email"
-              placeholder="Email manzil"
-              value={registerEmail}
-              onChange={(event) => setRegisterEmail(event.target.value)}
-              required
-            />
-            <input
-              type="password"
-              placeholder="Parol"
+            <EmailField label="Gmail manzil" value={registerEmail} onChange={setRegisterEmail} />
+            <PasswordField
+              label="Parol (kamida 6 ta belgi)"
+              isNew
               value={registerPassword}
-              onChange={(event) => setRegisterPassword(event.target.value)}
-              required
+              onChange={setRegisterPassword}
             />
             <button
               className="btn-primary"
               disabled={isSubmittingAuth}
               type="submit"
             >
-              Ro'yxatdan o'tish
+              {isSubmittingAuth ? "Yuborilmoqda..." : "Ro'yxatdan o'tish"}
             </button>
             <button
               className="btn-link"
@@ -327,27 +353,18 @@ export function AuthScreen({
 
         {authStep === "verify" && (
           <form className="form" onSubmit={handleVerifyEmail}>
-            <input
-              type="email"
-              placeholder="Email manzil"
-              value={verifyEmail}
-              onChange={(event) => setVerifyEmail(event.target.value)}
-              required
-            />
-            <input
-              type="text"
-              placeholder="6 xonali tasdiqlash kodi"
-              value={verifyCode}
-              onChange={(event) => setVerifyCode(event.target.value)}
-              required
-            />
+            <p className="auth-note">
+              <strong>{verifyEmail}</strong> manziliga 6 xonali kod yuborildi. Kelmasa, "Spam" jildini ham qarang.
+            </p>
+            <CodeField label="6 xonali kod" value={verifyCode} onChange={setVerifyCode} autoFocus />
             <button
               className="btn-primary"
               disabled={isSubmittingAuth}
               type="submit"
             >
-              Tasdiqlash va kirish
+              {isSubmittingAuth ? "Tekshirilmoqda..." : "Tasdiqlash va kirish"}
             </button>
+            <ResendButton onResend={() => askForCode("/auth/resend-code")} />
             <button
               className="btn-link"
               disabled={isSubmittingAuth}
@@ -361,13 +378,8 @@ export function AuthScreen({
 
         {authStep === "login2fa" && (
           <form className="form" onSubmit={handle2FALogin}>
-            <input
-              type="text"
-              placeholder="Autentifikator kodi"
-              value={twoFALoginCode}
-              onChange={(event) => setTwoFALoginCode(event.target.value)}
-              required
-            />
+            <p className="auth-note">Autentifikator ilovasidagi 6 xonali kodni kiriting.</p>
+            <CodeField label="6 xonali kod" value={twoFALoginCode} onChange={setTwoFALoginCode} autoFocus />
             <button
               className="btn-primary"
               disabled={isSubmittingAuth}
@@ -391,19 +403,13 @@ export function AuthScreen({
 
         {authStep === "forgot" && (
           <form className="form" onSubmit={handleForgotPassword}>
-            <input
-              type="email"
-              placeholder="Email manzil"
-              value={forgotEmail}
-              onChange={(event) => setForgotEmail(event.target.value)}
-              required
-            />
+            <EmailField value={forgotEmail} onChange={setForgotEmail} autoFocus />
             <button
               className="btn-primary"
               disabled={isSubmittingAuth}
               type="submit"
             >
-              Tiklash kodini yuborish
+              {isSubmittingAuth ? "Yuborilmoqda..." : "Tiklash kodini yuborish"}
             </button>
             <button
               className="btn-link"
@@ -418,34 +424,24 @@ export function AuthScreen({
 
         {authStep === "reset" && (
           <form className="form" onSubmit={handleResetPassword}>
-            <input
-              type="email"
-              placeholder="Email manzil"
-              value={verifyEmail}
-              onChange={(event) => setVerifyEmail(event.target.value)}
-              required
-            />
-            <input
-              type="text"
-              placeholder="Tiklash kodi"
-              value={resetCode}
-              onChange={(event) => setResetCode(event.target.value)}
-              required
-            />
-            <input
-              type="password"
-              placeholder="Yangi parol"
+            <p className="auth-note">
+              <strong>{verifyEmail}</strong> manziliga 6 xonali kod yuborildi. Kelmasa, "Spam" jildini ham qarang.
+            </p>
+            <CodeField label="6 xonali kod" value={resetCode} onChange={setResetCode} autoFocus />
+            <PasswordField
+              label="Yangi parol (kamida 6 ta belgi)"
+              isNew
               value={resetPassword}
-              onChange={(event) => setResetPassword(event.target.value)}
-              required
+              onChange={setResetPassword}
             />
             <button
               className="btn-primary"
               disabled={isSubmittingAuth}
               type="submit"
             >
-              Parolni tiklash
+              {isSubmittingAuth ? "Saqlanmoqda..." : "Parolni tiklash"}
             </button>
+            <ResendButton onResend={() => askForCode("/auth/forgot-password")} />
             <button
               className="btn-link"
               disabled={isSubmittingAuth}

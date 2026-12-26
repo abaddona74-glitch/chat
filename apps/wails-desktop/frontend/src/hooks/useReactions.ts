@@ -1,80 +1,60 @@
-import { MutableRefObject, useState, useCallback } from "react";
+import { MutableRefObject, useCallback, useState } from "react";
 import { Socket } from "socket.io-client";
+import type { MessageReaction } from "../types";
+
+/** Message id → emoji → who put it. */
+export type ReactionMap = Record<string, Record<string, string[]>>;
+
+/** The map with one reaction put or taken back. The same map when that changes nothing. */
+export function withReaction(
+  all: ReactionMap,
+  messageId: string,
+  userId: string,
+  emoji: string,
+  active: boolean,
+): ReactionMap {
+  const before = all[messageId]?.[emoji] ?? [];
+  if (before.includes(userId) === active) return all;
+  const { [emoji]: _, ...others } = all[messageId] ?? {};
+  const after = active ? [...before, userId] : before.filter((id) => id !== userId);
+  return { ...all, [messageId]: after.length ? { ...others, [emoji]: after } : others };
+}
+
+/** Takes over the reactions the server sent with the history. */
+export function withHistory(
+  all: ReactionMap,
+  messages: { id: string; reactions?: MessageReaction[] }[],
+): ReactionMap {
+  const next = { ...all };
+  for (const { id, reactions } of messages) {
+    if (!reactions) continue;
+    const byEmoji: Record<string, string[]> = {};
+    for (const { emoji, userId } of reactions) (byEmoji[emoji] ??= []).push(userId);
+    if (reactions.length) next[id] = byEmoji;
+    else delete next[id];
+  }
+  return next;
+}
 
 type ReactionsOptions = {
   currentUserIdRef: MutableRefObject<string>;
   socketRef: MutableRefObject<Socket | null>;
-  selectedGroupIdRef: MutableRefObject<string>;
-  selectedUserIdRef: MutableRefObject<string>;
 };
 
-/** Message reactions. */
-export function useReactions({
-  currentUserIdRef,
-  socketRef,
-  selectedGroupIdRef,
-  selectedUserIdRef,
-}: ReactionsOptions) {
-  const [messageReactions, setMessageReactions] = useState<
-    Record<string, Record<string, string[]>>
-  >(() => {
-    try {
-      const raw = localStorage.getItem("chat_message_reactions");
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
+/** Message reactions. The server keeps them; a tap shows at once and its answer confirms it. */
+export function useReactions({ currentUserIdRef, socketRef }: ReactionsOptions) {
+  const [messageReactions, setMessageReactions] = useState<ReactionMap>({});
 
-  const toggleReaction = useCallback(
-    (messageId: string, emoji: string, isGroup?: boolean) => {
-      const myId = currentUserIdRef.current;
-      if (!myId) return;
+  const toggleReaction = useCallback((messageId: string, emoji: string, isGroup?: boolean) => {
+    const me = currentUserIdRef.current;
+    const socket = socketRef.current;
+    // Unlike messages, reactions don't wait in a queue: one that can't be sent must not look put.
+    if (!me || !socket?.connected) return;
+    setMessageReactions((prev) =>
+      withReaction(prev, messageId, me, emoji, !prev[messageId]?.[emoji]?.includes(me)),
+    );
+    socket.emit(isGroup ? "group:message:react" : "message:react", { messageId, emoji });
+  }, []);
 
-      setMessageReactions((prev) => {
-        const msgReactions = { ...(prev[messageId] || {}) };
-        const userList = [...(msgReactions[emoji] || [])];
-        const existsIndex = userList.indexOf(myId);
-        if (existsIndex >= 0) {
-          userList.splice(existsIndex, 1);
-          if (userList.length === 0) {
-            delete msgReactions[emoji];
-          } else {
-            msgReactions[emoji] = userList;
-          }
-        } else {
-          userList.push(myId);
-          msgReactions[emoji] = userList;
-        }
-        const next = { ...prev, [messageId]: msgReactions };
-        try {
-          localStorage.setItem("chat_message_reactions", JSON.stringify(next));
-        } catch { }
-        return next;
-      });
-
-      if (socketRef.current) {
-        if (isGroup && selectedGroupIdRef.current) {
-          socketRef.current.emit("group:message:react", {
-            groupId: selectedGroupIdRef.current,
-            messageId,
-            emoji,
-          });
-        } else if (selectedUserIdRef.current) {
-          socketRef.current.emit("message:react", {
-            recipientId: selectedUserIdRef.current,
-            messageId,
-            emoji,
-          });
-        }
-      }
-    },
-    [],
-  );
-
-  return {
-    toggleReaction,
-    messageReactions,
-    setMessageReactions,
-  };
+  return { toggleReaction, messageReactions, setMessageReactions };
 }

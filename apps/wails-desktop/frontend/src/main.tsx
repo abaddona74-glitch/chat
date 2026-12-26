@@ -1,7 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { Toaster } from "react-hot-toast";
-import { Call, CallSlash } from "iconsax-react";
+import { Call, CallSlash, Warning2 } from "iconsax-react";
 import App from "./App";
 import "./styles.css";
 import * as WailsApp from "../wailsjs/go/main/App";
@@ -24,10 +24,17 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { err
   render() {
     if (this.state.error) {
       return (
-        <div style={{ padding: 40, color: "red", fontFamily: "monospace" }}>
-          <h2>Ilovada xatolik yuz berdi!</h2>
-          <pre>{this.state.error.message}</pre>
-          <pre>{this.state.error.stack}</pre>
+        <div className="crash-screen" role="alert">
+          <Warning2 size={44} variant="Linear" color="currentColor" />
+          <h1>Ilovada xatolik yuz berdi</h1>
+          <p>Xabarlaringiz joyida. Ilovani qayta ochsangiz, davom etaverasiz.</p>
+          <button type="button" onClick={() => window.location.reload()}>
+            Qayta ochish
+          </button>
+          <details>
+            <summary>Texnik ma'lumot</summary>
+            <pre>{this.state.error.stack ?? this.state.error.message}</pre>
+          </details>
         </div>
       );
     }

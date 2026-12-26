@@ -2,7 +2,8 @@ import type { DragEvent as ReactDragEvent } from "react";
 import { HambergerMenu, SearchNormal1, Archive, Bookmark2 } from "iconsax-react";
 import { Dispatch, SetStateAction } from "react";
 import { OpenInstagramWindow } from "../../platform/bridge";
-import { LastMessage, FriendRequestItem, SidebarTab, ChatMode, PublicUser, Group } from "../../types";
+import { LastMessage, FriendRequestItem, SidebarTab, ChatMode, PublicUser, Group, FoundMessage } from "../../types";
+import { FoundMessages } from "./FoundMessages";
 import { UnifiedChatItem, ChatListItem, DraftPreview } from "../chat/ChatListItem";
 
 type ChatListPanelProps = {
@@ -49,6 +50,10 @@ type ChatListPanelProps = {
   setIsAddFriendOpen: Dispatch<SetStateAction<boolean>>;
   filteredGroups: Group[];
   unreadUnifiedChats: UnifiedChatItem[];
+  foundMessages: FoundMessage[];
+  chatName: (chatId: string) => string | undefined;
+  isSearchingMessages: boolean;
+  openFoundMessage: (found: FoundMessage) => void;
 };
 
 export function ChatListPanel({
@@ -95,7 +100,12 @@ export function ChatListPanel({
   setIsAddFriendOpen,
   filteredGroups,
   unreadUnifiedChats,
+  foundMessages,
+  chatName,
+  isSearchingMessages,
+  openFoundMessage,
 }: ChatListPanelProps) {
+  const nothingFound = foundMessages.length === 0 && !isSearchingMessages;
   return (
     <aside className="chat-list-panel">
       <div className="chat-list-header">
@@ -127,12 +137,17 @@ export function ChatListPanel({
             type="text"
             className="chat-search-input"
             placeholder="Qidirish"
+            aria-label="Suhbat va xabarlarni qidirish"
             value={chatSearch}
             onChange={(e) => setChatSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setChatSearch("");
+            }}
           />
           {chatSearch && (
             <button
               className="chat-search-clear"
+              aria-label="Qidiruvni tozalash"
               onClick={() => setChatSearch("")}
             >
               ✕
@@ -266,8 +281,19 @@ export function ChatListPanel({
           />
         ))}
 
+        {(foundMessages.length > 0 || isSearchingMessages) && (
+          <FoundMessages
+            results={foundMessages}
+            query={chatSearch}
+            isSearching={isSearchingMessages}
+            nameOf={chatName}
+            currentUserId={currentUser.id}
+            onOpen={openFoundMessage}
+          />
+        )}
+
         {/* ── Empty state messages ── */}
-        {sidebarTab === "all" && allUnifiedChats.length === 0 && (
+        {sidebarTab === "all" && allUnifiedChats.length === 0 && nothingFound && (
           <p
             style={{
               padding: "16px",
@@ -280,7 +306,7 @@ export function ChatListPanel({
           </p>
         )}
 
-        {sidebarTab === "contacts" && filteredUsers.length === 0 && (
+        {sidebarTab === "contacts" && filteredUsers.length === 0 && nothingFound && (
           <div
             style={{
               padding: "24px 16px",
@@ -321,7 +347,7 @@ export function ChatListPanel({
           </div>
         )}
 
-        {sidebarTab === "groups" && filteredGroups.length === 0 && (
+        {sidebarTab === "groups" && filteredGroups.length === 0 && nothingFound && (
           <p
             style={{
               padding: "16px",
@@ -334,7 +360,7 @@ export function ChatListPanel({
           </p>
         )}
 
-        {sidebarTab === "unread" && unreadUnifiedChats.length === 0 && (
+        {sidebarTab === "unread" && unreadUnifiedChats.length === 0 && nothingFound && (
           <p
             style={{
               padding: "16px",

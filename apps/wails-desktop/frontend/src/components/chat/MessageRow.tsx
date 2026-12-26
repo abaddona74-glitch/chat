@@ -3,6 +3,7 @@ import { Clock } from "iconsax-react";
 import type { GroupMessage, Message, PublicUser } from "../../types";
 import {
   avatarTint,
+  clockTime,
   formatReadReceiptTime,
   getInitialLetter,
   hasUsableAvatar,
@@ -53,7 +54,7 @@ type MessageRowProps = {
 };
 
 const clock = (date: string) =>
-  new Date(date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  clockTime(date);
 
 function seenByLines(message: GroupMessage, nameOf: MessageRowActions["nameOf"]): string {
   const seen = (message.seenBy ?? []).filter((s) => s.userId !== message.senderId);
@@ -112,6 +113,13 @@ export const MessageRow = memo(function MessageRow({
       album?.find((m) => has(m.id, currentUserId)) ?? album?.find((m) => has(m.id)) ?? message;
     actions.react(target.id, emoji);
   };
+  if (isGroup && (message as GroupMessage).isService) {
+    return (
+      <div id={`msg-${message.id}`} className="service-message" title={clock(message.createdAt)}>
+        {message.text}
+      </div>
+    );
+  }
   const isMine = message.senderId === currentUserId;
   const groupMessage = isGroup ? (message as GroupMessage) : null;
   const readAt = isGroup ? null : (message as Message).readAt;

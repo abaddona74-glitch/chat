@@ -61,6 +61,7 @@ model User {
   ownedBots           Bot[]              @relation("BotOwner")
   botChats            BotChat[]          @relation("BotChatUser")
   pressedBotButtons   BotUpdate[]
+  reactions           Reaction[]
 }
 
 enum FriendshipStatus {
@@ -147,6 +148,7 @@ model Message {
   /// Username of the bot whose inline result this is.
   viaBot              String?
   botUpdates          BotUpdate[]
+  reactions           Reaction[]
   sender              User        @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   recipient           User        @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
 
@@ -212,9 +214,28 @@ model GroupMessage {
   /// As in Message.
   viaBot      String?
   botUpdates  BotUpdate[]
+  reactions   Reaction[]
+  /// "Someone joined" and the like: shown as a note in the chat, not as anyone's message.
+  isService   Boolean     @default(false)
 
   @@index([groupId, createdAt])
   @@index([replyToId])
+}
+
+/// An emoji someone put on a message of a direct chat or of a group: exactly one of the two is set.
+model Reaction {
+  id             Int           @id @default(autoincrement())
+  messageId      String?
+  groupMessageId String?
+  userId         String
+  emoji          String
+  createdAt      DateTime      @default(now())
+  message        Message?      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  groupMessage   GroupMessage? @relation(fields: [groupMessageId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@unique([groupMessageId, userId, emoji])
 }
 
 model GroupMessageSeen {

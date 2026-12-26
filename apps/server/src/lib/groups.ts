@@ -90,7 +90,8 @@ export async function removeFromGroup(io: Server, groupId: string, userId: strin
         text:
           userId === actorId
             ? `${target.displayName} guruhdan chiqdi`
-            : `${actor.displayName} ${target.displayName}ni guruhdan chiqardi`
+            : `${actor.displayName} ${target.displayName}ni guruhdan chiqardi`,
+        isService: true
       },
       include: groupMessageExtras
     });

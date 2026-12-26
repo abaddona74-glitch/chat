@@ -219,3 +219,49 @@
   cursor: not-allowed !important;
   transform: none !important;
 }
+
+.password-field {
+  position: relative;
+}
+.password-field input {
+  padding-right: 46px;
+}
+.form .password-toggle {
+  position: absolute;
+  inset: 0 4px 0 auto;
+  width: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+.form .password-toggle:hover {
+  background: none;
+  color: var(--text);
+}
+.form .code-field {
+  text-align: center;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3em;
+}
+.form .code-field::placeholder {
+  font-size: 14.5px;
+  letter-spacing: normal;
+}
+.auth-note {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.auth-note strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

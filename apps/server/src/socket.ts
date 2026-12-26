@@ -10,6 +10,7 @@ import { canMessageUser } from "./routes/friends.js";
 import { whyCannotWrite } from "./lib/groups.js";
 import { pickInlineResult } from "./lib/botInline.js";
 import { notifyBot, notifyGroupBots } from "./lib/bots.js";
+import { isReactionEmoji, toggleReaction } from "./lib/reactions.js";
 
 const sendMessageSchema = z
   .object({
@@ -855,37 +856,42 @@ export function registerSocketHandlers(io: Server) {
     });
 
     // ── MESSAGE REACTIONS ──
-    socket.on("message:react", (payload: { messageId: string; recipientId?: string; emoji: string }) => {
-      if (!payload?.messageId || !payload?.emoji) return;
-      io.to(`user:${userId}`).emit("message:react", {
-        messageId: payload.messageId,
-        userId,
-        emoji: payload.emoji
+    // `active` tells whether the reaction was put or taken back.
+    socket.on("message:react", async (payload: { messageId: string; emoji: string }) => {
+      if (typeof payload?.messageId !== "string" || !isReactionEmoji(payload.emoji)) return;
+      const { messageId, emoji } = payload;
+      const message = await prisma.message.findFirst({
+        where: { id: messageId, OR: [{ senderId: userId }, { recipientId: userId }] },
+        select: { senderId: true, recipientId: true }
       });
-      if (payload.recipientId) {
-        io.to(`user:${payload.recipientId}`).emit("message:react", {
-          messageId: payload.messageId,
-          userId,
-          emoji: payload.emoji
-        });
-      }
+      if (!message) return;
+      const active = await toggleReaction({ messageId }, userId, emoji);
+      io.to([`user:${message.senderId}`, `user:${message.recipientId}`]).emit("message:react", {
+        messageId,
+        userId,
+        emoji,
+        active
+      });
     });
 
-    socket.on("group:message:react", async (payload: { messageId: string; groupId: string; emoji: string }) => {
-      if (!payload?.messageId || !payload?.groupId || !payload?.emoji) return;
-      const members = await prisma.groupMember.findMany({
-        where: { groupId: payload.groupId },
-        select: { userId: true }
+    socket.on("group:message:react", async (payload: { messageId: string; emoji: string }) => {
+      if (typeof payload?.messageId !== "string" || !isReactionEmoji(payload.emoji)) return;
+      const { messageId, emoji } = payload;
+      const message = await prisma.groupMessage.findFirst({
+        where: { id: messageId, isService: false, group: { members: { some: { userId } } } },
+        select: { groupId: true, group: { select: { members: { select: { userId: true } } } } }
       });
-      for (const m of members) {
-        io.to(`user:${m.userId}`).emit("group:message:react", {
-          groupId: payload.groupId,
-          messageId: payload.messageId,
-          userId,
-          emoji: payload.emoji
-        });
-      }
+      if (!message) return;
+      const active = await toggleReaction({ groupMessageId: messageId }, userId, emoji);
+      io.to(message.group.members.map((m) => `user:${m.userId}`)).emit("group:message:react", {
+        groupId: message.groupId,
+        messageId,
+        userId,
+        emoji,
+        active
+      });
     });
+
 
     socket.on("call:offer", async (payload: { recipientId: string; sdp: CallSDP; isUpdateResume?: boolean }) => {
       if (!payload?.recipientId || !payload?.sdp) {

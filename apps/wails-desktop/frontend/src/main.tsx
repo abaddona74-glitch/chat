@@ -8,6 +8,7 @@ import * as WailsApp from "../wailsjs/go/main/App";
 import { Quit } from "../wailsjs/runtime/runtime";
 import { ResizeEdges } from "./components/window/ResizeEdges";
 import { TitleBar } from "./components/window/TitleBar";
+import { watchWindowAway } from "./lib/windowAway";
 import { isWailsRuntime } from "./platform/bridge";
 import { reportCrash, watchCrashes } from "./lib/crashReport";
 import { followServer } from "./lib/serverAddress";
@@ -227,6 +228,7 @@ async function bootstrap() {
 
   void followServer();
   if (isWailsRuntime) document.documentElement.classList.add("has-titlebar");
+  watchWindowAway();
   root.render(
     <React.StrictMode>
       {isWailsRuntime && <TitleBar />}

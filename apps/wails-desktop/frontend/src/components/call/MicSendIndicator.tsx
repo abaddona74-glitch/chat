@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Microphone2, MicrophoneSlash } from "iconsax-react";
+import { isWindowAway } from "../../lib/windowAway";
 
 const BARS = 5;
 // Bars nearer the middle swing more, so the wave looks like a voice, not a meter.
@@ -37,6 +38,7 @@ export function MicSendIndicator({
     let level = 0;
     let lastCheck = 0;
     let phase = 0;
+    let resting = false;
 
     const detach = () => {
       try {
@@ -91,12 +93,16 @@ export function MicSendIndicator({
 
       const speaking = !mutedRef.current && level > 0.12;
       wrapRef.current?.classList.toggle("speaking", speaking);
+      // The colour still tells whether the voice goes out; the wave rests until someone looks.
+      const still = isWindowAway();
+      if (still && resting) return;
+      resting = still;
       const bars = barsRef.current;
       for (let i = 0; i < BARS; i++) {
         const el = bars[i];
         if (!el) continue;
         const wobble = 0.75 + 0.25 * Math.sin(phase + i * 1.3);
-        const h = speaking ? 0.18 + 0.82 * level * BAR_WEIGHT[i] * wobble : 0.18;
+        const h = speaking && !still ? 0.18 + 0.82 * level * BAR_WEIGHT[i] * wobble : 0.18;
         el.style.transform = `scaleY(${Math.min(1, h).toFixed(3)})`;
       }
     };

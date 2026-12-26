@@ -152,6 +152,18 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* Yes and no as in the popup and in a call. */
+.invite-banner .invite-answers .invite-answer.yes:not(:disabled) {
+  background: #15803d;
+  color: #fff;
+}
+.invite-banner .invite-answers .invite-answer.no {
+  background: #dc2626;
+  color: #fff;
+}
+.invite-banner .invite-answers .invite-answer:is(.yes, .no):hover:not(:disabled) {
+  filter: brightness(1.12);
+}
 .invite-banner-close {
   display: grid;
   place-items: center;

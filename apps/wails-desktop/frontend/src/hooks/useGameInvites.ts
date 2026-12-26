@@ -5,9 +5,12 @@ import { ANSWER_ABOUT, type Game, type InviteTarget, isOver, rememberGame } from
 import type { NotificationTarget } from "../lib/notificationTarget";
 import { playSound } from "../lib/sounds";
 import { OpenSteamGame, isNativeMobileRuntime } from "../platform/bridge";
-import type { GameAnswer, GameInvite, Group, GroupMessage, Message, PublicUser } from "../types";
+import type { CallStatus, GameAnswer, GameInvite, Group, GroupMessage, Message, PublicUser } from "../types";
 
 const ACK_MS = 8000;
+/** An invite rings again and again, like a call, for as long as its popup stays (main.go). */
+const RING_EVERY_MS = 3000;
+const RING_MS = 20_000;
 
 /** An invite waiting for my answer. */
 export type WaitingInvite = {
@@ -32,6 +35,8 @@ type InviteUpdate = {
 type GameInvitesOptions = {
   socketRef: MutableRefObject<Socket | null>;
   currentUserIdRef: MutableRefObject<string>;
+  /** During a call an invite sounds once, so as not to ring over the talk. */
+  callStatusRef: MutableRefObject<CallStatus>;
   users: PublicUser[];
   groups: Group[];
   setMessages: Dispatch<SetStateAction<Message[]>>;
@@ -52,22 +57,52 @@ const withInvite = <T extends { id: string; gameInvite?: GameInvite | null }>(
 
 /** "Shall we play?": sends invites, answers them and tells about both. */
 export function useGameInvites(options: GameInvitesOptions) {
-  const { socketRef, currentUserIdRef, setMessages, setGroupMessages } = options;
+  const { socketRef, currentUserIdRef, callStatusRef, setMessages, setGroupMessages } = options;
   const latest = useRef(options);
   latest.current = options;
 
   const [waiting, setWaiting] = useState<WaitingInvite[]>([]);
+  const ringRef = useRef<{ messageId: string; inviteId: string; chatId: string; timer: number } | null>(null);
+  /** Stops the ringing of one invite, or whatever rings. */
+  const stopRing = useCallback((id?: string) => {
+    const ring = ringRef.current;
+    if (!ring || (id && ![ring.messageId, ring.inviteId, ring.chatId].includes(id))) return;
+    window.clearInterval(ring.timer);
+    ringRef.current = null;
+  }, []);
+  /** Repeats the sound that has just been played, until the invite is answered or hidden. */
+  const keepRinging = useCallback((messageId: string, inviteId: string, chatId: string) => {
+    stopRing();
+    if (callStatusRef.current !== "idle") return;
+    const until = Date.now() + RING_MS;
+    const timer = window.setInterval(() => {
+      if (Date.now() >= until || callStatusRef.current !== "idle") stopRing();
+      else playSound("invite");
+    }, RING_EVERY_MS);
+    ringRef.current = { messageId, inviteId, chatId, timer };
+  }, []);
+
   /** The chat on the screen: its invites are seen as cards there. */
   const openChatIdRef = useRef("");
+  useEffect(() => {
+    // Back in the app with the card in sight.
+    const onFocus = () => openChatIdRef.current && stopRing(openChatIdRef.current);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      stopRing();
+    };
+  }, []);
   const setOpenChat = useCallback((chatId: string) => {
     openChatIdRef.current = chatId;
+    if (chatId && isWindowInFront()) stopRing(chatId);
     if (chatId) setWaiting((prev) => (prev.some((w) => chatOf(w.target) === chatId) ? prev.filter((w) => chatOf(w.target) !== chatId) : prev));
   }, []);
 
-  const dismissInvite = useCallback(
-    (messageId: string) => setWaiting((prev) => prev.filter((w) => w.messageId !== messageId)),
-    [],
-  );
+  const dismissInvite = useCallback((messageId: string) => {
+    stopRing(messageId);
+    setWaiting((prev) => prev.filter((w) => w.messageId !== messageId));
+  }, []);
 
   // An invite whose time is over needs no answer any more.
   useEffect(() => {
@@ -99,6 +134,7 @@ export function useGameInvites(options: GameInvitesOptions) {
 
   /** Also called from the popup, when the app itself is behind a game or in the tray. */
   const answerInvite = useCallback(async (inviteId: string, answer: GameAnswer) => {
+    stopRing(inviteId);
     const result = await ask("game:invite:answer", { inviteId, answer });
     if (!result.ok) {
       const error = result.error ?? "Javob yuborilmadi";
@@ -122,7 +158,8 @@ export function useGameInvites(options: GameInvitesOptions) {
     const sender = users.find((u) => u.id === message.senderId);
     const senderName = sender?.displayName ?? ("sender" in message ? message.sender?.displayName : undefined) ?? "Do'stingiz";
 
-    if (openChatIdRef.current !== chatOf(target)) {
+    const isOnScreen = openChatIdRef.current === chatOf(target);
+    if (!isOnScreen) {
       const next: WaitingInvite = {
         messageId: message.id,
         invite,
@@ -134,7 +171,9 @@ export function useGameInvites(options: GameInvitesOptions) {
       };
       setWaiting((prev) => [...prev.filter((w) => w.messageId !== message.id), next]);
     }
-    if (isWindowInFront()) playSound("invite");
+    const inFront = isWindowInFront();
+    if (!inFront || !isOnScreen) keepRinging(message.id, invite.id, chatOf(target));
+    if (inFront) playSound("invite");
     else {
       await notifyIncoming(
         senderName,
@@ -173,11 +212,13 @@ export function useGameInvites(options: GameInvitesOptions) {
       if (openChatIdRef.current !== chatOf(target)) toast(`${name} ${ANSWER_ABOUT[answer]}: ${invite.game}`);
     });
 
-    const forget = ({ messageIds }: { messageIds: string[] }) =>
+    const forget = ({ messageIds }: { messageIds: string[] }) => {
+      messageIds.forEach((id) => stopRing(id));
       setWaiting((prev) => prev.filter((w) => !messageIds.includes(w.messageId)));
+    };
     socket.on("messages:deleted", forget);
     socket.on("group:messages:deleted", forget);
   }, []);
 
-  return { waiting, setOpenChat, dismissInvite, sendInvite, answerInvite, announceInvite, attachInviteHandlers };
+  return { waiting, setOpenChat, stopRing, dismissInvite, sendInvite, answerInvite, announceInvite, attachInviteHandlers };
 }

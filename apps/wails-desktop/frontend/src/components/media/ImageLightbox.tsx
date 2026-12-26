@@ -1,7 +1,10 @@
+import { App as CapacitorApp } from "@capacitor/app";
 import { ArrowLeft2, ArrowRight2, CloseCircle, Copy } from "iconsax-react";
 import { Dispatch, SetStateAction, useEffect } from "react";
+import { isNativeMobileRuntime } from "../../platform/bridge";
 import { copyImageToClipboard } from "../../utils/clipboard";
 import { FadeOut } from "../window/FadeOut";
+import { useImageZoom } from "./useImageZoom";
 
 type ImageLightboxProps = {
   setLightboxUrl: Dispatch<SetStateAction<string | null>>;
@@ -11,6 +14,9 @@ type ImageLightboxProps = {
 };
 
 export function ImageLightbox({ setLightboxUrl, lightboxUrl, gallery }: ImageLightboxProps) {
+  const { stageRef, imageRef, draggedRef } = useImageZoom(lightboxUrl, () =>
+    setLightboxUrl(null),
+  );
   const index = gallery.indexOf(lightboxUrl);
   const prev = index > 0 ? gallery[index - 1] : undefined;
   const next = index >= 0 ? gallery[index + 1] : undefined;
@@ -26,6 +32,13 @@ export function ImageLightbox({ setLightboxUrl, lightboxUrl, gallery }: ImageLig
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [prev, next, setLightboxUrl]);
+
+  // Android's back button closes the photo, not the app.
+  useEffect(() => {
+    if (!isNativeMobileRuntime) return;
+    const handle = CapacitorApp.addListener("backButton", () => setLightboxUrl(null));
+    return () => void handle.then((h) => h.remove());
+  }, [setLightboxUrl]);
 
   const arrow = (side: "prev" | "next", url: string | undefined) =>
     url && (
@@ -47,13 +60,24 @@ export function ImageLightbox({ setLightboxUrl, lightboxUrl, gallery }: ImageLig
     );
 
   return (
-    <FadeOut className="lightbox-overlay" onClick={() => setLightboxUrl(null)}>
-      <img
-        src={lightboxUrl}
-        alt="Ko'rish"
-        className="lightbox-image"
-        onClick={(e) => e.stopPropagation()}
-      />
+    <FadeOut
+      ref={stageRef}
+      className="lightbox-overlay lightbox-photo"
+      onClick={() => {
+        if (!draggedRef.current) setLightboxUrl(null);
+      }}
+    >
+      {/* FadeOut animates its first child, which would undo the zoom if that were the image. */}
+      <div className="lightbox-frame">
+        <img
+          ref={imageRef}
+          src={lightboxUrl}
+          alt="Ko'rish"
+          className="lightbox-image"
+          draggable={false}
+          onClick={(e) => e.stopPropagation()}
+        />
+      </div>
       {arrow("prev", prev)}
       {arrow("next", next)}
       <button

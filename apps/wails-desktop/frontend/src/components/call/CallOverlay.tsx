@@ -23,6 +23,8 @@ import { isWailsRuntime } from "../../platform/bridge";
 import { CallStage } from "./CallStage";
 import { ScreenShareIcon } from "./ScreenShareIcon";
 import { ScreenRatePicker } from "./ScreenRatePicker";
+import { ControlRequest, RemoteScreen, SharerControl, ViewerControl } from "./RemoteControl";
+import type { RemoteControl } from "../../hooks/useRemoteControl";
 import type { ScreenRate } from "../../lib/screenShare";
 import { CallStatus, PublicUser } from "../../types";
 import {
@@ -158,6 +160,9 @@ interface CallOverlayProps {
   isScreenSharing: boolean;
   isRemoteScreenSharing: boolean;
   toggleScreenShare: () => void;
+  remoteControl: RemoteControl;
+  /** Other side of a 1:1 call, by name. */
+  callPeerName: string;
   screenRate: ScreenRate;
   onScreenRateChange: (rate: ScreenRate) => void;
   readScreenFps: () => Promise<number | null>;
@@ -230,6 +235,8 @@ export function CallOverlay({
   isScreenSharing,
   isRemoteScreenSharing,
   toggleScreenShare,
+  remoteControl,
+  callPeerName,
   screenRate,
   onScreenRateChange,
   readScreenFps,
@@ -1246,6 +1253,7 @@ export function CallOverlay({
             ref={remoteVideoRef}
             autoPlay
             playsInline
+            muted
             style={{
               width: "100%",
               height: "100%",
@@ -1328,6 +1336,8 @@ export function CallOverlay({
             </div>
           )}
         </div>
+
+        {isRemoteScreenSharing && <ViewerControl remote={remoteControl} />}
 
         {/* ── LIVE SUBTITLES (CAPTIONS) DISPLAY ── */}
         {captionsEnabled && (
@@ -1554,6 +1564,7 @@ export function CallOverlay({
               className="sr-chip"
               readFps={readScreenFps}
             />
+            <SharerControl remote={remoteControl} peerName={callPeerName} />
             <button
               onClick={toggleScreenShare}
               style={{
@@ -1642,76 +1653,21 @@ export function CallOverlay({
         </div>
       )}
 
+      <ControlRequest remote={remoteControl} peerName={callPeerName} />
+
       {/* Fullscreen screenshare overlay */}
       {screenFullscreen &&
         ((remoteVideoRef.current?.srcObject as MediaStream | null)
           ?.getVideoTracks()
           .some((track) => track.readyState === "live") ||
           isRemoteScreenSharing) && (
-          <div
-            style={{
-              position: "fixed",
-              inset: "var(--titlebar-h) 0 0",
-              zIndex: 99999,
-              background: "#000",
-              display: "flex",
-              flexDirection: "column",
-            }}
-          >
-            <StreamVideo
-              stream={(remoteVideoRef.current?.srcObject as MediaStream | null) ?? null}
-              style={{
-                flex: 1,
-                width: "100%",
-                height: "100%",
-                objectFit: "contain",
-                background: "#000",
-              }}
-            />
-            <div
-              style={{
-                position: "absolute",
-                top: 12,
-                right: 12,
-                display: "flex",
-                gap: 8,
-              }}
-            >
-              <button
-                onClick={() => setScreenFullscreen(false)}
-                style={{
-                  padding: "8px 16px",
-                  background: "rgba(15,23,42,0.78)",
-                  color: "#fff",
-                  border: "1px solid rgba(255,255,255,0.3)",
-                  borderRadius: 8,
-                  cursor: "pointer",
-                  fontWeight: 600,
-                  fontSize: 14,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                <CloseCircle size="16" variant="Linear" /> Yopish
-              </button>
-              <button
-                onClick={() => stopCall(false)}
-                style={{
-                  padding: "8px 16px",
-                  background: "var(--danger)",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: 8,
-                  cursor: "pointer",
-                  fontWeight: 600,
-                  fontSize: 14,
-                }}
-              >
-                Qo'ng'iroqni tugatish
-              </button>
-            </div>
-          </div>
+          <RemoteScreen
+            stream={(remoteVideoRef.current?.srcObject as MediaStream | null) ?? null}
+            remote={remoteControl}
+            peerName={callPeerName}
+            onClose={() => setScreenFullscreen(false)}
+            onEndCall={() => stopCall(false)}
+          />
         )}
     </>
   );

@@ -1,7 +1,7 @@
 import { MutableRefObject, RefObject, Dispatch, SetStateAction, useState, useRef } from "react";
 import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
-import { ScreenRate, loadScreenRate, saveScreenRate, screenRateConstraint, applySenderRate, readSentFps } from "../lib/screenShare";
+import { ScreenRate, loadScreenRate, saveScreenRate, screenRateConstraint, screenShareOptions, applySenderRate, readSentFps } from "../lib/screenShare";
 
 type ScreenShareOptions = {
   peerConnectionRef: MutableRefObject<RTCPeerConnection | null>;
@@ -10,8 +10,9 @@ type ScreenShareOptions = {
   setLocalScreenFullscreen: Dispatch<SetStateAction<boolean>>;
   socketRef: MutableRefObject<Socket | null>;
   callPeerIdRef: MutableRefObject<string | null>;
-  localCallStreamRef: MutableRefObject<MediaStream | null>;
   callGroupIdRef: MutableRefObject<string | null>;
+  /** The other side can play the computer's sound next to the voice; older versions would lose the voice. */
+  peerPlaysScreenAudio: () => boolean;
 };
 
 /** Screen sharing during a direct call. */
@@ -22,8 +23,8 @@ export function useScreenShare({
   setLocalScreenFullscreen,
   socketRef,
   callPeerIdRef,
-  localCallStreamRef,
   callGroupIdRef,
+  peerPlaysScreenAudio,
 }: ScreenShareOptions) {
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [screenRate, setScreenRate] = useState<ScreenRate>(loadScreenRate);
@@ -31,7 +32,8 @@ export function useScreenShare({
 
   const stopScreenShare = async () => {
     const peer = peerConnectionRef.current;
-    localScreenStreamRef.current?.getTracks().forEach((t) => {
+    const screenTracks = localScreenStreamRef.current?.getTracks() ?? [];
+    screenTracks.forEach((t) => {
       t.onended = null;
       t.stop();
     });
@@ -43,15 +45,8 @@ export function useScreenShare({
 
     if (!peer || !socketRef.current || !callPeerIdRef.current) return;
 
-    const micTrack = localCallStreamRef.current?.getAudioTracks()[0] ?? null;
     for (const sender of peer.getSenders()) {
-      if (
-        sender.track &&
-        sender.track !== micTrack &&
-        (sender.track.kind === "video" || sender.track.kind === "audio")
-      ) {
-        peer.removeTrack(sender);
-      }
+      if (sender.track && screenTracks.includes(sender.track)) peer.removeTrack(sender);
     }
 
     const offer = await peer.createOffer();
@@ -110,10 +105,7 @@ export function useScreenShare({
       }
 
       const stream = await navigator.mediaDevices
-        .getDisplayMedia({
-          video: screenRateConstraint(screenRate),
-          audio: false,
-        })
+        .getDisplayMedia(screenShareOptions(screenRate))
         .catch(() => null);
       if (!stream) return;
 
@@ -134,8 +126,12 @@ export function useScreenShare({
               void stopScreenShare().catch(console.error);
             }
           };
+        } else if (peerPlaysScreenAudio()) {
+          if ("contentHint" in t) t.contentHint = "music";
+          peerConnectionRef.current!.addTrack(t, stream);
         } else {
           t.stop();
+          toast("Suhbatdoshning ilovasi eski, unga kompyuter ovozi bormaydi.");
         }
       });
 

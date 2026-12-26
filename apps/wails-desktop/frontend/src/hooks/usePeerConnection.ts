@@ -12,6 +12,9 @@ type PeerConnectionOptions = {
   callGroupIdRef: MutableRefObject<string | null>;
   pendingIceCandidatesRef: MutableRefObject<RTCIceCandidateInit[]>;
   remoteScreenStreamRef: MutableRefObject<MediaStream | null>;
+  /** Plays the sound of the shared computer. */
+  remoteScreenAudioRef: MutableRefObject<HTMLAudioElement | null>;
+  attachControlChannel: (peer: RTCPeerConnection) => void;
   remoteVideoRef: RefObject<HTMLVideoElement>;
   setIsRemoteScreenSharing: Dispatch<SetStateAction<boolean>>;
   setScreenFullscreen: Dispatch<SetStateAction<boolean>>;
@@ -39,6 +42,8 @@ export function usePeerConnection({
   callGroupIdRef,
   pendingIceCandidatesRef,
   remoteScreenStreamRef,
+  remoteScreenAudioRef,
+  attachControlChannel,
   remoteVideoRef,
   setIsRemoteScreenSharing,
   setScreenFullscreen,
@@ -63,6 +68,7 @@ export function usePeerConnection({
       }
 
       const peer = new RTCPeerConnection(getRtcConfiguration());
+      attachControlChannel(peer);
       const localCandTypes: Record<string, number> = {};
 
       peer.onicecandidate = (event) => {
@@ -162,6 +168,15 @@ export function usePeerConnection({
             }
             setIsRemoteScreenSharing(true);
           };
+        }
+        // The computer's sound comes in one stream with the picture, the voice comes alone.
+        if (event.track.kind === "audio" && event.streams[0]?.getVideoTracks().length) {
+          const audio = remoteScreenAudioRef.current;
+          if (!audio) return;
+          audio.srcObject = new MediaStream([event.track]);
+          audio.volume = toMediaElementVolume(speakerVolumeRef.current);
+          audio.play().catch(() => { });
+          return;
         }
         if (event.track.kind === "audio") {
           const audio = remoteAudioRef.current;
@@ -331,7 +346,7 @@ export function usePeerConnection({
       peerConnectionRef.current = peer;
       return peer;
     },
-    [logSelectedIceRoute, stopCall, pushCallEvent],
+    [logSelectedIceRoute, stopCall, pushCallEvent, attachControlChannel],
   );
 
   return {

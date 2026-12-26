@@ -96,6 +96,22 @@ export namespace main {
 	        this.port = source["port"];
 	    }
 	}
+	export class RemoteControlStart {
+	    token: string;
+	    hotkey: string;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RemoteControlStart(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.token = source["token"];
+	        this.hotkey = source["hotkey"];
+	        this.error = source["error"];
+	    }
+	}
 	export class ZeroTierNetwork {
 	    id: string;
 	    name: string;
@@ -116,6 +132,37 @@ export namespace main {
 	        this.status = source["status"];
 	        this.type = source["type"];
 	        this.assignedAddresses = source["assignedAddresses"];
+	    }
+	}
+
+}
+
+export namespace remotecontrol {
+	
+	export class Event {
+	    t: string;
+	    x: number;
+	    y: number;
+	    b: number;
+	    d: boolean;
+	    wx: number;
+	    wy: number;
+	    c: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Event(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.t = source["t"];
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.b = source["b"];
+	        this.d = source["d"];
+	        this.wx = source["wx"];
+	        this.wy = source["wy"];
+	        this.c = source["c"];
 	    }
 	}
 

@@ -206,6 +206,10 @@ export function SelectSaveFileForP2P(arg1) {
   return window['go']['main']['App']['SelectSaveFileForP2P'](arg1);
 }
 
+export function SendRemoteControlInput(arg1, arg2) {
+  return window['go']['main']['App']['SendRemoteControlInput'](arg1, arg2);
+}
+
 export function SetCloseToTray(arg1) {
   return window['go']['main']['App']['SetCloseToTray'](arg1);
 }
@@ -260,6 +264,14 @@ export function StartP2PReceiver(arg1, arg2) {
 
 export function StartP2PSender(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['StartP2PSender'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function StartRemoteControl(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['StartRemoteControl'](arg1, arg2, arg3, arg4);
+}
+
+export function StopRemoteControl(arg1) {
+  return window['go']['main']['App']['StopRemoteControl'](arg1);
 }
 
 export function UninstallActivityMonitor() {

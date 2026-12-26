@@ -79,6 +79,7 @@ func main() {
 		},
 		OnStartup:  app.startup,
 		OnBeforeClose: app.beforeClose,
+		OnShutdown: func(context.Context) { app.remote.Stop("") },
 		Bind: []interface{}{
 			app,
 		},

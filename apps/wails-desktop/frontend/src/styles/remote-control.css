@@ -1,0 +1,57 @@
+/* Remote control of a shared screen */
+.rc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rc-btn:hover { background: var(--panel-hover); }
+.rc-btn:disabled { opacity: 0.55; cursor: default; }
+.rc-btn.primary { border-color: transparent; background: var(--primary); color: #fff; }
+.rc-btn.danger { border-color: transparent; background: var(--danger); color: #fff; }
+.rc-btn.primary:hover,
+.rc-btn.danger:hover { filter: brightness(1.08); }
+
+.rc-who { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+.rc-request {
+  position: fixed;
+  top: calc(var(--titlebar-h) + 56px);
+  left: 50%;
+  z-index: 100020;
+  box-sizing: border-box;
+  width: min(400px, calc(100vw - 24px));
+  margin-left: calc(min(400px, 100vw - 24px) / -2);
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+}
+.rc-request h3 { margin: 0 0 8px; font-size: 15px; overflow-wrap: anywhere; }
+.rc-request p { margin: 0 0 16px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.rc-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.rc-screen {
+  position: fixed;
+  inset: var(--titlebar-h) 0 0;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+}
+.rc-screen video { flex: 1; width: 100%; min-height: 0; object-fit: contain; background: #000; }
+.rc-bar { position: absolute; top: 12px; right: 12px; z-index: 1; display: flex; align-items: center; gap: 8px; }
+.rc-screen.controlling .rc-bar { position: static; flex-shrink: 0; padding: 6px 10px; background: var(--panel); color: var(--text); }
+.rc-screen.controlling .rc-who { margin-right: auto; min-width: 0; overflow: hidden; }
+.rc-blocked { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; font-weight: 500; color: #f59e0b; }

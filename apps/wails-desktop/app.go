@@ -25,6 +25,8 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"wails-desktop/internal/remotecontrol"
 )
 
 var (
@@ -64,6 +66,7 @@ type App struct {
 	toastTitle               string
 	toastBody                string
 	toastTarget              string
+	remote                   *remotecontrol.Controller
 }
 
 func hasStartupMinimizedArg() bool {
@@ -86,13 +89,15 @@ func (a *App) startupCommand() string {
 func NewApp() *App {
 	exe, _ := os.Executable()
 	minimized := hasStartupMinimizedArg()
-	return &App{
+	a := &App{
 		closeToTray:              true,
 		launchMinimizedOnStartup: minimized,
 		isWindowHidden:           minimized,
 		appName:                  "ChatDesktop",
 		exePath:                  exe,
 	}
+	a.remote = a.newRemoteControl()
+	return a
 }
 
 // GetToastData returns toast context to frontend
@@ -904,6 +909,7 @@ func (a *App) RestartApp() bool {
 	if err := cmd.Start(); err != nil {
 		return false
 	}
+	a.remote.Stop("") // no key may stay held down after this process
 	os.Exit(0)
 	return true
 }

@@ -62,6 +62,7 @@ import { useLocationPicker } from "./hooks/useLocationPicker";
 import { useVoiceRecorder } from "./hooks/useVoiceRecorder";
 import { useNoiseFilter } from "./hooks/useNoiseFilter";
 import { useScreenShare } from "./hooks/useScreenShare";
+import { useRemoteControl } from "./hooks/useRemoteControl";
 import { useGroupAdmin } from "./hooks/useGroupAdmin";
 import { useChatOrganizer } from "./hooks/useChatOrganizer";
 import { useMobileNotifications } from "./hooks/useMobileNotifications";
@@ -556,6 +557,7 @@ function App() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const remoteScreenAudioRef = useRef<HTMLAudioElement | null>(null);
   const callPeerIdRef = useRef<string | null>(null);
   const callGroupIdRef = useRef<string | null>(null);
 
@@ -574,8 +576,22 @@ function App() {
     setLocalScreenFullscreen,
     socketRef,
     callPeerIdRef,
-    localCallStreamRef,
     callGroupIdRef,
+    peerPlaysScreenAudio: () => remoteControl.peerPlaysScreenAudio(),
+  });
+
+  const getCallPeerName = () =>
+    usersRef.current.find((u) => u.id === callPeerIdRef.current)?.displayName ?? "Suhbatdosh";
+  const remoteControl = useRemoteControl({
+    callStatus,
+    isScreenSharing,
+    localScreenStreamRef,
+    getPeerName: getCallPeerName,
+    openRemoteScreen: () => setScreenFullscreen(true),
+    notifyAsk: (title, body) => {
+      const userId = callPeerIdRef.current;
+      void notifyIncoming(title, body, userId ? { chatMode: "user", userId } : undefined);
+    },
   });
 
   useEffect(() => {
@@ -593,6 +609,10 @@ function App() {
       if (remoteStream) remoteEl.play().catch(() => { });
     }
   }, [callStatus, isScreenSharing, isRemoteScreenSharing]);
+
+  useEffect(() => {
+    if (!isRemoteScreenSharing && remoteScreenAudioRef.current) remoteScreenAudioRef.current.srcObject = null;
+  }, [isRemoteScreenSharing]);
 
   const micGainNodeRef = useRef<GainNode | null>(null);
   const micAudioContextRef = useRef<AudioContext | null>(null);
@@ -691,6 +711,10 @@ function App() {
 
   // Apply output device to <audio> elements
   useEffect(() => {
+    const screenAudio = remoteScreenAudioRef.current;
+    if (screenAudio && selectedAudioOutput && typeof (screenAudio as any).setSinkId === "function") {
+      (screenAudio as any).setSinkId(selectedAudioOutput).catch(() => { });
+    }
     const audio = remoteAudioRef.current;
     if (
       audio &&
@@ -724,6 +748,7 @@ function App() {
     const nextVolume = toMediaElementVolume(speakerVolume);
     const audio = remoteAudioRef.current;
     if (audio) audio.volume = nextVolume;
+    if (remoteScreenAudioRef.current) remoteScreenAudioRef.current.volume = nextVolume;
     const testAudio = document.getElementById("mic-test-audio") as HTMLAudioElement | null;
     if (testAudio) testAudio.volume = nextVolume;
     groupParticipantAudiosRef.current.forEach((participantAudio, uid) => {
@@ -1773,6 +1798,7 @@ function App() {
     callMicMutedRef,
     setCallMicMuted,
     localCallStreamRef,
+    localScreenStreamRef,
     peerConnectionRef,
     callGroupIdRef,
     socketRef,
@@ -2033,6 +2059,8 @@ function App() {
     callGroupIdRef,
     pendingIceCandidatesRef,
     remoteScreenStreamRef,
+    remoteScreenAudioRef,
+    attachControlChannel: remoteControl.attachControlChannel,
     remoteVideoRef,
     setIsRemoteScreenSharing,
     setScreenFullscreen,
@@ -4170,6 +4198,8 @@ function App() {
         isScreenSharing={isScreenSharing}
         isRemoteScreenSharing={isRemoteScreenSharing}
         toggleScreenShare={toggleScreenShare}
+        remoteControl={remoteControl}
+        callPeerName={getCallPeerName()}
         screenRate={screenRate}
         onScreenRateChange={changeScreenRate}
         readScreenFps={readScreenFps}
@@ -4188,6 +4218,7 @@ function App() {
       />
 
       <audio ref={remoteAudioRef} autoPlay />
+      <audio ref={remoteScreenAudioRef} autoPlay />
 
 
       <MediaViewerHost />

@@ -8,6 +8,7 @@ type CallMicMuteOptions = {
   callMicMutedRef: MutableRefObject<boolean>;
   setCallMicMuted: Dispatch<SetStateAction<boolean>>;
   localCallStreamRef: MutableRefObject<MediaStream | null>;
+  localScreenStreamRef: MutableRefObject<MediaStream | null>;
   peerConnectionRef: MutableRefObject<RTCPeerConnection | null>;
   callGroupIdRef: MutableRefObject<string | null>;
   socketRef: MutableRefObject<Socket | null>;
@@ -21,6 +22,7 @@ export function useCallMicMute({
   callMicMutedRef,
   setCallMicMuted,
   localCallStreamRef,
+  localScreenStreamRef,
   peerConnectionRef,
   callGroupIdRef,
   socketRef,
@@ -42,7 +44,8 @@ export function useCallMicMute({
 
     if (peerConnectionRef.current) {
       peerConnectionRef.current.getSenders().forEach((sender) => {
-        if (sender.track?.kind === "audio") {
+        const isScreenSound = localScreenStreamRef.current?.getAudioTracks().includes(sender.track!);
+        if (sender.track?.kind === "audio" && !isScreenSound) {
           sender.track.enabled = !nextMuted;
         }
       });

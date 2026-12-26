@@ -26,6 +26,25 @@ export function screenRateConstraint(rate: ScreenRate): MediaTrackConstraints {
   return { frameRate: { ideal: rate, max: rate } };
 }
 
+/**
+ * What the picker offers. The computer's sound comes without the sound of this app, otherwise the other
+ * side would hear themselves; where the browser cannot leave it out, there is no sound at all.
+ */
+export function screenShareOptions(rate: ScreenRate): DisplayMediaStreamOptions {
+  const supported = navigator.mediaDevices.getSupportedConstraints() as { restrictOwnAudio?: boolean };
+  // Newer than the types of TypeScript: restrictOwnAudio, systemAudio, windowAudio, surfaceSwitching.
+  const options = {
+    video: screenRateConstraint(rate),
+    audio: supported.restrictOwnAudio
+      ? { restrictOwnAudio: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      : false,
+    systemAudio: "include",
+    windowAudio: "window",
+    surfaceSwitching: "exclude",
+  };
+  return options as DisplayMediaStreamOptions;
+}
+
 export async function applySenderRate(sender: RTCRtpSender, rate: ScreenRate) {
   const params = sender.getParameters();
   if (!params.encodings?.length) return;

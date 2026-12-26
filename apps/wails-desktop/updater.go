@@ -287,6 +287,7 @@ del "%%~f0"
 	a.isUpdating = true
 	go func() {
 		time.Sleep(1 * time.Second)
+		a.remote.Stop("") // no key may stay held down after this process
 		if a.ctx != nil {
 			wailsRuntime.Quit(a.ctx)
 		}

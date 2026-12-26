@@ -3,6 +3,7 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { API_URL } from "../lib/api";
+import type { RemoteInput } from "../lib/remoteControl";
 import * as WailsApp from "../../wailsjs/go/main/App";
 import * as WailsRuntime from "../../wailsjs/runtime/runtime";
 
@@ -151,6 +152,23 @@ export async function SetWindowCaptionTheme(captionHex: string, textHex: string,
   const dynamicApp = (window as any)?.go?.main?.App;
   if (typeof dynamicApp?.SetWindowCaptionTheme !== "function") return false;
   return dynamicApp.SetWindowCaptionTheme(captionHex, textHex, useDarkMode);
+}
+
+/** Only the desktop app can play another person's mouse and keyboard on this computer. */
+export const canBeControlled = isWailsRuntime;
+
+export async function StartRemoteControl(viewer: string, sourceId: string, width: number, height: number) {
+  if (!isWailsRuntime) return { token: "", hotkey: "", error: "not-desktop" };
+  return WailsApp.StartRemoteControl(viewer, sourceId, width, height);
+}
+
+/** False when control is over. */
+export async function SendRemoteControlInput(token: string, events: RemoteInput[]): Promise<boolean> {
+  return isWailsRuntime && WailsApp.SendRemoteControlInput(token, events as Parameters<typeof WailsApp.SendRemoteControlInput>[1]);
+}
+
+export async function StopRemoteControl(token: string): Promise<void> {
+  if (isWailsRuntime) return WailsApp.StopRemoteControl(token);
 }
 
 export async function ShowCallNotif(name: string): Promise<boolean> {

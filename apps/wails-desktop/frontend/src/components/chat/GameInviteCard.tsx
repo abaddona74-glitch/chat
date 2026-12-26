@@ -92,8 +92,8 @@ export function GameInviteCard({
             {isFull && ", jamoa to'ldi"}
           </b>
           <span>{[nameFor(senderId), namesWith("YES")].filter(Boolean).join(", ")}</span>
-          {namesWith("SOON") && <span>5 daqiqada: {namesWith("SOON")}</span>}
-          {namesWith("NO") && <span>Bora olmaydi: {namesWith("NO")}</span>}
+          {namesWith("SOON") && <span>Keyinroq: {namesWith("SOON")}</span>}
+          {namesWith("NO") && <span>Vaqti yo'q: {namesWith("NO")}</span>}
         </div>
       ) : (
         isMine && (

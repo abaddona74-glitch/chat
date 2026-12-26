@@ -5,16 +5,16 @@ export type Game = { name: string; steamAppId?: number | null };
 export type InviteTarget = { recipientId: string } | { groupId: string };
 
 export const ANSWERS: { answer: GameAnswer; label: string }[] = [
-  { answer: "YES", label: "Boraman" },
-  { answer: "SOON", label: "5 daqiqada" },
-  { answer: "NO", label: "Yo'q" },
+  { answer: "YES", label: "Ha" },
+  { answer: "SOON", label: "Keyinroq" },
+  { answer: "NO", label: "Vaqtim yo'q" },
 ];
 
 /** The same answer said about someone else, after their name. */
 export const ANSWER_ABOUT: Record<GameAnswer, string> = {
-  YES: "boradi",
-  SOON: "5 daqiqada boradi",
-  NO: "hozir bora olmaydi",
+  YES: "o'ynaydi",
+  SOON: "keyinroq o'ynaydi",
+  NO: "hozir band",
 };
 
 /** Offered to everyone, also on a phone, where installed games can't be seen. */

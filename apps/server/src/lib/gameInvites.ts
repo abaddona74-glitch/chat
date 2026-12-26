@@ -202,7 +202,7 @@ export async function answerGameInvite(io: Server, userId: string, raw: unknown)
     });
     await sendPushToUser(message.senderId, {
       title: person.displayName,
-      body: `${invite.game}: ${answer === GameAnswer.YES ? "boraman" : "5 daqiqada boraman"}`,
+      body: `${invite.game}: ${answer === GameAnswer.YES ? "ha, o'ynayman" : "keyinroq o'ynayman"}`,
       avatarUrl: person.avatarUrl,
       data: group
         ? { kind: "group-message", groupId: group.groupId, senderId: userId }

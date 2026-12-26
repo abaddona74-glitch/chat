@@ -1,6 +1,7 @@
-import { EmojiNormal } from "iconsax-react";
+import { CloseCircle, EmojiNormal, GalleryAdd } from "iconsax-react";
 import { Dispatch, SetStateAction, RefObject, useEffect, useRef, useState } from "react";
 import { BotCommand, PublicUser, MessageType, PendingAttachment } from "../../types";
+import { useCopiedImage } from "../../hooks/useCopiedImage";
 import { useInlineBot, type InlineItem } from "../../hooks/useInlineBot";
 import { CommandMenu } from "../chat/BotButtons";
 import { EmojiPicker } from "../chat/EmojiPicker";
@@ -123,6 +124,12 @@ export function ComposerInput({
     if (sent && latestText.current === messageText) handleTextChange("");
   };
 
+  const {
+    hasCopiedImage,
+    paste: pasteCopiedImage,
+    dismiss: dismissCopiedImage,
+  } = useCopiedImage(textareaRef, queueComposerFiles);
+
   return (
     <div className="textarea-mention-wrapper">
       {/* Mention dropdown */}
@@ -152,6 +159,18 @@ export function ComposerInput({
           onSelect={setCommandIdx}
           onPick={pickCommand}
         />
+      )}
+
+      {hasCopiedImage && !inline && !showMentionDropdown && !showFormatBar && shownCommands.length === 0 && (
+        <div className="copied-image">
+          <button type="button" className="copied-image-paste" onClick={() => void pasteCopiedImage()}>
+            <GalleryAdd size={20} variant="Linear" color="currentColor" />
+            Nusxalangan rasmni qo'yish
+          </button>
+          <button type="button" className="copied-image-hide" aria-label="Yashirish" onClick={dismissCopiedImage}>
+            <CloseCircle size={20} variant="Linear" color="currentColor" />
+          </button>
+        </div>
       )}
 
       {/* ── TEXT FORMATTING FLOATING TOOLBAR ── */}
@@ -400,6 +419,9 @@ export function ComposerInput({
           if (pastedImages.length > 0) {
             event.preventDefault();
             queueComposerFiles(pastedImages);
+          } else if (hasCopiedImage && !event.clipboardData.getData("text")) {
+            event.preventDefault();
+            void pasteCopiedImage();
           }
         }}
       />

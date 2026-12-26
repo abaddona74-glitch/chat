@@ -415,3 +415,47 @@
 .header-instagram-btn:active {
   transform: scale(0.95);
 }
+
+/* A picture copied on the phone, offered above the message field. */
+.copied-image {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  z-index: 90;
+  display: flex;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  animation: menuSlideUp 0.15s ease;
+}
+.copied-image button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  background: none;
+  color: inherit;
+  font-size: 14px;
+}
+.copied-image-paste {
+  padding: 0 4px 0 14px;
+  font-weight: 500;
+}
+.copied-image .copied-image-hide {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+  color: var(--muted);
+}
+.copied-image button:focus-visible {
+  border-radius: 12px;
+  outline: 2px solid var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .copied-image {
+    animation: none;
+  }
+}

@@ -1136,11 +1136,16 @@ function App() {
     setChatSearch,
     sidebarTab,
     setSidebarTab,
+    sortChats,
   } = useChatOrganizer({
     users,
     groups,
     unreadCounts,
   });
+  const forwardChats = useMemo(
+    () => sortChats(users.filter((u) => !u.isBot || u.botActive), groups),
+    [sortChats, users, groups],
+  );
 
   useEffect(() => {
     if (!token) clearLastMessages();
@@ -2591,16 +2596,16 @@ function App() {
     }
     autoResumeAttemptedRef.current = true;
     clearActiveCallState();
+    // A group call goes on without us; its chat has a button to join again.
+    if (saved.type !== "direct") return;
 
     // Small delay so socket auth + handlers fully attached
     window.setTimeout(() => {
       if (callStatusRef.current !== "idle") return;
-      toast.success("Ilova yangilandi! Qo'ng'iroq qayta ulanmoqda...");
-      if (saved.type === "direct" && saved.peerId) {
-        startCallRef.current?.(saved.peerId, true).catch((err) => {
-          console.warn("[Call] auto-resume failed:", err);
-        });
-      }
+      toast("Qo'ng'iroq qayta ulanmoqda...");
+      startCallRef.current?.(saved.peerId, true).catch((err) => {
+        console.warn("[Call] auto-resume failed:", err);
+      });
     }, 1500);
   }, [isSocketConnected]);
 
@@ -3367,6 +3372,7 @@ function App() {
             activeUser={activeUser}
             autoAnswerConfig={autoAnswerConfig}
             activeGroup={activeGroup}
+            isCalling={callStatus === "calling" && callPeerId === activeUser?.id}
           />
 
           <CallActions
@@ -3577,9 +3583,13 @@ function App() {
         {/* ── Forward modal ── */}
         <ForwardModal
           isOpen={showForwardModal}
-          onClose={() => setShowForwardModal(false)}
+          onClose={() => {
+            setShowForwardModal(false);
+            // Chosen from the menu of one message, not by ticking.
+            if (!isSelectionMode) setSelectedMessageIds(new Set());
+          }}
           currentUser={currentUser}
-          users={users.filter((u) => !u.isBot || u.botActive)}
+          chats={forwardChats}
           selectedMessageIds={selectedMessageIds}
           onForwardComplete={() => {
             setSelectedMessageIds(new Set());
@@ -3957,6 +3967,10 @@ function App() {
           setSelectedMessageIds(new Set(messageIds));
           setShowForwardModal(true);
         }}
+        onSelect={(messageIds) => {
+          setSelectedMessageIds(new Set(messageIds));
+          setIsSelectionMode(true);
+        }}
         onDelete={(message, isGroup, messageIds) => {
           const isMine = message.senderId === currentUser?.id;
           const activePartnerName =
@@ -4108,10 +4122,14 @@ function App() {
       {/* ── CREATE GROUP DIALOG ── */}
       <CreateGroupModal
         isOpen={showCreateGroup}
-        onClose={() => setShowCreateGroup(false)}
+        onClose={() => {
+          setShowCreateGroup(false);
+          setNewGroupName("");
+          setNewGroupMembers([]);
+        }}
         newGroupName={newGroupName}
         setNewGroupName={setNewGroupName}
-        users={users}
+        users={users.filter((u) => u.id !== currentUser.id)}
         newGroupMembers={newGroupMembers}
         setNewGroupMembers={setNewGroupMembers}
         onCreateGroup={createGroup}
@@ -4132,8 +4150,6 @@ function App() {
         users={users}
         addMemberIds={addMemberIds}
         setAddMemberIds={setAddMemberIds}
-        brokenAvatarIds={brokenAvatarIds}
-        setBrokenAvatarIds={setBrokenAvatarIds}
         onAddMembers={addMembersToGroup}
       />
 

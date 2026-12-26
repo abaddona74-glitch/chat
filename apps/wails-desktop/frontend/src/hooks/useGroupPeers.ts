@@ -301,7 +301,10 @@ export function useGroupPeers({
 
   const setupGroupPeerConnection = useCallback(
     (targetUserId: string) => {
+      // Those that came while it was ringing belong to the offer this peer is about to answer.
+      const waiting = groupRemoteIceCandidatesBufferRef.current.get(targetUserId) ?? [];
       removeGroupPeerConnection(targetUserId);
+      groupRemoteIceCandidatesBufferRef.current.set(targetUserId, waiting);
 
       const peer = new RTCPeerConnection(getRtcConfiguration());
 
@@ -313,11 +316,6 @@ export function useGroupPeers({
       }
 
       groupRemoteDescriptionSetRef.current.set(targetUserId, false);
-      // ⚠️ DO NOT reset buffer if it already has candidates buffered during ringing.
-      // Only initialize if not present.
-      if (!groupRemoteIceCandidatesBufferRef.current.has(targetUserId)) {
-        groupRemoteIceCandidatesBufferRef.current.set(targetUserId, []);
-      }
 
       peer.onicecandidate = (event) => {
         if (!event.candidate || !socketRef.current || !callGroupIdRef.current) {

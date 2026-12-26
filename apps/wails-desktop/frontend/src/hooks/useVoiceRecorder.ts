@@ -145,7 +145,7 @@ export function useVoiceRecorder({
 
   const cancelVoiceRecording = useCallback(() => {
     stopVoiceRecording(false);
-    toast("Ovozli xabar bekor qilindi", { icon: "🗑️" });
+    toast("Ovozli xabar bekor qilindi");
   }, [stopVoiceRecording]);
 
   const handleMicMouseDown = (e: React.MouseEvent | React.TouchEvent) => {

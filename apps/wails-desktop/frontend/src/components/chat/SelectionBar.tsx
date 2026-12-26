@@ -1,4 +1,4 @@
-import { Dispatch, SetStateAction } from "react";
+import { Dispatch, SetStateAction, useEffect } from "react";
 import toast from "react-hot-toast";
 import { api } from "../../lib/api";
 import { SaveFileFromURL, ShowInExplorer } from "../../platform/bridge";
@@ -33,16 +33,32 @@ export function SelectionBar({
   canDelete,
   setDeleteModalState,
 }: SelectionBarProps) {
+  const none = selectedMessageIds.size === 0;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      // A window over the chat closes first.
+      if (e.key !== "Escape" || document.querySelector('[aria-modal="true"]:not([data-leaving] *)')) return;
+      setIsSelectionMode(false);
+      setSelectedMessageIds(new Set());
+    };
+    // Before the window's own listener, which would already have taken it away.
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [setIsSelectionMode, setSelectedMessageIds]);
+
   return (
     <div className="selection-bar">
       <button
         className="sel-btn sel-forward"
+        disabled={none}
         onClick={() => setShowForwardModal(true)}
       >
-        Boshqaga yuborish ({selectedMessageIds.size})
+        Yuborish ({selectedMessageIds.size})
       </button>
       <button
         className="sel-btn sel-save"
+        disabled={none}
         onClick={async () => {
           try {
             await api.post("/messages/forward", {
@@ -59,7 +75,7 @@ export function SelectionBar({
           setIsSelectionMode(false);
         }}
       >
-        Saqlash ({selectedMessageIds.size})
+        Saqlash
       </button>
       {/* Show in Explorer — only when 1 file message selected and already downloaded */}
       {selectedMessageIds.size === 1 &&
@@ -92,7 +108,7 @@ export function SelectionBar({
         })()}
       <button
         className="sel-btn sel-delete"
-        disabled={!canDelete}
+        disabled={none || !canDelete}
         title={canDelete ? undefined : "Guruhda faqat o'z xabarlaringizni o'chira olasiz"}
         onClick={() => {
           if (selectedMessageIds.size === 0) return;
@@ -116,7 +132,7 @@ export function SelectionBar({
           });
         }}
       >
-        O'chirish ({selectedMessageIds.size})
+        O'chirish
       </button>
       <button
         className="sel-btn sel-cancel"

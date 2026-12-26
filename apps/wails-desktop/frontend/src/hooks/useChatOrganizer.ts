@@ -226,14 +226,20 @@ export function useChatOrganizer({
     );
   }, [groups, chatSearch, archivedChats, showArchived, compareChats]);
 
-  const allUnifiedChats = useMemo<UnifiedChatItem[]>(() => {
-    const combined: UnifiedChatItem[] = [
-      ...filteredUsers.map((u) => ({ kind: "user" as const, id: u.id, user: u })),
-      ...filteredGroups.map((g) => ({ kind: "group" as const, id: g.id, group: g })),
-    ];
+  /** People and groups in one list, in the order of the sidebar. */
+  const sortChats = useCallback(
+    (people: PublicUser[], inGroups: Group[]): UnifiedChatItem[] =>
+      [
+        ...people.map((u) => ({ kind: "user" as const, id: u.id, user: u })),
+        ...inGroups.map((g) => ({ kind: "group" as const, id: g.id, group: g })),
+      ].sort(compareChats),
+    [compareChats],
+  );
 
-    return combined.sort(compareChats);
-  }, [filteredUsers, filteredGroups, compareChats]);
+  const allUnifiedChats = useMemo(
+    () => sortChats(filteredUsers, filteredGroups),
+    [filteredUsers, filteredGroups, sortChats],
+  );
 
   const unreadUnifiedChats = useMemo<UnifiedChatItem[]>(() => {
     return allUnifiedChats.filter((item) => (unreadCounts[item.id] || 0) > 0);
@@ -270,6 +276,7 @@ export function useChatOrganizer({
     allUnifiedChats,
     unreadUnifiedChats,
     visibleChats,
+    sortChats,
     chatSearch,
     setChatSearch,
     sidebarTab,

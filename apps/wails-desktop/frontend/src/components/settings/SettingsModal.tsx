@@ -1665,7 +1665,7 @@ export function SettingsModal(props: SettingsModalProps) {
   }
 
   return (
-    <FadeOut className="lightbox-overlay st-overlay" onClick={closeWindow}>
+    <FadeOut className="dialog-overlay st-overlay" onClick={closeWindow}>
       <div
         className="st-dialog"
         role="dialog"

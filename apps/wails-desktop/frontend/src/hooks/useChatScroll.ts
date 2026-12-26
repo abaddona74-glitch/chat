@@ -85,13 +85,17 @@ export function useChatScroll({
     const el = box();
     if (!el) return;
     let lastTop = el.scrollTop;
+    let lastSize = "";
     const onScroll = () => {
       const top = el.scrollTop;
       const left = el.scrollHeight - top - el.clientHeight;
+      const size = `${el.clientWidth}x${el.clientHeight}/${el.scrollHeight}`;
       // Moving down towards the end is not leaving it: smooth scrolling passes here too.
+      // Nor is a move the browser makes itself when the window or the messages change size.
       if (left < NEAR_END) atEnd.current = true;
-      else if (top < lastTop) atEnd.current = false;
+      else if (top < lastTop && size === lastSize) atEnd.current = false;
       lastTop = top;
+      lastSize = size;
       setIsAway(!atEnd.current && left > el.clientHeight / 2);
       if (atEnd.current) setNewBelow(0);
       if (top < NEAR_TOP && !atEnd.current && older.current.hasOlder) {

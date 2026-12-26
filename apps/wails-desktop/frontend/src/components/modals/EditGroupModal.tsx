@@ -1,4 +1,4 @@
-import { FadeOut } from "../window/FadeOut";
+import { Dialog } from "../window/Dialog";
 
 interface EditGroupModalProps {
   isOpen: boolean;
@@ -18,38 +18,32 @@ export function EditGroupModal({
   if (!isOpen) return null;
 
   return (
-    <FadeOut className="lightbox-overlay" onClick={onClose}>
-      <div className="create-group-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>Guruhni tahrirlash</h3>
+    <Dialog label="Guruhni tahrirlash" className="create-group-dialog" onClose={onClose}>
+      <h3>Guruhni tahrirlash</h3>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void onSaveGroupName();
+        }}
+      >
         <input
           type="text"
           placeholder="Guruh nomi"
+          aria-label="Guruh nomi"
           value={editGroupName}
           onChange={(e) => setEditGroupName(e.target.value)}
           autoFocus
           maxLength={100}
         />
-        <div style={{ display: "flex", gap: 8 }}>
-          <button
-            className="btn-primary"
-            style={{ flex: 1, padding: 10, borderRadius: 10 }}
-            onClick={() => void onSaveGroupName()}
-          >
-            Saqlash
-          </button>
-          <button
-            style={{
-              flex: 1,
-              padding: 10,
-              borderRadius: 10,
-              border: "1px solid var(--line)",
-            }}
-            onClick={onClose}
-          >
+        <div className="confirm-actions">
+          <button type="button" onClick={onClose}>
             Bekor qilish
           </button>
+          <button type="submit" className="primary" disabled={!editGroupName.trim()}>
+            Saqlash
+          </button>
         </div>
-      </div>
-    </FadeOut>
+      </form>
+    </Dialog>
   );
 }

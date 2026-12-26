@@ -15,6 +15,7 @@ import {
   Copy,
   Back,
   Edit2,
+  TickCircle,
 } from "iconsax-react";
 import { API_URL } from "../../lib/api";
 import { Message, GroupMessage } from "../../types";
@@ -241,6 +242,8 @@ export interface MessageContextMenuProps {
   /** Set when the message is a photo of an album. */
   albumIds?: string[];
   onForward: (messageIds: string[]) => void;
+  /** Starts choosing several messages, beginning with these. */
+  onSelect: (messageIds: string[]) => void;
   onDelete: (message: Message | GroupMessage, isGroup: boolean, messageIds: string[]) => void;
   /** Admins may delete any group message, others only their own. */
   canDeleteAnyGroupMessage: boolean;
@@ -258,6 +261,7 @@ export function MessageContextMenu({
   onEdit,
   albumIds,
   onForward,
+  onSelect,
   onDelete,
   canDeleteAnyGroupMessage,
   copyImageToClipboard,
@@ -374,6 +378,16 @@ export function MessageContextMenu({
         >
           <DirectSend size={16} color="currentColor" />
           <span>{albumIds ? "Albomni boshqaga yuborish" : "Boshqaga yuborish"}</span>
+        </button>
+
+        <button
+          onClick={() => {
+            onSelect(albumIds ?? [msgContextMenu.message.id]);
+            onClose();
+          }}
+        >
+          <TickCircle size={16} color="currentColor" />
+          <span>Tanlash</span>
         </button>
 
         {/* Reply */}

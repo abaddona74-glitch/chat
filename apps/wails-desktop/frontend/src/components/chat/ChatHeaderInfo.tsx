@@ -12,6 +12,8 @@ type ChatHeaderInfoProps = {
   activeUser: PublicUser | null;
   autoAnswerConfig: AutoAnswerConfig;
   activeGroup: Group | null;
+  /** The person on screen is being called and has not answered yet. */
+  isCalling: boolean;
 };
 
 export function ChatHeaderInfo({
@@ -23,6 +25,7 @@ export function ChatHeaderInfo({
   activeUser,
   autoAnswerConfig,
   activeGroup,
+  isCalling,
 }: ChatHeaderInfoProps) {
   return (
     <div
@@ -71,7 +74,9 @@ export function ChatHeaderInfo({
               )}
             </strong>
             <p>
-              {activeUser?.isBot ? (
+              {isCalling ? (
+                <span role="status">Qo'ng'iroq qilinmoqda…</span>
+              ) : activeUser?.isBot ? (
                 activeUser.username && `@${activeUser.username}`
               ) : activeUser?.isOnline ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "color-mix(in srgb, #22c55e 55%, var(--text))" }}>

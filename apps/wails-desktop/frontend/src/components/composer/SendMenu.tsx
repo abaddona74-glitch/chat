@@ -1,4 +1,4 @@
-import { VolumeCross } from "iconsax-react";
+import { Clock, VolumeCross } from "iconsax-react";
 import { Dispatch, SetStateAction } from "react";
 import toast from "react-hot-toast";
 
@@ -32,7 +32,7 @@ export function SendMenu({
           setShowScheduleModal(true);
         }}
       >
-        <span style={{ fontSize: 16 }}>⏱️</span>
+        <Clock size={18} variant="Linear" />
         <div style={{ display: "flex", flexDirection: "column" }}>
           <strong style={{ fontSize: 13 }}>Vaqtini belgilab yuborish</strong>
           <span style={{ fontSize: 11, opacity: 0.7 }}>

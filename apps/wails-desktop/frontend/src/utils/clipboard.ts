@@ -38,14 +38,14 @@ export const copyImageToClipboard = async (url: string) => {
       await navigator.clipboard.write([
         new ClipboardItem({ "image/png": pngBlob }),
       ]);
-      toast.success("Rasm nusxalandi", { icon: "📋" });
+      toast.success("Rasm nusxalandi");
       return;
     }
     throw new Error("ClipboardItem not supported");
   } catch {
     try {
       await navigator.clipboard.writeText(url);
-      toast.success("Rasm havolasi nusxalandi", { icon: "📋" });
+      toast.success("Rasm havolasi nusxalandi");
     } catch {
       toast.error("Nusxalash amalga oshmadi");
     }

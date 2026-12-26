@@ -6,6 +6,7 @@ import { messageMentionsUser } from "../lib/mentions";
 import { ShowCallNotif, isNativeMobileRuntime } from "../platform/bridge";
 import { Group, GroupMessage, PublicUser, CallStatus, Message, LastMessage } from "../types";
 import { buildMessagePreview } from "../utils/messageUtils";
+import { isFromAnotherConnection, isOffering } from "../lib/webrtc";
 import { NotificationTarget } from "../lib/notificationTarget";
 
 type GroupSocketHandlersOptions = {
@@ -367,8 +368,11 @@ export function useGroupSocketHandlers({
             payload.fromUserId,
           );
           let peer = existingPeer;
+          // Both sides made an offer at once: that of the smaller id stands, the other gives way.
+          if (peer && isOffering(peer) && currentUserIdRef.current < payload.fromUserId) return;
           if (
             !peer ||
+            isFromAnotherConnection(peer, payload.sdp) ||
             peer.connectionState === "closed" ||
             peer.connectionState === "failed" ||
             peer.iceConnectionState === "failed" ||
@@ -417,7 +421,8 @@ export function useGroupSocketHandlers({
         }) => {
           if (!payload?.fromUserId || !payload?.sdp) return;
           const peer = groupPeerConnectionsRef.current.get(payload.fromUserId);
-          if (!peer) return;
+          // An offer sent twice is answered twice; the first answer has done it.
+          if (!peer || peer.signalingState !== "have-local-offer") return;
           await peer.setRemoteDescription(
             new RTCSessionDescription(payload.sdp),
           );
@@ -523,12 +528,18 @@ export function useGroupSocketHandlers({
           const existingPeer = groupPeerConnectionsRef.current.get(
             payload.userId,
           );
-          if (
+          const isAlive =
             existingPeer &&
-            existingPeer.connectionState === "connected" &&
-            (existingPeer.iceConnectionState === "connected" ||
-              existingPeer.iceConnectionState === "completed")
-          ) {
+            !["closed", "failed", "disconnected"].includes(existingPeer.connectionState);
+          // Already talking, or connecting after the answer that came just before this.
+          if (isAlive && existingPeer.remoteDescription) return;
+          if (isAlive && existingPeer.localDescription) {
+            // Joined without answering the first offer, or the answer is still on its way.
+            socketRef.current?.emit("group:call:offer", {
+              groupId: payload.groupId,
+              toUserId: payload.userId,
+              sdp: existingPeer.localDescription,
+            });
             return;
           }
           if (existingPeer) {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Clock, Flash, Setting2, Timer1 } from "iconsax-react";
-import { FadeOut } from "../window/FadeOut";
+import { Dialog } from "../window/Dialog";
 
 interface ScheduleModalProps {
   isOpen: boolean;
@@ -57,10 +57,10 @@ export function ScheduleModal({ isOpen, onClose, onConfirm }: ScheduleModalProps
   };
 
   return (
-    <FadeOut className="lightbox-overlay" onClick={onClose}>
-      <div
+    <Dialog
+        label="Xabarni timer orqali yuborish"
         className="schedule-modal-dialog"
-        onClick={(e) => e.stopPropagation()}
+        onClose={onClose}
         style={{
           background: "var(--layout, #1e2c3a)",
           color: "var(--text, #e1e8ef)",
@@ -308,7 +308,6 @@ export function ScheduleModal({ isOpen, onClose, onConfirm }: ScheduleModalProps
             Bekor qilish
           </button>
         </div>
-      </div>
-    </FadeOut>
+    </Dialog>
   );
 }

@@ -51,7 +51,10 @@ export function useReadReceipts({
         (!isNativeMobileRuntime ||
           (isAppActiveRef.current && isMobileChatOpenRef.current));
 
-      if (!socket || !groupId || !canEmitSeen || !messagesToCheck.length) {
+      if (!groupId || !messagesToCheck.length) return;
+      if (!socket || !canEmitSeen) {
+        // The chat is open but nobody is looking: they are seen when the user comes back.
+        if (selectedGroupIdRef.current === groupId) pendingSeenGroupIdsRef.current.add(groupId);
         return;
       }
 

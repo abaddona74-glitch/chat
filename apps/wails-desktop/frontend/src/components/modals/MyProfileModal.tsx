@@ -294,7 +294,7 @@ export function MyProfileModal({
   }
 
   return (
-    <FadeOut className="lightbox-overlay st-overlay" onClick={onClose}>
+    <FadeOut className="dialog-overlay st-overlay" onClick={onClose}>
       <div
         className="pf-dialog"
         role="dialog"

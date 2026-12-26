@@ -1,6 +1,7 @@
-import { BotBadge } from "../chat/BotParts";
+import { useEffect, useState } from "react";
 import { PublicUser } from "../../types";
-import { FadeOut } from "../window/FadeOut";
+import { Dialog } from "../window/Dialog";
+import { asSearch, isNamed, PeoplePicker } from "./PeoplePicker";
 
 interface CreateGroupModalProps {
   isOpen: boolean;
@@ -10,7 +11,7 @@ interface CreateGroupModalProps {
   users: PublicUser[];
   newGroupMembers: string[];
   setNewGroupMembers: (members: string[]) => void;
-  onCreateGroup: () => void;
+  onCreateGroup: () => Promise<void>;
 }
 
 export function CreateGroupModal({
@@ -23,62 +24,60 @@ export function CreateGroupModal({
   setNewGroupMembers,
   onCreateGroup,
 }: CreateGroupModalProps) {
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) setQuery("");
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
+  const search = asSearch(query);
+  const count = newGroupMembers.length;
+
   return (
-    <FadeOut className="lightbox-overlay" onClick={onClose}>
-      <div className="create-group-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>Yangi guruh</h3>
+    <Dialog label="Yangi guruh" className="create-group-dialog" onClose={onClose}>
+      <h3>Yangi guruh</h3>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          await onCreateGroup();
+          setBusy(false);
+        }}
+      >
         <input
           type="text"
           placeholder="Guruh nomi"
+          aria-label="Guruh nomi"
           value={newGroupName}
           onChange={(e) => setNewGroupName(e.target.value)}
+          maxLength={100}
           autoFocus
         />
-        <div className="group-member-select">
-          <h4>A'zolarni tanlang:</h4>
-          {users.map((user) => (
-            <label key={user.id} className="group-member-checkbox">
-              <input
-                type="checkbox"
-                checked={newGroupMembers.includes(user.id)}
-                onChange={(e) => {
-                  if (e.target.checked) {
-                    setNewGroupMembers([...newGroupMembers, user.id]);
-                  } else {
-                    setNewGroupMembers(
-                      newGroupMembers.filter((id) => id !== user.id),
-                    );
-                  }
-                }}
-              />
-              <span>{user.displayName}</span>
-              {user.isBot && <BotBadge />}
-            </label>
-          ))}
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button
-            className="btn-primary"
-            style={{ flex: 1, padding: 10, borderRadius: 10 }}
-            onClick={onCreateGroup}
-          >
-            Yaratish ({newGroupMembers.length} a'zo)
-          </button>
-          <button
-            style={{
-              flex: 1,
-              padding: 10,
-              borderRadius: 10,
-              border: "1px solid var(--line)",
-            }}
-            onClick={onClose}
-          >
+        <input
+          type="text"
+          placeholder="Kimni qo'shamiz?"
+          aria-label="A'zo qidirish"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <PeoplePicker
+          users={users.filter((u) => isNamed(u, search))}
+          chosen={newGroupMembers}
+          onChange={setNewGroupMembers}
+          empty={search ? "Hech kim topilmadi" : "Avval do'st qo'shing: guruhga suhbatdoshlaringizni qo'shasiz."}
+        />
+        <div className="confirm-actions">
+          <button type="button" onClick={onClose}>
             Bekor qilish
           </button>
+          <button type="submit" className="primary" disabled={busy || !newGroupName.trim() || count === 0}>
+            {count > 0 ? `Yaratish (${count} a'zo)` : "Yaratish"}
+          </button>
         </div>
-      </div>
-    </FadeOut>
+      </form>
+    </Dialog>
   );
 }

@@ -121,7 +121,7 @@ export function useP2PTransfers({
       delete copy[transferId];
       return copy;
     });
-    toast("P2P uzatish bekor qilindi.", { icon: "ℹ️" });
+    toast("P2P uzatish bekor qilindi.");
   }, []);
 
   const handleOpenP2PFolder = useCallback(async (filePath?: string) => {

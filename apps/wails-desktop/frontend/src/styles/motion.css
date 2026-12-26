@@ -23,7 +23,6 @@
     .create-group-dialog,
     .add-friend-dialog,
     .schedule-modal-dialog,
-    .forward-modal,
     .confirm-dialog,
     .delete-dialog
   ) {
@@ -64,7 +63,7 @@
 @media (prefers-reduced-motion: reduce) {
   :is(
       .lightbox-overlay,
-      .forward-modal-overlay,
+      .dialog-overlay,
       .sidebar-overlay,
       .confirm-overlay,
       .delete-overlay,
@@ -74,7 +73,6 @@
       .create-group-dialog,
       .add-friend-dialog,
       .schedule-modal-dialog,
-      .forward-modal,
       .confirm-dialog,
       .delete-dialog,
       .sr-menu,

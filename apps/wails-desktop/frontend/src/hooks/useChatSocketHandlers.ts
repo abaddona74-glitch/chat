@@ -520,7 +520,7 @@ export function useChatSocketHandlers({
             delete copy[payload.transferId];
             return copy;
           });
-          toast("ZeroTier P2P uzatish bekor qilindi.", { icon: "ℹ️" });
+          toast("ZeroTier P2P uzatish bekor qilindi.");
         },
       );
 

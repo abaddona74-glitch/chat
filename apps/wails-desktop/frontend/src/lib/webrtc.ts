@@ -191,3 +191,22 @@ export function getRtcConfiguration(): RTCConfiguration {
       : {}),
   };
 }
+
+const fingerprintOf = (sdp?: string) => sdp?.match(/a=fingerprint:(\S+ \S+)/)?.[1];
+
+/**
+ * True when the offer comes from another connection than the one this peer talks to: the other
+ * side has started afresh. A running peer cannot switch to it and would stay "connecting" for ever.
+ */
+export function isFromAnotherConnection(peer: RTCPeerConnection, offer: RTCSessionDescriptionInit) {
+  const known = fingerprintOf(peer.remoteDescription?.sdp);
+  return known !== undefined && known !== fingerprintOf(offer.sdp);
+}
+
+/** This side has made an offer, or is just making one, and has no answer yet. */
+export function isOffering(peer: RTCPeerConnection) {
+  return (
+    peer.signalingState === "have-local-offer" ||
+    (peer.signalingState === "stable" && !peer.localDescription && !peer.remoteDescription)
+  );
+}

@@ -223,25 +223,6 @@ input[type="range"].volume-slider {
   border-top-color: var(--line);
 }
 
-/* ── Dark mode: forward modal ── */
-.layout.dark .forward-modal {
-  background: var(--panel);
-  color: var(--text);
-}
-
-.layout.dark .forward-modal h3 {
-  color: var(--text);
-}
-
-.layout.dark .forward-user-item {
-  color: var(--text);
-}
-
-.layout.dark .forward-close-btn {
-  color: var(--muted);
-  border-color: var(--line);
-}
-
 /* ── Dark mode: group dialog ── */
 .layout.dark .create-group-dialog {
   background: var(--panel);
@@ -252,10 +233,6 @@ input[type="range"].volume-slider {
   background: var(--bg);
   color: var(--text);
   border-color: var(--line);
-}
-
-.layout.dark .group-member-checkbox span {
-  color: var(--text);
 }
 
 /* Scrollbar visuals are managed by the auto-hide block near top of file. */

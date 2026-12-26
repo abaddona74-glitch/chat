@@ -2,6 +2,8 @@ import { MessageType } from "@prisma/client";
 import { Router } from "express";
 import { Server } from "socket.io";
 import { z } from "zod";
+import { findForwardable, forwardMessages } from "../lib/forward.js";
+import { whyCannotWrite } from "../lib/groups.js";
 import { isUserOnline } from "../lib/presence.js";
 import { buildPushPreview, sendPushToUser } from "../lib/push.js";
 import { prisma } from "../lib/prisma.js";
@@ -63,10 +65,13 @@ const deleteMessagesSchema = z.object({
   forEveryone: z.boolean().default(false)
 });
 
-const forwardMessagesSchema = z.object({
-  messageIds: z.array(z.string().min(1)).min(1).max(100),
-  recipientId: z.string().min(1)
-});
+const forwardMessagesSchema = z
+  .object({
+    messageIds: z.array(z.string().min(1)).min(1).max(100),
+    recipientId: z.string().min(1).optional(),
+    groupId: z.string().min(1).optional()
+  })
+  .refine((v) => Boolean(v.recipientId) !== Boolean(v.groupId));
 
 export function createMessagesRouter(io: Server) {
   const router = Router();
@@ -567,65 +572,31 @@ export function createMessagesRouter(io: Server) {
       return res.status(400).json({ message: "Noto'g'ri format." });
     }
 
-    const { messageIds, recipientId } = parsed.data;
+    const { messageIds, recipientId, groupId } = parsed.data;
 
-    const recipient = await prisma.user.findFirst({
-      where: { id: recipientId, isEmailVerified: true }
-    });
-
-    if (!recipient) {
-      return res.status(404).json({ message: "Qabul qiluvchi topilmadi." });
-    }
-
-    const isAllowed = await canMessageUser(me.id, recipientId);
-    if (!isAllowed) {
-      return res.status(403).json({
-        message: "Faqat do'stlaringizga yoki siz bilan yozishganlarga xabar yubora olasiz. Avval do'stlik so'rovi yuboring.",
-        code: "FRIEND_REQUIRED"
+    if (groupId) {
+      const refusal = await whyCannotWrite(groupId, me.id);
+      if (refusal) return res.status(403).json({ message: refusal });
+    } else {
+      const recipient = await prisma.user.findFirst({
+        where: { id: recipientId, isEmailVerified: true }
       });
+      if (!recipient) return res.status(404).json({ message: "Qabul qiluvchi topilmadi." });
+
+      if (!(await canMessageUser(me.id, recipient.id))) {
+        return res.status(403).json({
+          message: "Faqat do'stlaringizga yoki siz bilan yozishganlarga xabar yubora olasiz. Avval do'stlik so'rovi yuboring.",
+          code: "FRIEND_REQUIRED"
+        });
+      }
     }
 
-    // Get original messages (user must be sender or recipient)
-    const originals = await prisma.message.findMany({
-      where: {
-        id: { in: messageIds },
-        OR: [
-          { senderId: me.id },
-          { recipientId: me.id }
-        ]
-      },
-      orderBy: { createdAt: "asc" }
-    });
-
+    const originals = await findForwardable(me.id, messageIds);
     if (originals.length === 0) {
-      return res.status(404).json({ message: "Forward qilinadigan xabar topilmadi." });
+      return res.status(404).json({ message: "Uzatiladigan xabar topilmadi." });
     }
 
-    // Create forwarded copies
-    const forwarded = [];
-    for (const orig of originals) {
-      const msg = await prisma.message.create({
-        data: {
-          senderId: me.id,
-          recipientId,
-          type: orig.type,
-          text: orig.text ? `⤳ ${orig.text}` : orig.text,
-          fileUrl: orig.fileUrl,
-          fileName: orig.fileName,
-          fileMime: orig.fileMime,
-          fileSize: orig.fileSize,
-          latitude: orig.latitude,
-          longitude: orig.longitude,
-          durationSec: orig.durationSec
-        }
-      });
-      forwarded.push(msg);
-
-      io.to(`user:${me.id}`).emit("message:new", msg);
-      io.to(`user:${recipientId}`).emit("message:new", msg);
-      await notifyBot(msg);
-    }
-
+    const forwarded = await forwardMessages(io, me.id, originals, groupId ? { groupId } : { recipientId: recipientId! });
     return res.status(201).json({ messages: forwarded });
   });
 

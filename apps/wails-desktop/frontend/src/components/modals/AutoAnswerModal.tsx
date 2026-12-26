@@ -267,7 +267,7 @@ export function AutoAnswerModal({
     if (form.enabled) {
       toast.success(`Avto-javobgich yoqildi (${ownVoice ? "o'z ovozingiz" : `${voiceName} ovozi`})`);
     } else {
-      toast("Avto-javobgich o'chirildi.", { icon: "ℹ️" });
+      toast("Avto-javobgich o'chirildi.");
     }
     onClose();
   };

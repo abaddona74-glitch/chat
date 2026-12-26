@@ -42,7 +42,7 @@ export const UpdateModal: FC<UpdateModalProps> = ({
   const isDownloaded = updateProgress >= 100;
 
   return (
-    <FadeOut className="lightbox-overlay" onClick={onClose}>
+    <FadeOut className="dialog-overlay" onClick={onClose}>
       <div
         className="update-dialog"
         role="dialog"

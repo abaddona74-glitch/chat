@@ -79,6 +79,9 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
     >
       <div
         className="delete-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="Xabarni o'chirish"
         style={{
           width: "100%",
           maxWidth: 390,
@@ -139,7 +142,7 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
                   : "transparent",
                 border: alsoForEveryone
                   ? "none"
-                  : "2px solid rgba(255, 255, 255, 0.38)",
+                  : "2px solid color-mix(in srgb, var(--text) 38%, transparent)",
                 transition: "all 0.15s ease",
                 flexShrink: 0,
               }}
@@ -174,62 +177,15 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
           </label>
         )}
 
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            alignItems: "center",
-            gap: 12,
-            marginTop: canDeleteForEveryone ? 0 : 20,
-          }}
-        >
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={onClose}
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "var(--accent-text)",
-              fontSize: 14,
-              fontWeight: 600,
-              cursor: "pointer",
-              padding: "7px 14px",
-              borderRadius: 6,
-              transition: "background 0.15s",
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.background = "rgba(255, 255, 255, 0.06)")
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.background = "transparent")
-            }
-          >
+        <div className="confirm-actions" style={{ marginTop: canDeleteForEveryone ? 0 : 20 }}>
+          <button type="button" disabled={isSubmitting} onClick={onClose}>
             Bekor qilish
           </button>
           <button
             type="button"
+            className="danger"
             disabled={isSubmitting}
-            onClick={() =>
-              handleConfirm(canDeleteForEveryone ? alsoForEveryone : false)
-            }
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "var(--accent-text)",
-              fontSize: 14,
-              fontWeight: 600,
-              cursor: "pointer",
-              padding: "7px 14px",
-              borderRadius: 6,
-              transition: "background 0.15s",
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.background = "rgba(255, 255, 255, 0.06)")
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.background = "transparent")
-            }
+            onClick={() => handleConfirm(canDeleteForEveryone ? alsoForEveryone : false)}
           >
             {isSubmitting ? "O'chirilmoqda..." : "O'chirish"}
           </button>

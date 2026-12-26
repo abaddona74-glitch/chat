@@ -154,7 +154,7 @@ export function useScheduledMessage({
       if (messageType === "FILE") {
         const fileToUpload = pendingAttachments[0]?.file || selectedFile;
         if (fileToUpload) {
-          toast("Fayl serverga yuklanmoqda...", { icon: "⏳" });
+          toast("Fayl serverga yuklanmoqda...");
           const uploaded = await uploadFile(fileToUpload);
           uploadedFileUrl = uploaded.url;
           uploadedFileName = uploaded.fileName;
@@ -252,7 +252,7 @@ export function useScheduledMessage({
           setMessageText(scheduledMessage.messageText);
         }
       }
-      toast("Rejalashtirish bekor qilindi.", { icon: "🛑" });
+      toast("Rejalashtirish bekor qilindi.");
       setScheduledMessage(null);
     }
   };

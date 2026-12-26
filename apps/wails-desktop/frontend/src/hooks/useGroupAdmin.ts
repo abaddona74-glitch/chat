@@ -64,7 +64,7 @@ export function useGroupAdmin({
       setChatMode("group");
       setSelectedGroupId(response.data.group.id);
       setSelectedUserId("");
-      setSidebarTab("groups");
+      setSidebarTab((tab) => (tab === "groups" ? tab : "all"));
       toast.success("Guruh yaratildi!");
     } catch (error) {
       toast.error(readAxiosMessage(error, "Guruhni yaratib bo'lmadi."));

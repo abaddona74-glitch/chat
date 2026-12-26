@@ -36,7 +36,14 @@ const inviteSchema = z
     recipientId: z.string().min(1).optional(),
     groupId: z.string().min(1).optional(),
     game,
-    steamAppId: z.number().int().positive().max(2_147_483_647).nullish(),
+    // The desktop app sends 0 for a game that Steam doesn't start.
+    steamAppId: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647)
+      .nullish()
+      .transform((id) => id || null),
     slots: z.number().int().min(2).max(20).nullish()
   })
   .refine((v) => Boolean(v.recipientId) !== Boolean(v.groupId));
@@ -195,7 +202,7 @@ export async function answerGameInvite(io: Server, userId: string, raw: unknown)
     });
     await sendPushToUser(message.senderId, {
       title: person.displayName,
-      body: `${invite.game}: ${answer === GameAnswer.YES ? "boraman" : "5 daqiqada boraman"}`,
+      body: `${invite.game}: ${answer === GameAnswer.YES ? "ha, o'ynayman" : "keyinroq o'ynayman"}`,
       avatarUrl: person.avatarUrl,
       data: group
         ? { kind: "group-message", groupId: group.groupId, senderId: userId }

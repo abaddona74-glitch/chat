@@ -119,6 +119,20 @@ export async function SetCloseToTray(enabled: boolean): Promise<boolean> {
   return isWailsRuntime ? WailsApp.SetCloseToTray(enabled) : false;
 }
 
+export type InviteGame = { name: string; steamAppId: number; running: boolean };
+
+/** Games of this computer, the running one first. Only the desktop app can see them. */
+export async function GetInviteGames(): Promise<InviteGame[]> {
+  if (!isWailsRuntime) return [];
+  return WailsApp.GetInviteGames().catch(() => []);
+}
+
+/** Returns false when the game can't be started from here. */
+export async function OpenSteamGame(steamAppId: number): Promise<boolean> {
+  if (!isWailsRuntime) return false;
+  return WailsApp.OpenSteamGame(steamAppId).catch(() => false);
+}
+
 export async function GetSystemIdleTimeMs(): Promise<number> {
   if (isWailsRuntime && typeof (WailsApp as any).GetSystemIdleTimeMs === "function") {
     try {

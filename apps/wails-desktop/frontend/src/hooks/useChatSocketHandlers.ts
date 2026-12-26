@@ -34,6 +34,7 @@ type ChatSocketHandlersOptions = {
   setUnreadCounts: Dispatch<SetStateAction<Record<string, number>>>;
   setMentionCounts: Dispatch<SetStateAction<Record<string, number>>>;
   notifyIncoming: (title: string, body: string, target?: NotificationTarget | undefined, sender?: string) => Promise<void>;
+  announceInvite: (message: Message) => Promise<void>;
   isAppActiveRef: MutableRefObject<boolean>;
   isMobileChatOpenRef: MutableRefObject<boolean>;
   setMessageReactions: Dispatch<SetStateAction<Record<string, Record<string, string[]>>>>;
@@ -67,6 +68,7 @@ export function useChatSocketHandlers({
   setUnreadCounts,
   setMentionCounts,
   notifyIncoming,
+  announceInvite,
   isAppActiveRef,
   isMobileChatOpenRef,
   setMessageReactions,
@@ -293,6 +295,10 @@ export function useChatSocketHandlers({
                 [message.senderId]: (prev[message.senderId] || 0) + 1,
               }));
             }
+          }
+          if (message.gameInvite) {
+            await announceInvite(message);
+            return;
           }
           const senderName =
             usersRef.current.find((item) => item.id === message.senderId)

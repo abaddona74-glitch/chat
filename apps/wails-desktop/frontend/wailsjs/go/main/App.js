@@ -86,6 +86,10 @@ export function GetGeoLocation() {
   return window['go']['main']['App']['GetGeoLocation']();
 }
 
+export function GetInviteGames() {
+  return window['go']['main']['App']['GetInviteGames']();
+}
+
 export function GetMonitorAuth() {
   return window['go']['main']['App']['GetMonitorAuth']();
 }
@@ -156,6 +160,10 @@ export function OpenInstagramWindow() {
 
 export function OpenMiniBrowser(arg1) {
   return window['go']['main']['App']['OpenMiniBrowser'](arg1);
+}
+
+export function OpenSteamGame(arg1) {
+  return window['go']['main']['App']['OpenSteamGame'](arg1);
 }
 
 export function PlayNotificationSound() {

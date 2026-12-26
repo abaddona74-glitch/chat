@@ -44,6 +44,8 @@ export function GetDownloadPath(arg1:string):Promise<string>;
 
 export function GetGeoLocation():Promise<Record<string, any>>;
 
+export function GetInviteGames():Promise<Array<main.InviteGame>>;
+
 export function GetMonitorAuth():Promise<main.MonitorAuth>;
 
 export function GetProxyConfig():Promise<main.ProxyConfig>;
@@ -79,6 +81,8 @@ export function OpenFolderAndSelect(arg1:string):Promise<void>;
 export function OpenInstagramWindow():Promise<void>;
 
 export function OpenMiniBrowser(arg1:string):Promise<void>;
+
+export function OpenSteamGame(arg1:number):Promise<boolean>;
 
 export function PlayNotificationSound():Promise<boolean>;
 

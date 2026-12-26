@@ -28,6 +28,7 @@ type GroupSocketHandlersOptions = {
   setUnreadCounts: Dispatch<SetStateAction<Record<string, number>>>;
   setMentionCounts: Dispatch<SetStateAction<Record<string, number>>>;
   notifyIncoming: (title: string, body: string, target?: NotificationTarget | undefined, sender?: string) => Promise<void>;
+  announceInvite: (message: GroupMessage) => Promise<void>;
   setGroupTypingUserId: Dispatch<SetStateAction<string | null>>;
   setGroupActiveCallUsers: Dispatch<SetStateAction<Record<string, string[]>>>;
   callStatusRef: MutableRefObject<CallStatus>;
@@ -70,6 +71,7 @@ export function useGroupSocketHandlers({
   setUnreadCounts,
   setMentionCounts,
   notifyIncoming,
+  announceInvite,
   setGroupTypingUserId,
   setGroupActiveCallUsers,
   callStatusRef,
@@ -157,6 +159,10 @@ export function useGroupSocketHandlers({
                 [message.groupId]: (prev[message.groupId] || 0) + 1,
               }));
             }
+          }
+          if (message.gameInvite) {
+            await announceInvite(message);
+            return;
           }
           const senderName = message.sender?.displayName ?? "Guruh xabari";
           const body = buildMessagePreview(message as unknown as Message);

@@ -7,6 +7,7 @@ import { whyCannotWrite } from "../lib/groups.js";
 import { isUserOnline } from "../lib/presence.js";
 import { buildPushPreview, sendPushToUser } from "../lib/push.js";
 import { prisma } from "../lib/prisma.js";
+import { gameInviteSelect } from "../lib/gameInvites.js";
 import { reactionSelect } from "../lib/reactions.js";
 import { authRequired } from "../middleware/auth.js";
 import { canMessageUser } from "./friends.js";
@@ -150,6 +151,7 @@ export function createMessagesRouter(io: Server) {
       },
       include: {
         reactions: reactionSelect,
+        gameInvite: gameInviteSelect,
         replyTo: {
           select: {
             id: true,
@@ -268,7 +270,8 @@ export function createMessagesRouter(io: Server) {
     }
 
     const message = await prisma.message.findUnique({
-      where: { id }
+      where: { id },
+      include: { gameInvite: { select: { id: true } } }
     });
 
     if (!message || message.senderId !== me.id) {
@@ -281,6 +284,9 @@ export function createMessagesRouter(io: Server) {
     }
     if (message.viaBot) {
       return res.status(400).json({ message: "Bot orqali yuborilgan xabarni tahrirlab bo'lmaydi." });
+    }
+    if (message.gameInvite) {
+      return res.status(400).json({ message: "Taklifni tahrirlab bo'lmaydi." });
     }
 
     const updated = await prisma.message.update({

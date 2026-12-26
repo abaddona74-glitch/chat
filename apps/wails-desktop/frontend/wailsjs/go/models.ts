@@ -5,6 +5,7 @@ export namespace main {
 	    text: string;
 	    emoji: string;
 	    details: string;
+	    steamAppId?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new DetectedActivity(source);
@@ -16,6 +17,23 @@ export namespace main {
 	        this.text = source["text"];
 	        this.emoji = source["emoji"];
 	        this.details = source["details"];
+	        this.steamAppId = source["steamAppId"];
+	    }
+	}
+	export class InviteGame {
+	    name: string;
+	    steamAppId: number;
+	    running: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new InviteGame(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.steamAppId = source["steamAppId"];
+	        this.running = source["running"];
 	    }
 	}
 	export class MonitorAuth {

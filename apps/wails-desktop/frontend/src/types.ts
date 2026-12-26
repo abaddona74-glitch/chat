@@ -102,6 +102,20 @@ export type InlineResult = {
 
 export type BotCallbackAnswer = { queryId: string; text: string | null; showAlert: boolean };
 
+export type GameAnswer = "YES" | "SOON" | "NO";
+
+/** "Shall we play?" sent as a message. */
+export type GameInvite = {
+  id: string;
+  game: string;
+  /** Set when Steam can start the game. */
+  steamAppId?: number | null;
+  /** How many players are wanted, the sender included. Groups only. */
+  slots?: number | null;
+  expiresAt: string;
+  answers: { userId: string; answer: GameAnswer }[];
+};
+
 export type Message = {
   id: string;
   senderId: string;
@@ -130,6 +144,7 @@ export type Message = {
   createdAt: string;
   isPending?: boolean;
   reactions?: MessageReaction[];
+  gameInvite?: GameInvite | null;
 };
 
 export type GroupRole = "OWNER" | "ADMIN" | "MEMBER";
@@ -177,6 +192,7 @@ export type GroupMessage = {
   /** "Someone joined" and the like. */
   isService?: boolean;
   reactions?: MessageReaction[];
+  gameInvite?: GameInvite | null;
   replyMarkup?: Message["replyMarkup"];
   viaBot?: string | null;
   editedAt?: string | null;

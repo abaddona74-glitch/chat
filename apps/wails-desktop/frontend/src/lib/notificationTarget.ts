@@ -1,6 +1,9 @@
 export type NotificationTarget =
-  | { chatMode: "user"; userId: string; kind?: "incoming-call" }
-  | { chatMode: "group"; groupId: string; kind?: "incoming-call" };
+  | ({ chatMode: "user"; userId: string } & NotificationKind)
+  | ({ chatMode: "group"; groupId: string } & NotificationKind);
+
+/** What can be answered in the popup itself. */
+type NotificationKind = { kind?: "incoming-call"; inviteId?: undefined } | { kind: "game-invite"; inviteId: string };
 
 /** What the desktop popup shows besides its text. */
 export type NotificationLook = { chatName: string; avatarUrl?: string; tint: string; sender?: string };

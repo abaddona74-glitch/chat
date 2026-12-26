@@ -29,6 +29,8 @@ type MessageListProps = {
   onOpenMention: MessageRowActions["openMention"];
   onOpenProfile: MessageRowActions["openProfile"];
   onAvatarFailed: MessageRowActions["avatarFailed"];
+  onAnswerInvite: MessageRowActions["answerInvite"];
+  onOpenGame: MessageRowActions["openGame"];
 };
 
 export function MessageList(props: MessageListProps) {
@@ -41,7 +43,9 @@ export function MessageList(props: MessageListProps) {
 
   const actions = useMemo<MessageRowActions>(
     () => ({
-      nameOf: (userId) => latest.current.users.find((u) => u.id === userId)?.displayName,
+      nameOf: (userId) =>
+        latest.current.users.find((u) => u.id === userId)?.displayName ??
+        latest.current.members?.find((m) => m.userId === userId)?.user?.displayName,
       select: (messageId, range) => {
         const { messages, setSelectedIds } = latest.current;
         const from = range ? messages.findIndex((m) => m.id === lastSelectedId.current) : -1;
@@ -69,6 +73,8 @@ export function MessageList(props: MessageListProps) {
       openMention: (userId) => latest.current.onOpenMention(userId),
       openProfile: (user) => latest.current.onOpenProfile(user),
       avatarFailed: (userId) => latest.current.onAvatarFailed(userId),
+      answerInvite: (inviteId, answer) => latest.current.onAnswerInvite(inviteId, answer),
+      openGame: (steamAppId) => latest.current.onOpenGame(steamAppId),
     }),
     [],
   );

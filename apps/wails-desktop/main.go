@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"context"
 	"embed"
 	"fmt"
@@ -97,7 +98,21 @@ func main() {
 	}
 }
 
+// toastShape is the height of a popup and how long it stays. An invite to a game has
+// buttons to press, and its reader may have to come out of a game first.
+func toastShape(target string) (int, time.Duration) {
+	var parsed struct {
+		Kind string `json:"kind"`
+	}
+	_ = json.Unmarshal([]byte(target), &parsed)
+	if parsed.Kind == "game-invite" {
+		return 150, 20 * time.Second
+	}
+	return 110, 5 * time.Second
+}
+
 func runToastInstance(title, body, target string) {
+	height, stay := toastShape(target)
 	app := NewApp()
 	app.isToastMode = true
 	app.toastTitle = title
@@ -107,7 +122,7 @@ func runToastInstance(title, body, target string) {
 	err := wails.Run(&options.App{
 		Title:            "Notification",
 		Width:            320,
-			Height:           110,
+			Height:           height,
 		DisableResize:    true,
 		Frameless:        true,
 		StartHidden:      true,
@@ -123,7 +138,8 @@ func runToastInstance(title, body, target string) {
 			if err == nil && len(screens) > 0 {
 				position := getSavedToastPosition()
 				x := screens[0].Size.Width - 340
-				y := screens[0].Size.Height - 150
+				bottom := screens[0].Size.Height - height - 40
+				y := bottom
 				switch position {
 				case "top-left":
 					x = 20
@@ -133,18 +149,17 @@ func runToastInstance(title, body, target string) {
 					y = 20
 				case "bottom-left":
 					x = 20
-					y = screens[0].Size.Height - 150
+					y = bottom
 				default: // bottom-right
 					x = screens[0].Size.Width - 340
-					y = screens[0].Size.Height - 150
+					y = bottom
 				}
 				runtime.WindowSetPosition(ctx, x, y)
 			}
 			runtime.WindowShow(ctx)
 
-			// Auto close after 5 seconds
 			go func() {
-				time.Sleep(5 * time.Second)
+				time.Sleep(stay)
 				runtime.Quit(ctx)
 			}()
 		},

@@ -612,7 +612,11 @@ func (a *App) ShowCustomToastWithTarget(title string, body string, target string
 		fmt.Println("Failed to start toast process:", err)
 		return a.ShowOSNotification(title, body) // fallback
 	}
-	// Do not wait for it, let it draw and die
+	// The popup leaves what was pressed in it in a file; the app looks there as soon as it is gone.
+	go func() {
+		_ = cmd.Wait()
+		runtime.EventsEmit(a.ctx, "toast:closed")
+	}()
 	return true
 }
 
@@ -1644,6 +1648,8 @@ type DetectedActivity struct {
 	Text    string `json:"text"`
 	Emoji   string `json:"emoji"`
 	Details string `json:"details"`
+	// SteamAppID is set when the game runs through Steam.
+	SteamAppID uint32 `json:"steamAppId,omitempty"`
 }
 
 var popularSteamAppIDs = map[uint32]string{
@@ -1725,29 +1731,9 @@ func parseManifestGameName(manifestPath string) string {
 }
 
 func getSteamGameNameFromManifests(steamPath string, appID uint32) string {
-	// 1. Check main steamapps
-	mainManifest := filepath.Join(steamPath, "steamapps", fmt.Sprintf("appmanifest_%d.acf", appID))
-	if name := parseManifestGameName(mainManifest); name != "" {
-		return name
-	}
-
-	// 2. Parse libraryfolders.vdf for extra library paths
-	vdfPath := filepath.Join(steamPath, "steamapps", "libraryfolders.vdf")
-	vdfData, err := os.ReadFile(vdfPath)
-	if err == nil {
-		lines := strings.Split(string(vdfData), "\n")
-		for _, line := range lines {
-			trimmed := strings.TrimSpace(line)
-			if strings.HasPrefix(strings.ToLower(trimmed), `"path"`) {
-				parts := strings.SplitN(trimmed, `"`, 5)
-				if len(parts) >= 4 {
-					libPath := strings.ReplaceAll(parts[3], `\\`, `\`)
-					manifest := filepath.Join(libPath, "steamapps", fmt.Sprintf("appmanifest_%d.acf", appID))
-					if name := parseManifestGameName(manifest); name != "" {
-						return name
-					}
-				}
-			}
+	for _, library := range steamLibraries(steamPath) {
+		if name := parseManifestGameName(filepath.Join(library, fmt.Sprintf("appmanifest_%d.acf", appID))); name != "" {
+			return name
 		}
 	}
 	return ""
@@ -1770,10 +1756,11 @@ func getSteamRunningGame() *DetectedActivity {
 	if err == nil && steamPath != "" {
 		if gameName := getSteamGameNameFromManifests(steamPath, uint32(appID)); gameName != "" {
 			return &DetectedActivity{
-				Name:    gameName,
-				Text:    fmt.Sprintf("%s o'ynamoqda", gameName),
-				Emoji:   "🎮",
-				Details: "Steam da",
+				Name:       gameName,
+				Text:       fmt.Sprintf("%s o'ynamoqda", gameName),
+				Emoji:      "🎮",
+				Details:    "Steam da",
+				SteamAppID: uint32(appID),
 			}
 		}
 	}
@@ -1781,18 +1768,20 @@ func getSteamRunningGame() *DetectedActivity {
 	// 2. Check built-in popular Steam games
 	if name, ok := popularSteamAppIDs[uint32(appID)]; ok {
 		return &DetectedActivity{
-			Name:    name,
-			Text:    fmt.Sprintf("%s o'ynamoqda", name),
-			Emoji:   "🎮",
-			Details: "Steam da",
+			Name:       name,
+			Text:       fmt.Sprintf("%s o'ynamoqda", name),
+			Emoji:      "🎮",
+			Details:    "Steam da",
+			SteamAppID: uint32(appID),
 		}
 	}
 
 	return &DetectedActivity{
-		Name:    fmt.Sprintf("Steam Game #%d", appID),
-		Text:    fmt.Sprintf("Steam o'yini o'ynamoqda (#%d)", appID),
-		Emoji:   "🎮",
-		Details: "Steam da",
+		Name:       fmt.Sprintf("Steam Game #%d", appID),
+		Text:       fmt.Sprintf("Steam o'yini o'ynamoqda (#%d)", appID),
+		Emoji:      "🎮",
+		Details:    "Steam da",
+		SteamAppID: uint32(appID),
 	}
 }
 

@@ -1,6 +1,6 @@
 import { memo, type CSSProperties, type ReactNode } from "react";
 import { Clock } from "iconsax-react";
-import type { GroupMessage, Message, PublicUser } from "../../types";
+import type { GameAnswer, GroupMessage, Message, PublicUser } from "../../types";
 import {
   avatarTint,
   clockTime,
@@ -9,6 +9,7 @@ import {
   hasUsableAvatar,
   normalizeFileUrl,
 } from "../../utils/formatters";
+import { GameInviteCard } from "./GameInviteCard";
 import { InlineKeyboard } from "./BotButtons";
 import { PhotoAlbum } from "./PhotoAlbum";
 import { ReadTicks, bubbleClass, renderMessage } from "../../utils/messageUtils";
@@ -31,6 +32,8 @@ export type MessageRowActions = {
   openMention: (userId: string) => void;
   openProfile: (user: PublicUser) => void;
   avatarFailed: (userId: string) => void;
+  answerInvite: (inviteId: string, answer: GameAnswer) => Promise<void>;
+  openGame: (steamAppId: number) => void;
 };
 
 type MessageRowProps = {
@@ -249,6 +252,16 @@ export const MessageRow = memo(function MessageRow({
           {isGroup && quote}
           {album ? (
             <PhotoAlbum photos={album} actions={actions} />
+          ) : message.gameInvite ? (
+            <GameInviteCard
+              invite={message.gameInvite}
+              senderId={message.senderId}
+              currentUserId={currentUserId}
+              isGroup={isGroup}
+              nameOf={actions.nameOf}
+              onAnswer={actions.answerInvite}
+              onOpenGame={actions.openGame}
+            />
           ) : (
             renderMessage(
               message as Message,

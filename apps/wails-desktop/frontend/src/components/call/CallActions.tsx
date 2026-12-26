@@ -1,4 +1,4 @@
-import { CallSlash, Call, Setting4, Flash, SidebarRight } from "iconsax-react";
+import { CallSlash, Call, Game, Setting4, Flash, SidebarRight } from "iconsax-react";
 import { MutableRefObject, Dispatch, SetStateAction, RefObject } from "react";
 import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
@@ -42,6 +42,7 @@ type CallActionsProps = {
   isMobileViewport: boolean;
   rightOpen: boolean;
   setRightOpen: (open: boolean) => void;
+  onInviteToGame: () => void;
 };
 
 export function CallActions({
@@ -81,6 +82,7 @@ export function CallActions({
   isMobileViewport,
   rightOpen,
   setRightOpen,
+  onInviteToGame,
 }: CallActionsProps) {
   return (
     <div className="call-actions">
@@ -97,6 +99,19 @@ export function CallActions({
             ? "web"
             : `v${activeUser.clientVersion || "?"}`}
         </span>
+      )}
+      {(chatMode === "group"
+        ? activeGroup
+        : activeUser && !activeUser.isBot && selectedUserId !== currentUser.id) && (
+        <button
+          type="button"
+          className="hdr-ic"
+          onClick={onInviteToGame}
+          title="O'yinga chaqirish"
+          aria-label="O'yinga chaqirish"
+        >
+          <Game size={20} color="currentColor" variant="Linear" />
+        </button>
       )}
       {!incomingCall &&
         callStatus === "idle" &&

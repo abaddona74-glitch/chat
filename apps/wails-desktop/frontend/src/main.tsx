@@ -11,7 +11,9 @@ import { TitleBar } from "./components/window/TitleBar";
 import { isWailsRuntime } from "./platform/bridge";
 import { reportCrash, watchCrashes } from "./lib/crashReport";
 import { followServer } from "./lib/serverAddress";
+import { ANSWERS } from "./lib/gameInvites";
 import type { NotificationLook } from "./lib/notificationTarget";
+import type { GameAnswer } from "./types";
 import { getInitialLetter } from "./utils/formatters";
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
@@ -82,6 +84,8 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
   const isIncomingCall = parsedTarget?.kind === "incoming-call";
   const callUserId = typeof parsedTarget?.userId === "string" ? parsedTarget.userId : undefined;
 
+  const inviteId = parsedTarget?.kind === "game-invite" ? String(parsedTarget.inviteId ?? "") : "";
+
   const look = parsedTarget?.look as NotificationLook | undefined;
 
   const openTargetAndQuit = () => {
@@ -103,9 +107,16 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
     Quit();
   };
 
+  /** The app answers without coming to the front: the person may be in a game. */
+  const answerInviteAndQuit = async (answer: GameAnswer) => {
+    const mainApp = (window as any)?.go?.main?.App;
+    await mainApp?.SetPendingNotificationTarget?.(JSON.stringify({ kind: "invite-answer", inviteId, answer }));
+    Quit();
+  };
+
   return (
     <div
-      className={`desktop-toast-window${isIncomingCall ? " call" : ""}`}
+      className={`desktop-toast-window${isIncomingCall ? " call" : ""}${inviteId ? " invite" : ""}`}
       role="button"
       tabIndex={0}
       title="Suhbatni ochish"
@@ -135,6 +146,21 @@ function ToastWindow({ title, body, target }: { title: string; body: string; tar
         {look?.sender && <div className="desktop-toast-sender">{look.sender}</div>}
         <div className="desktop-toast-body">{body || "Sizga bildirishnoma keldi"}</div>
       </div>
+      {inviteId && (
+        <div className="desktop-toast-answers" onClick={(event) => event.stopPropagation()}>
+          {ANSWERS.map(({ answer, label }) => (
+            <button
+              key={answer}
+              type="button"
+              className={answer === "YES" ? "yes" : undefined}
+              onClick={() => void answerInviteAndQuit(answer)}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {isIncomingCall && (
         <div className="desktop-toast-actions" onClick={(event) => event.stopPropagation()}>
           <button

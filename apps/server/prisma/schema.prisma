@@ -62,6 +62,7 @@ model User {
   botChats            BotChat[]          @relation("BotChatUser")
   pressedBotButtons   BotUpdate[]
   reactions           Reaction[]
+  gameInviteAnswers   GameInviteAnswer[]
 }
 
 enum FriendshipStatus {
@@ -149,6 +150,7 @@ model Message {
   viaBot              String?
   botUpdates          BotUpdate[]
   reactions           Reaction[]
+  gameInvite          GameInvite?
   sender              User        @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   recipient           User        @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
 
@@ -215,6 +217,7 @@ model GroupMessage {
   viaBot      String?
   botUpdates  BotUpdate[]
   reactions   Reaction[]
+  gameInvite  GameInvite?
   /// "Someone joined" and the like: shown as a note in the chat, not as anyone's message.
   isService   Boolean     @default(false)
 
@@ -236,6 +239,40 @@ model Reaction {
 
   @@unique([messageId, userId, emoji])
   @@unique([groupMessageId, userId, emoji])
+}
+
+/// "Shall we play?": belongs to a message of a direct chat or of a group, exactly one of the two.
+model GameInvite {
+  id             String             @id @default(cuid())
+  messageId      String?            @unique
+  groupMessageId String?            @unique
+  game           String
+  /// Set when the game can be started through Steam.
+  steamAppId     Int?
+  /// How many players are wanted, the sender included. Groups only.
+  slots          Int?
+  expiresAt      DateTime
+  message        Message?           @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  groupMessage   GroupMessage?      @relation(fields: [groupMessageId], references: [id], onDelete: Cascade)
+  answers        GameInviteAnswer[]
+}
+
+enum GameAnswer {
+  YES
+  SOON
+  NO
+}
+
+/// The sender of the invite has no row here: they are coming anyway.
+model GameInviteAnswer {
+  inviteId   String
+  userId     String
+  answer     GameAnswer
+  answeredAt DateTime   @default(now())
+  invite     GameInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([inviteId, userId])
 }
 
 model GroupMessageSeen {

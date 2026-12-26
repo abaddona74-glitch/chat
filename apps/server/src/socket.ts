@@ -10,6 +10,7 @@ import { canMessageUser } from "./routes/friends.js";
 import { whyCannotWrite } from "./lib/groups.js";
 import { pickInlineResult } from "./lib/botInline.js";
 import { notifyBot, notifyGroupBots } from "./lib/bots.js";
+import { answerGameInvite, sendGameInvite } from "./lib/gameInvites.js";
 import { isReactionEmoji, toggleReaction } from "./lib/reactions.js";
 
 const sendMessageSchema = z
@@ -744,7 +745,8 @@ export function registerSocketHandlers(io: Server) {
       }
 
       const message = await prisma.message.findUnique({
-        where: { id: payload.messageId }
+        where: { id: payload.messageId },
+        include: { gameInvite: { select: { id: true } } }
       });
 
       if (!message || message.senderId !== userId) {
@@ -759,6 +761,10 @@ export function registerSocketHandlers(io: Server) {
       }
       if (message.viaBot) {
         ack?.({ ok: false, error: "Bot orqali yuborilgan xabarni tahrirlab bo'lmaydi." });
+        return;
+      }
+      if (message.gameInvite) {
+        ack?.({ ok: false, error: "Taklifni tahrirlab bo'lmaydi." });
         return;
       }
 
@@ -892,6 +898,23 @@ export function registerSocketHandlers(io: Server) {
       });
     });
 
+    socket.on("game:invite", async (payload: unknown, ack?: AckFn) => {
+      try {
+        ack?.(await sendGameInvite(io, userId, payload));
+      } catch (error) {
+        console.error("[game:invite]", error);
+        ack?.({ ok: false, error: "Taklif yuborilmadi." });
+      }
+    });
+
+    socket.on("game:invite:answer", async (payload: unknown, ack?: AckFn) => {
+      try {
+        ack?.(await answerGameInvite(io, userId, payload));
+      } catch (error) {
+        console.error("[game:invite:answer]", error);
+        ack?.({ ok: false, error: "Javob yuborilmadi." });
+      }
+    });
 
     socket.on("call:offer", async (payload: { recipientId: string; sdp: CallSDP; isUpdateResume?: boolean }) => {
       if (!payload?.recipientId || !payload?.sdp) {
@@ -1306,7 +1329,8 @@ export function registerSocketHandlers(io: Server) {
       }
 
       const message = await prisma.groupMessage.findUnique({
-        where: { id: payload.messageId }
+        where: { id: payload.messageId },
+        include: { gameInvite: { select: { id: true } } }
       });
 
       if (!message || message.senderId !== userId) {
@@ -1321,6 +1345,10 @@ export function registerSocketHandlers(io: Server) {
       }
       if (message.viaBot) {
         ack?.({ ok: false, error: "Bot orqali yuborilgan xabarni tahrirlab bo'lmaydi." });
+        return;
+      }
+      if (message.gameInvite) {
+        ack?.({ ok: false, error: "Taklifni tahrirlab bo'lmaydi." });
         return;
       }
 

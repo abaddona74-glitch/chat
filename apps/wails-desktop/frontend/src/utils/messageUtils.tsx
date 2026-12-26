@@ -70,6 +70,7 @@ export function parseCallLogMessage(text?: string | null): CallLogInfo | null {
 
 /** Bubble class: calls and photos have their own look. */
 export function bubbleClass(message: Message): string {
+  if (message.gameInvite) return "bubble is-invite";
   if (message.type === "TEXT") {
     const call = parseCallLogMessage(message.text);
     return call ? `bubble is-call${call.isMissed ? " missed" : ""}` : "bubble";

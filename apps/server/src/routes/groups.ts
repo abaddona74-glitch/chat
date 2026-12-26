@@ -6,6 +6,7 @@ import { notifyBotMemberships, notifyGroupBots, notifyGroupChange } from "../lib
 import { groupInclude, groupMessageExtras, removeFromGroup, setMuted, whyCannotWrite } from "../lib/groups.js";
 import { lastMessageSelect, trimPreview } from "../lib/lastMessages.js";
 import { prisma } from "../lib/prisma.js";
+import { gameInviteSelect } from "../lib/gameInvites.js";
 import { reactionSelect } from "../lib/reactions.js";
 import { unreadByGroup } from "../lib/unread.js";
 import { authRequired } from "../middleware/auth.js";
@@ -524,6 +525,7 @@ export function createGroupsRouter(io: Server) {
       where: { groupId },
       include: {
         reactions: reactionSelect,
+        gameInvite: gameInviteSelect,
         replyTo: {
           select: {
             id: true,
@@ -665,7 +667,8 @@ export function createGroupsRouter(io: Server) {
     }
 
     const message = await prisma.groupMessage.findUnique({
-      where: { id }
+      where: { id },
+      include: { gameInvite: { select: { id: true } } }
     });
 
     if (!message || message.groupId !== groupId || message.senderId !== me.id) {
@@ -678,6 +681,9 @@ export function createGroupsRouter(io: Server) {
     }
     if (message.viaBot) {
       return res.status(400).json({ message: "Bot orqali yuborilgan xabarni tahrirlab bo'lmaydi." });
+    }
+    if (message.gameInvite) {
+      return res.status(400).json({ message: "Taklifni tahrirlab bo'lmaydi." });
     }
 
     const refusal = await whyCannotWrite(groupId, me.id);

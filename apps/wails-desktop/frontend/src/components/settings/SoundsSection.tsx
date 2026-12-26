@@ -34,6 +34,7 @@ const CALL_SOUNDS: [SoundId, string][] = [
 const MESSAGE_SOUNDS: [SoundId, string][] = [
   ["send", "Xabar yuborildi"],
   ["receive", "Yangi xabar keldi"],
+  ["invite", "O'yinga taklif keldi"],
 ];
 
 type UploadFile = (file: File) => Promise<UploadResponse>;

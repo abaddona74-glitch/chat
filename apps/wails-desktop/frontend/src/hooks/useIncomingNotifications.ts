@@ -115,7 +115,7 @@ export function useIncomingNotifications({
         const now = Date.now();
         if (now - lastDesktopNotifSoundAtRef.current > 900) {
           lastDesktopNotifSoundAtRef.current = now;
-          playSound("receive");
+          playSound(target?.kind === "game-invite" ? "invite" : "receive");
         }
         const plainBody = look?.sender ? `${look.sender}: ${body}` : body;
         ShowCustomToast(heading, body, target && { ...target, look }).catch(() => {

@@ -1,0 +1,204 @@
+/* ═══ GAME INVITES: the card in the chat, the banner over the app, the dialog ═══ */
+.game-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(290px, 100%);
+  padding: 4px 2px 0;
+}
+.game-invite-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.game-invite-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.game-invite-head > div {
+  min-width: 0;
+}
+.game-invite-head strong,
+.game-invite-head div > span {
+  display: block;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.game-invite-head strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.game-invite-people {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.game-invite-people b {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* On one line with the time of the message. */
+.game-invite-time {
+  font-size: 12px;
+  line-height: 16px;
+  color: color-mix(in srgb, currentColor 88%, transparent);
+}
+
+.layout .message .bubble.is-invite time {
+  margin-top: -16px;
+}
+
+.invite-answers {
+  display: flex;
+  gap: 6px;
+}
+.invite-answer,
+.game-invite-open {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.invite-answer:hover:not(:disabled),
+.game-invite-open:hover {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+.invite-answer:focus-visible,
+.game-invite-open:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.invite-answer:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+/* Before an answer the "yes" stands out; after it, the one that was given. */
+.invite-answers:not(:has([aria-pressed="true"])) .invite-answer.yes:not(:disabled),
+.invite-answers .invite-answer[aria-pressed="true"]:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.invite-answers:not(:has([aria-pressed="true"])) .invite-answer.yes:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+
+/* Banner */
+.invite-banner {
+  position: fixed;
+  top: calc(var(--titlebar-h) + 10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(400px, calc(100vw - 16px));
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.4);
+  translate: -50% 0;
+  animation: inviteBannerIn 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes inviteBannerIn {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .invite-banner {
+    animation: none;
+  }
+}
+.invite-banner-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.invite-banner-chat {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 10px;
+  color: inherit;
+  text-align: left;
+}
+.invite-banner .pick-name > span {
+  white-space: normal;
+  line-height: 1.3;
+}
+.invite-banner-chat:focus-visible,
+.invite-banner-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.invite-banner-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.invite-banner-close:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+/* Dialog */
+.pick-avatar.game-avatar {
+  border-radius: 11px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.team-size {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.team-size > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.team-size button {
+  min-width: 36px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  background: var(--panel-hover);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.team-size button[aria-checked="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.team-size button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

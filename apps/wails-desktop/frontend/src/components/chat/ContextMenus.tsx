@@ -465,6 +465,7 @@ export function MessageContextMenu({
           msgContextMenu.message.senderId === currentUserId &&
           msgContextMenu.message.type === "TEXT" &&
           !msgContextMenu.message.viaBot &&
+          !msgContextMenu.message.gameInvite &&
           Date.now() - new Date(msgContextMenu.message.createdAt).getTime() < 48 * 3600 * 1000 && (
             <button
               onClick={() => {

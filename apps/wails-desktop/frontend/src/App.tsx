@@ -32,6 +32,7 @@ import { useAcceptCall } from "./hooks/useAcceptCall";
 import { useStartCall } from "./hooks/useStartCall";
 import { useScheduledMessage } from "./hooks/useScheduledMessage";
 import { useBotChat } from "./hooks/useBotChat";
+import { useGameInvites } from "./hooks/useGameInvites";
 import { useSendMessage } from "./hooks/useSendMessage";
 import { useVoiceMessageSender } from "./hooks/useVoiceMessageSender";
 import { useOutbox } from "./hooks/useOutbox";
@@ -120,7 +121,7 @@ import { AutoAnswerModal } from "./components/modals/AutoAnswerModal";
 // @ts-ignore
 import {
   HideCallNotif, CheckForUpdate, GetAppVersionInfo, RestoreNormalWindow, EventsOn,
-  EventsOff, ConsumePendingNotificationTarget,
+  EventsOff, ConsumePendingNotificationTarget, OpenSteamGame,
   GetZeroTierNetworks, SaveMonitorAuth,
   ClearMonitorAuth,
   isWailsRuntime,
@@ -136,6 +137,8 @@ import { EditGroupModal } from "./components/modals/EditGroupModal";
 import { AddMembersModal } from "./components/modals/AddMembersModal";
 import { MyProfileModal } from "./components/modals/MyProfileModal";
 import { ForwardModal } from "./components/modals/ForwardModal";
+import { GameInviteDialog } from "./components/modals/GameInviteDialog";
+import { GameInviteBanner } from "./components/chat/GameInviteBanner";
 import { ScheduleModal } from "./components/modals/ScheduleModal";
 import { AddFriendModal } from "./components/modals/AddFriendModal";
 import { AuthScreen } from "./components/auth/AuthScreen";
@@ -1400,12 +1403,31 @@ function App() {
     fetchGroupMessages,
   });
 
+  const {
+    waiting: waitingInvites,
+    setOpenChat: setOpenInviteChat,
+    dismissInvite,
+    sendInvite,
+    answerInvite,
+    announceInvite,
+    attachInviteHandlers,
+  } = useGameInvites({
+    socketRef,
+    currentUserIdRef,
+    users,
+    groups,
+    setMessages,
+    setGroupMessages,
+    notifyIncoming,
+  });
+  const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
+
   useEffect(() => {
     if (!isWails) {
       return;
     }
 
-    const timer = window.setInterval(() => {
+    const takePopupChoice = () => {
       void ConsumePendingNotificationTarget().then((raw) => {
         if (!raw) {
           return;
@@ -1419,17 +1441,25 @@ function App() {
             pendingCallActionHandlerRef.current(action, userId);
             return;
           }
+          if (parsed?.kind === "invite-answer") {
+            void answerInvite(parsed.inviteId, parsed.answer);
+            return;
+          }
           openNotificationTarget(readNotificationTarget(parsed));
         } catch {
           // Ignore malformed target payload and continue polling.
         }
       });
-    }, 750);
+    };
+    const timer = window.setInterval(takePopupChoice, 750);
+    // Timers of a window in the tray or behind a game are slowed down; this event isn't.
+    EventsOn("toast:closed", takePopupChoice);
 
     return () => {
       window.clearInterval(timer);
+      EventsOff("toast:closed");
     };
-  }, [isWails, openNotificationTarget]);
+  }, [isWails, openNotificationTarget, answerInvite]);
 
   const stopCall = useCallback(
     (keepRemoteState = false, keepPersistentState = false) => {
@@ -1803,6 +1833,7 @@ function App() {
     setUnreadCounts,
     setMentionCounts,
     notifyIncoming,
+    announceInvite,
     setGroupTypingUserId,
     setGroupActiveCallUsers,
     callStatusRef,
@@ -1964,6 +1995,7 @@ function App() {
     setUnreadCounts,
     setMentionCounts,
     notifyIncoming,
+    announceInvite,
     isAppActiveRef,
     isMobileChatOpenRef,
     setMessageReactions,
@@ -2205,6 +2237,7 @@ function App() {
         attachChatHandlers(socket);
         attachCallHandlers(socket);
         attachGroupHandlers(socket);
+        attachInviteHandlers(socket);
       } catch (error: any) {
         if (cancelled) return;
         const status = error?.response?.status;
@@ -2236,6 +2269,7 @@ function App() {
     attachCallHandlers,
     attachChatHandlers,
     attachGroupHandlers,
+    attachInviteHandlers,
     clearSession,
     fetchMe,
     fetchGroups,
@@ -2295,6 +2329,13 @@ function App() {
     window.setTimeout(() => el.classList.remove("msg-highlighted"), 2000);
   };
   const chatKeyRef = useRef(chatKey);
+  // Invites of the chat on the screen are seen there, not in the banner.
+  const visibleChatId =
+    isMobileViewport && !isMobileChatOpen ? "" : chatMode === "user" ? selectedUserId : selectedGroupId;
+  useEffect(() => setOpenInviteChat(visibleChatId), [visibleChatId]);
+  const openInvitedGame = useCallback(async (steamAppId: number) => {
+    if (!(await OpenSteamGame(steamAppId))) toast.error("Bu kompyuterda Steam topilmadi");
+  }, []);
   chatKeyRef.current = chatKey;
 
   const { foundMessages, isSearchingMessages } = useMessageSearch(chatSearch);
@@ -2964,6 +3005,7 @@ function App() {
     );
   }
 
+  const topInvite = waitingInvites.at(-1);
   const isChatOpen =
     chatMode === "user" ? Boolean(activeUser) || selectedUserId === currentUser.id : Boolean(activeGroup);
   const hasPanelTarget =
@@ -3005,6 +3047,16 @@ function App() {
             />
           );
         })()}
+
+      {callStatus !== "ringing" && topInvite && (
+        <GameInviteBanner
+          key={topInvite.messageId}
+          waiting={topInvite}
+          onAnswer={(answer) => answerInvite(topInvite.invite.id, answer)}
+          onOpen={() => openNotificationTarget(topInvite.target)}
+          onDismiss={() => dismissInvite(topInvite.messageId)}
+        />
+      )}
 
       {/* ── BURGER MENU OVERLAY (Settings/Night Mode/etc) ── */}
       <BurgerMenu
@@ -3412,6 +3464,7 @@ function App() {
             isMobileViewport={isMobileViewport}
             rightOpen={rightOpen}
             setRightOpen={setRightOpen}
+            onInviteToGame={() => setIsInviteDialogOpen(true)}
           />
           {showDeviceSettings && (
             <AudioSettingsPanel
@@ -3473,6 +3526,8 @@ function App() {
                   onOpenMention={handleMentionClick}
                   onOpenProfile={setProfileViewUser}
                   onAvatarFailed={markAvatarBroken}
+                  onAnswerInvite={answerInvite}
+                  onOpenGame={openInvitedGame}
                 />
               )}
               {isChatOpen &&
@@ -3520,6 +3575,8 @@ function App() {
                   onOpenMention={handleMentionClick}
                   onOpenProfile={setProfileViewUser}
                   onAvatarFailed={markAvatarBroken}
+                  onAnswerInvite={answerInvite}
+                  onOpenGame={openInvitedGame}
                 />
               )}
               {groupTypingUserId && (
@@ -3577,6 +3634,24 @@ function App() {
               )
             }
             setDeleteModalState={setDeleteModalState}
+          />
+        )}
+
+        {isInviteDialogOpen && isChatOpen && (
+          <GameInviteDialog
+            memberCount={
+              chatMode === "group"
+                ? (activeGroup?.members?.filter((member) => !member.user?.isBot).length ?? activeGroup?._count?.members)
+                : undefined
+            }
+            onSend={(game, slots) =>
+              sendInvite(
+                chatMode === "group" ? { groupId: selectedGroupId } : { recipientId: selectedUserId },
+                game,
+                slots,
+              )
+            }
+            onClose={() => setIsInviteDialogOpen(false)}
           />
         )}
 

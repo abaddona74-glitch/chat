@@ -124,6 +124,9 @@ export function YouTubeStage({
       if (typeof info.duration === "number" && info.duration > 0) {
         onState({ duration: info.duration });
       }
+      if (typeof info.videoLoadedFraction === "number") {
+        onState({ buffered: info.videoLoadedFraction });
+      }
       if (typeof info.playerState === "number") {
         if (info.playerState !== playerState.current) overlayShown();
         playerState.current = info.playerState;

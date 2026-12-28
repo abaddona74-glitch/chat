@@ -24,12 +24,15 @@ export function formatClock(seconds: number) {
 /** Thin 0–1 slider used for both seeking and volume. */
 export function RangeBar({
   value,
+  buffered,
   onChange,
   label,
   className = "",
   disabled,
 }: {
   value: number;
+  /** 0–1, how far the media has loaded; drawn in a second colour. */
+  buffered?: number;
   onChange: (value: number) => void;
   label: string;
   className?: string;
@@ -46,7 +49,7 @@ export function RangeBar({
       value={v}
       disabled={disabled}
       aria-label={label}
-      style={{ "--p": `${v * 100}%` } as CSSProperties}
+      style={{ "--p": `${v * 100}%`, "--b": `${(buffered || 0) * 100}%` } as CSSProperties}
       onChange={(e) => onChange(parseFloat(e.target.value))}
     />
   );

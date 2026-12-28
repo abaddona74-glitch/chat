@@ -26,7 +26,8 @@
   background: linear-gradient(
     to right,
     var(--mp-fill) var(--p, 0%),
-    rgba(255, 255, 255, 0.24) var(--p, 0%)
+    rgba(255, 255, 255, 0.55) var(--p, 0%) var(--b, 0%),
+    rgba(255, 255, 255, 0.24) var(--b, 0%)
   );
 }
 .mp-range::-webkit-slider-thumb {

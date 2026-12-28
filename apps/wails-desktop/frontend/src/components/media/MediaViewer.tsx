@@ -39,6 +39,8 @@ export type StageState = {
   loading: boolean;
   currentTime: number;
   duration: number;
+  /** 0–1, how far the video has loaded without a gap from the current position. */
+  buffered: number;
   ratio: number;
   error: string | null;
   /** The embed shows its own controls, so ours are hidden. */
@@ -64,6 +66,19 @@ export type StageProps<M> = {
   volume: number;
   onState: (patch: Partial<StageState>) => void;
 };
+
+/** After a seek there are several loaded pieces; the one being played is what counts. */
+function bufferedFraction(v: HTMLVideoElement) {
+  const { buffered, currentTime, duration } = v;
+  if (!Number.isFinite(duration) || duration <= 0) return 0;
+  for (let i = 0; i < buffered.length; i++) {
+    // Loaded pieces can start a little after the exact position asked for.
+    if (buffered.start(i) <= currentTime + 0.1 && currentTime <= buffered.end(i)) {
+      return buffered.end(i) / duration;
+    }
+  }
+  return 0;
+}
 
 function VideoStage({
   media,
@@ -121,7 +136,11 @@ function VideoStage({
         if (v.videoWidth && v.videoHeight) onState({ ratio: v.videoWidth / v.videoHeight });
       }}
       onDurationChange={(e) => onState({ duration: e.currentTarget.duration })}
-      onTimeUpdate={(e) => onState({ currentTime: e.currentTarget.currentTime })}
+      onTimeUpdate={(e) => {
+        const v = e.currentTarget;
+        onState({ currentTime: v.currentTime, buffered: bufferedFraction(v) });
+      }}
+      onProgress={(e) => onState({ buffered: bufferedFraction(e.currentTarget) })}
       onPlay={() => onState({ playing: true })}
       onPause={() => onState({ playing: false })}
       onWaiting={() => onState({ loading: true })}
@@ -142,6 +161,7 @@ function Viewer({ media }: { media: ViewerMedia }) {
     loading: true,
     currentTime: 0,
     duration: 0,
+    buffered: 0,
     ratio: media.ratio ?? 16 / 9,
     error: null,
     native: false,
@@ -509,6 +529,7 @@ function Viewer({ media }: { media: ViewerMedia }) {
             <RangeBar
               label="Vaqtni surish"
               value={known ? state.currentTime / state.duration : 0}
+              buffered={state.buffered}
               disabled={!known}
               onChange={(r) => seek(r * state.duration)}
             />

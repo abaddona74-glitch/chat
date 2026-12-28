@@ -42,7 +42,7 @@ import { useChatSocketHandlers } from "./hooks/useChatSocketHandlers";
 import { useCallSocketHandlers } from "./hooks/useCallSocketHandlers";
 import { usePeerConnection } from "./hooks/usePeerConnection";
 import { useCallMicStream } from "./hooks/useCallMicStream";
-import { useIncomingNotifications } from "./hooks/useIncomingNotifications";
+import { useIncomingNotifications, type MessageToShow } from "./hooks/useIncomingNotifications";
 import { useChatData } from "./hooks/useChatData";
 import { useReadReceipts } from "./hooks/useReadReceipts";
 import { useVoiceActivity } from "./hooks/useVoiceActivity";
@@ -324,6 +324,7 @@ function App() {
   };
 
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [messageToShow, setMessageToShow] = useState<MessageToShow | null>(null);
 
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState<Set<string>>(
@@ -1426,6 +1427,8 @@ function App() {
     fetchMessages,
     selectedGroupIdRef,
     fetchGroupMessages,
+    setLightboxUrl,
+    setMessageToShow,
   });
 
   const {
@@ -2373,7 +2376,6 @@ function App() {
   chatKeyRef.current = chatKey;
 
   const { foundMessages, isSearchingMessages } = useMessageSearch(chatSearch);
-  const messageToShowRef = useRef<{ chatKey: string; id: string } | null>(null);
   const openFoundMessage = (found: FoundMessage) => {
     const isUser = found.chatMode === "user";
     const key = `${found.chatMode}:${found.chatId}`;
@@ -2384,19 +2386,24 @@ function App() {
       scrollToMessage(found.id);
       return;
     }
-    messageToShowRef.current = { chatKey: key, id: found.id };
+    setMessageToShow({ chatKey: key, id: found.id });
     setChatMode(found.chatMode);
     setSelectedUserId(isUser ? found.chatId : "");
     setSelectedGroupId(isUser ? "" : found.chatId);
   };
   useEffect(() => {
-    const wanted = messageToShowRef.current;
-    const shown: { id: string }[] = chatMode === "user" ? messages : groupMessages;
-    if (!wanted || wanted.chatKey !== chatKey || shown.length === 0) return;
-    messageToShowRef.current = null;
+    if (messageToShow?.chatKey !== chatKey) return;
+    // Right after a switch the messages of the previous chat are still here.
+    const isLoaded =
+      chatMode === "user"
+        ? !isLoadingMessages &&
+          messages.some((m) => (m.senderId === currentUser?.id ? m.recipientId : m.senderId) === selectedUserId)
+        : !isLoadingGroupMessages && groupMessages.some((m) => m.groupId === selectedGroupId);
+    if (!isLoaded) return;
+    setMessageToShow(null);
     // After the chat has gone to its end.
-    window.setTimeout(() => scrollToMessage(wanted.id), 50);
-  }, [messages, groupMessages, chatMode, chatKey]);
+    window.setTimeout(() => scrollToMessage(messageToShow.id), 50);
+  }, [messageToShow, messages, groupMessages, isLoadingMessages, isLoadingGroupMessages, chatMode, chatKey]);
 
   useEffect(() => {
     if (!selectedUserId || !token || chatMode !== "user") {

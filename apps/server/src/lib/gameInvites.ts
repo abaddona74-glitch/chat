@@ -99,7 +99,7 @@ export async function sendGameInvite(io: Server, senderId: string, raw: unknown)
         title: sender.displayName,
         body: buildPushPreview(message),
         avatarUrl: sender.avatarUrl,
-        data: { kind: "message", senderId }
+        data: { kind: "message", senderId, messageId: message.id }
       });
     }
     return { ok: true, message };
@@ -131,7 +131,7 @@ export async function sendGameInvite(io: Server, senderId: string, raw: unknown)
           title: group.name,
           body: buildPushPreview(message, sender.displayName),
           avatarUrl: group.avatarUrl,
-          data: { kind: "group-message", groupId: groupId!, senderId }
+          data: { kind: "group-message", groupId: groupId!, senderId, messageId: message.id }
         })
       )
   );
@@ -205,8 +205,8 @@ export async function answerGameInvite(io: Server, userId: string, raw: unknown)
       body: `${invite.game}: ${answer === GameAnswer.YES ? "ha, o'ynayman" : "keyinroq o'ynayman"}`,
       avatarUrl: person.avatarUrl,
       data: group
-        ? { kind: "group-message", groupId: group.groupId, senderId: userId }
-        : { kind: "message", senderId: userId }
+        ? { kind: "group-message", groupId: group.groupId, senderId: userId, messageId: message.id }
+        : { kind: "message", senderId: userId, messageId: message.id }
     });
   }
   return { ok: true, invite };

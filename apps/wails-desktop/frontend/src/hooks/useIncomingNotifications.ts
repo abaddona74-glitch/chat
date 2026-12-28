@@ -4,6 +4,10 @@ import { ShowCustomToast, ShowOSNotification, isNativeMobileRuntime } from "../p
 import { ChatMode, Group, MobileBottomTab, PublicUser } from "../types";
 import { avatarTint, hasUsableAvatar, normalizeFileUrl } from "../utils/formatters";
 import { playSound } from "../lib/sounds";
+import { closeMediaViewer } from "../components/media/mediaViewerStore";
+
+/** A message to scroll to when its chat ("user:id" or "group:id") is on the screen. */
+export type MessageToShow = { chatKey: string; id: string };
 
 type IncomingNotificationsOptions = {
   isWails: boolean;
@@ -23,6 +27,8 @@ type IncomingNotificationsOptions = {
   fetchMessages: (otherUserId: string) => Promise<void>;
   selectedGroupIdRef: MutableRefObject<string>;
   fetchGroupMessages: (groupId: string) => Promise<void>;
+  setLightboxUrl: Dispatch<SetStateAction<string | null>>;
+  setMessageToShow: Dispatch<SetStateAction<MessageToShow | null>>;
 };
 
 /** Shows message notifications and opens the chat they point to. */
@@ -44,6 +50,8 @@ export function useIncomingNotifications({
   fetchMessages,
   selectedGroupIdRef,
   fetchGroupMessages,
+  setLightboxUrl,
+  setMessageToShow,
 }: IncomingNotificationsOptions) {
   const lastDesktopNotifSoundAtRef = useRef(0);
   const chatsRef = useRef({ users, groups });
@@ -51,24 +59,31 @@ export function useIncomingNotifications({
 
   const openNotificationTarget = useCallback(
     (target?: NotificationTarget) => {
-      if (target?.chatMode === "user") {
-        setChatMode("user");
-        setSelectedUserId(target.userId);
-        setSelectedGroupId("");
-        setMobileBottomTab("chats");
-        if (isMobileViewport) setIsMobileChatOpen(true);
-        return;
-      }
+      if (!target) return;
+      // A video or photo on the whole window would hide the chat.
+      closeMediaViewer();
+      setLightboxUrl(null);
 
-      if (target?.chatMode === "group") {
-        setChatMode("group");
-        setSelectedGroupId(target.groupId);
-        setSelectedUserId("");
-        setMobileBottomTab("chats");
-        if (isMobileViewport) setIsMobileChatOpen(true);
+      const isUser = target.chatMode === "user";
+      const chatId = isUser ? target.userId : target.groupId;
+      const wasOpen = (isUser ? selectedUserIdRef : selectedGroupIdRef).current === chatId;
+      setChatMode(target.chatMode);
+      setSelectedUserId(isUser ? chatId : "");
+      setSelectedGroupId(isUser ? "" : chatId);
+      setMobileBottomTab("chats");
+      if (isMobileViewport) setIsMobileChatOpen(true);
+
+      const { messageId } = target;
+      if (!messageId) return;
+      const show = () => setMessageToShow({ chatKey: `${target.chatMode}:${chatId}`, id: messageId });
+      if (wasOpen && !document.getElementById(`msg-${messageId}`)) {
+        // It came while the phone kept the app asleep, so the open chat doesn't have it yet.
+        void (isUser ? fetchMessages : fetchGroupMessages)(chatId).catch(() => undefined).then(show);
+      } else {
+        show();
       }
     },
-    [isMobileViewport],
+    [isMobileViewport, fetchMessages, fetchGroupMessages],
   );
 
   const syncActiveChatSnapshot = useCallback(() => {

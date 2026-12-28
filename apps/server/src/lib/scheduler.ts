@@ -125,6 +125,7 @@ export function startMessageScheduler(io: Server) {
                     kind: "group-message",
                     groupId: item.groupId,
                     senderId: item.senderId,
+                    messageId: message.id,
                   },
                 }).catch(() => undefined);
               }
@@ -228,6 +229,7 @@ export function startMessageScheduler(io: Server) {
                 data: {
                   kind: "message",
                   senderId: item.senderId,
+                  messageId: message.id,
                 },
               }).catch(() => undefined);
             }

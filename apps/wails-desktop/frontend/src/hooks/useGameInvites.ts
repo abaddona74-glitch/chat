@@ -153,8 +153,8 @@ export function useGameInvites(options: GameInvitesOptions) {
     const invite = message.gameInvite!;
     const groupId = "groupId" in message ? message.groupId : null;
     const target: NotificationTarget = groupId
-      ? { chatMode: "group", groupId }
-      : { chatMode: "user", userId: message.senderId };
+      ? { chatMode: "group", groupId, messageId: message.id }
+      : { chatMode: "user", userId: message.senderId, messageId: message.id };
     const sender = users.find((u) => u.id === message.senderId);
     const senderName = sender?.displayName ?? ("sender" in message ? message.sender?.displayName : undefined) ?? "Do'stingiz";
 
@@ -202,8 +202,8 @@ export function useGameInvites(options: GameInvitesOptions) {
         groups.find((g) => g.id === groupId)?.members?.find((m) => m.userId === answeredBy)?.user?.displayName ??
         "Do'stingiz";
       const target: NotificationTarget = groupId
-        ? { chatMode: "group", groupId }
-        : { chatMode: "user", userId: answeredBy };
+        ? { chatMode: "group", groupId, messageId }
+        : { chatMode: "user", userId: answeredBy, messageId };
       if (!isWindowInFront()) {
         void notifyIncoming(name, `${invite.game}: ${ANSWER_ABOUT[answer]}`, target, groupId ? name : undefined);
         return;

@@ -6,6 +6,7 @@ interface ChatNotificationPlugin {
     body: string;
     chatMode?: "user" | "group";
     chatId?: string;
+    messageId?: string;
     avatarUrl?: string;
   }): Promise<void>;
   addListener(eventName: "open", listener: (target: unknown) => void): Promise<PluginListenerHandle>;

@@ -80,6 +80,7 @@ public class ChatMessagingService extends MessagingService {
                         data.get("body"),
                         group ? "group" : "user",
                         data.get(group ? "groupId" : "senderId"),
+                        data.get("messageId"),
                         data.get("avatar"));
             }
             return;

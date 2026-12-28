@@ -169,7 +169,7 @@ export function useGroupSocketHandlers({
           await notifyIncoming(
             senderName,
             body,
-            { chatMode: "group", groupId: message.groupId },
+            { chatMode: "group", groupId: message.groupId, messageId: message.id },
             message.sender?.displayName,
           );
         }

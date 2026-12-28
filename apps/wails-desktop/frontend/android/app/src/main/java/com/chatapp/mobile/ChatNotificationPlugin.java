@@ -41,8 +41,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Message notifications with the chat's photo, or its first letter on the app's colour.
  *
- * JS: ChatNotification.show({ title, body, chatMode, chatId, avatarUrl }),
- *     addListener("open", ({ chatMode, userId | groupId }) => ...) when one is tapped.
+ * JS: ChatNotification.show({ title, body, chatMode, chatId, messageId, avatarUrl }),
+ *     addListener("open", ({ chatMode, userId | groupId, messageId }) => ...) when one is tapped.
  */
 @CapacitorPlugin(name = "ChatNotification")
 public class ChatNotificationPlugin extends Plugin {
@@ -82,13 +82,15 @@ public class ChatNotificationPlugin extends Plugin {
         String body = call.getString("body", "");
         String chatMode = call.getString("chatMode");
         String chatId = call.getString("chatId");
+        String messageId = call.getString("messageId");
         String avatarUrl = call.getString("avatarUrl");
-        queue.execute(() -> showMessage(ctx, title, body, chatMode, chatId, avatarUrl));
+        queue.execute(() -> showMessage(ctx, title, body, chatMode, chatId, messageId, avatarUrl));
         call.resolve();
     }
 
     /** Loads the photo, so it must not run on the main thread. */
-    static void showMessage(Context ctx, String title, String body, String chatMode, String chatId, String avatarUrl) {
+    static void showMessage(
+            Context ctx, String title, String body, String chatMode, String chatId, String messageId, String avatarUrl) {
         if (Build.VERSION.SDK_INT >= 33
                 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
@@ -100,6 +102,7 @@ public class ChatNotificationPlugin extends Plugin {
                 .setAction(ACTION_OPEN_CHAT)
                 .putExtra("chatMode", chatMode)
                 .putExtra("chatId", chatId)
+                .putExtra("messageId", messageId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openIntent = PendingIntent.getActivity(
                 ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -127,6 +130,7 @@ public class ChatNotificationPlugin extends Plugin {
         JSObject target = new JSObject();
         target.put("chatMode", chatMode);
         target.put("group".equals(chatMode) ? "groupId" : "userId", intent.getStringExtra("chatId"));
+        target.put("messageId", intent.getStringExtra("messageId"));
         // Consume, so that a re-created screen does not open the chat again.
         intent.setAction(Intent.ACTION_MAIN);
         // Retain until JS registers its listener (cold start from the notification).

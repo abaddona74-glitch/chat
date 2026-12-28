@@ -64,7 +64,7 @@ export async function forwardMessages(io: Server, senderId: string, originals: O
         title: sender?.displayName ?? "Yangi xabar",
         body: buildPushPreview(sent[0]) + more,
         avatarUrl: sender?.avatarUrl,
-        data: { kind: "message", senderId }
+        data: { kind: "message", senderId, messageId: sent[0].id }
       });
     }
     return sent;
@@ -93,7 +93,7 @@ export async function forwardMessages(io: Server, senderId: string, originals: O
       title: group.name,
       body: buildPushPreview(sent[0], sender?.displayName) + more,
       avatarUrl: group.avatarUrl,
-      data: { kind: "group-message", groupId, senderId }
+      data: { kind: "group-message", groupId, senderId, messageId: sent[0].id }
     });
   }
   return sent;

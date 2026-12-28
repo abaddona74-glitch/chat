@@ -252,6 +252,7 @@ export function createMessagesRouter(io: Server) {
         data: {
           kind: "message",
           senderId: me.id,
+          messageId: message.id,
         },
       });
     }

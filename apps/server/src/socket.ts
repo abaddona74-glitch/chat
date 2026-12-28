@@ -730,6 +730,7 @@ export function registerSocketHandlers(io: Server) {
           data: {
             kind: "message",
             senderId: userId,
+            messageId: message.id,
           },
         });
       }
@@ -1305,6 +1306,7 @@ export function registerSocketHandlers(io: Server) {
               kind: "group-message",
               groupId: payload.groupId,
               senderId: userId,
+              messageId: message.id,
             },
           });
         }

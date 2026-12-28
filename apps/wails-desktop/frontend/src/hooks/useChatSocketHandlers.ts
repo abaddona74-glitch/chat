@@ -307,6 +307,7 @@ export function useChatSocketHandlers({
           await notifyIncoming(senderName, body, {
             chatMode: "user",
             userId: message.senderId,
+            messageId: message.id,
           });
         }
       });

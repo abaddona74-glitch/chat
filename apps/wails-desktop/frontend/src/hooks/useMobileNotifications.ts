@@ -204,6 +204,7 @@ export function useMobileNotifications({
           body,
           chatMode: target?.chatMode,
           chatId: target?.chatMode === "group" ? target.groupId : target?.userId,
+          messageId: target?.messageId,
           avatarUrl,
         });
       } catch (error) {

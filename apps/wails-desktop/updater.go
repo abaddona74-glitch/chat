@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	AppVersion = "2.3.85"
+	AppVersion = "2.3.88"
 )
 
 // UpdateInfo represents the update check response

@@ -70,3 +70,18 @@ export function describeTime({ days, minuteOfDay, nextAt, againAt }: Reminder, n
   const name = days.length === 7 ? "Har kuni" : days.join() === WORKDAYS.join() ? "Ish kunlari" : days.map((day) => DAY_NAMES[day - 1]).join(", ");
   return `${name}, ${clock(minuteOfDay)}${againAt ? ` (yana: ${shown(againAt)})` : ""}`;
 }
+
+/** "2 kun 3 soat qoldi", "12 daqiqa qoldi", and seconds in the last minute. */
+export function timeLeft({ nextAt, againAt }: Reminder, now = new Date()) {
+  const times = [nextAt, againAt].filter((iso) => iso !== null).map((iso) => new Date(iso).getTime());
+  if (times.length === 0) return "";
+  const seconds = Math.ceil((Math.min(...times) - now.getTime()) / 1000);
+  if (seconds <= 0) return "Hozir";
+  if (seconds < 60) return `${seconds} soniya qoldi`;
+  // Rounded up, so that it agrees with the clock: at 22:56 there are 12 minutes to 23:08.
+  const minutes = Math.ceil(seconds / 60);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const parts = days ? [[days, "kun"], [hours, "soat"]] : [[hours, "soat"], [minutes % 60, "daqiqa"]];
+  return `${parts.filter(([count]) => count).map((part) => part.join(" ")).join(" ")} qoldi`;
+}

@@ -2,7 +2,7 @@ import { Add, Call, MessageText1, Microphone2, Trash } from "iconsax-react";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import type { Socket } from "socket.io-client";
-import { clock, dateField, DAY_NAMES, deleteReminder, describeTime, EVERY_DAY, loadReminders, type Reminder, type ReminderWay, saveReminder, WORKDAYS } from "../../lib/reminders";
+import { clock, dateField, DAY_NAMES, deleteReminder, describeTime, EVERY_DAY, loadReminders, type Reminder, type ReminderWay, saveReminder, timeLeft, WORKDAYS } from "../../lib/reminders";
 import { errorText } from "../../lib/myBots";
 import { DateField } from "../pickers/DateField";
 import { TimeField } from "../pickers/TimeField";
@@ -32,6 +32,12 @@ export function RemindersDialog({ socket, onClose }: RemindersDialogProps) {
   const [failed, setFailed] = useState(false);
   /** The one being changed, or "new". */
   const [open, setOpen] = useState<Reminder | "new" | null>(null);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const load = () =>
@@ -91,7 +97,10 @@ export function RemindersDialog({ socket, onClose }: RemindersDialogProps) {
                   </span>
                   <span className="pick-name">
                     <span>{r.text}</span>
-                    <small>{describeTime(r)}</small>
+                    <small className="reminder-time">
+                      <span>{describeTime(r, now)}</span>
+                      <span>{timeLeft(r, now)}</span>
+                    </small>
                   </span>
                 </button>
                 <button type="button" className="reminder-delete" aria-label={`O'chirish: ${r.text}`} title="O'chirish" onClick={() => void remove(r.id)}>

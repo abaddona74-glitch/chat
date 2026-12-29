@@ -18,6 +18,18 @@
   flex: 1;
   min-width: 0;
 }
+/* What is left goes to its own line when both don't fit. */
+.pick-name .reminder-time {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+.reminder-time > :last-child {
+  color: var(--accent-text);
+  font-weight: 600;
+}
 .reminder-delete,
 .reminder-call-end {
   display: grid;

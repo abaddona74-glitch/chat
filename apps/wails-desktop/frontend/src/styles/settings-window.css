@@ -201,7 +201,7 @@
 .st-sounds .st-row-control > .st-volume-all {
   width: 256px;
 }
-.layout .st-sounds .st-row-control > select {
+.st-sounds .st-row-control > .select-field {
   width: 158px;
 }
 .st-btn.st-listen {
@@ -216,7 +216,7 @@
   .st-sounds .st-row-control {
     flex: 1 0 100%;
   }
-  .layout .st-sounds .st-row-control > :is(select, .st-volume) {
+  .st-sounds .st-row-control > :is(.select-field, .st-volume) {
     flex: 1;
     width: 0;
   }
@@ -234,7 +234,7 @@
   padding: 10px 14px;
 }
 .st-actions > input,
-.st-actions > select {
+.st-actions > .select-field {
   flex: 1 1 180px;
   min-width: 0;
 }
@@ -294,7 +294,7 @@
 .st-nav button:focus-visible {
   outline-offset: -2px;
 }
-.layout .st-card :is(select, input[type="text"], input[type="password"]) {
+.layout .st-card :is(input[type="text"], input[type="password"]) {
   height: 34px;
   padding: 0 10px;
   border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
@@ -303,7 +303,7 @@
   color: var(--text);
   font-size: 13px;
 }
-.layout .st-card :is(select, input[type="text"], input[type="password"]):focus {
+.layout .st-card :is(input[type="text"], input[type="password"]):focus {
   border-color: var(--accent);
 }
 .st-row-control > input[type="text"] {

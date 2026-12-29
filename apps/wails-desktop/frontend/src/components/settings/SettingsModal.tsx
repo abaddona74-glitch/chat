@@ -48,6 +48,7 @@ import { ActivityMonitorSection } from "./ActivityMonitorSection";
 import { BotsSection } from "./BotsSection";
 import { SoundsSection } from "./SoundsSection";
 import { Group, Row, SwitchRow } from "./SettingsParts";
+import { SelectField } from "../pickers/SelectField";
 import { FadeOut } from "../window/FadeOut";
 
 type SettingsTab =
@@ -734,20 +735,20 @@ export function SettingsModal(props: SettingsModalProps) {
         />
         {isWails && (
           <Row label="Bildirishnoma burchagi">
-            <select
-              aria-label="Bildirishnoma burchagi"
+            <SelectField
+              label="Bildirishnoma burchagi"
               value={toastPosition}
-              onChange={async (e) => {
-                const next = e.target.value as "bottom-left" | "bottom-right";
+              options={[
+                { value: "bottom-left", label: "Pastda chapda" },
+                { value: "bottom-right", label: "Pastda o'ngda" },
+              ]}
+              onChange={async (next) => {
                 setToastPositionState(next);
                 const ok = await SetToastPosition(next);
                 if (ok) toast.success("Bildirishnoma burchagi saqlandi");
                 else toast.error("Burchakni saqlab bo'lmadi");
               }}
-            >
-              <option value="bottom-left">Pastda chapda</option>
-              <option value="bottom-right">Pastda o'ngda</option>
-            </select>
+            />
           </Row>
         )}
       </Group>
@@ -1092,21 +1093,15 @@ export function SettingsModal(props: SettingsModalProps) {
             />
             {autoLockEnabled && (
               <Row label="Qulflash vaqti">
-                <select
-                  aria-label="Qulflash vaqti"
+                <SelectField
+                  label="Qulflash vaqti"
                   value={autoLockMinutes}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value, 10);
-                    setAutoLockMinutes(val);
-                    localStorage.setItem("auto_lock_minutes", String(val));
+                  options={[1, 2, 5, 10, 15, 30].map((m) => ({ value: m, label: `${m} daqiqa` }))}
+                  onChange={(minutes) => {
+                    setAutoLockMinutes(minutes);
+                    localStorage.setItem("auto_lock_minutes", String(minutes));
                   }}
-                >
-                  {[1, 2, 5, 10, 15, 30].map((m) => (
-                    <option key={m} value={m}>
-                      {m} daqiqa
-                    </option>
-                  ))}
-                </select>
+                />
               </Row>
             )}
           </>
@@ -1307,15 +1302,12 @@ export function SettingsModal(props: SettingsModalProps) {
           {proxyEnabled && (
             <>
               <Row label="Turi">
-                <select
-                  aria-label="Proksi turi"
+                <SelectField
+                  label="Proksi turi"
                   value={proxyType}
-                  onChange={(e) => setProxyType(e.target.value)}
-                >
-                  <option value="socks5">SOCKS5</option>
-                  <option value="http">HTTP</option>
-                  <option value="https">HTTPS</option>
-                </select>
+                  options={["socks5", "http", "https"].map((type) => ({ value: type, label: type.toUpperCase() }))}
+                  onChange={setProxyType}
+                />
               </Row>
               <Row label="Manzil">
                 <input
@@ -1444,20 +1436,20 @@ export function SettingsModal(props: SettingsModalProps) {
 
       <Group title="Boshqa versiyani o'rnatish">
         <div className="st-actions">
-          <select
-            aria-label="Versiya"
+          <SelectField
+            label="Versiya"
             value={selectedUpdateVersion}
-            onChange={(e) => setSelectedUpdateVersion(e.target.value)}
+            options={
+              updateHistory.length === 0
+                ? [{ value: "", label: "Saqlangan versiya yo'q" }]
+                : updateHistory.map((item) => ({
+                    value: item.version,
+                    label: `${item.version}${item.isLatest ? " (eng yangi)" : ""}`,
+                  }))
+            }
+            onChange={setSelectedUpdateVersion}
             disabled={isLoadingUpdateHistory || updateHistory.length === 0 || isUpdating}
-          >
-            {updateHistory.length === 0 && <option value="">Saqlangan versiya yo'q</option>}
-            {updateHistory.map((item) => (
-              <option key={item.version} value={item.version}>
-                {item.version}
-                {item.isLatest ? " (eng yangi)" : ""}
-              </option>
-            ))}
-          </select>
+          />
           <button
             type="button"
             className="st-btn"

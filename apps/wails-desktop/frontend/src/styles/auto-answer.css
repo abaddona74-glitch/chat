@@ -271,15 +271,6 @@
   border-color: var(--accent);
   background: rgba(var(--accent-rgb, 14, 124, 102), 0.1);
 }
-.aa-select {
-  background: var(--panel);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 4px 8px;
-  font-size: 12.5px;
-  cursor: pointer;
-}
 .aa-footer {
   display: flex;
   justify-content: flex-end;

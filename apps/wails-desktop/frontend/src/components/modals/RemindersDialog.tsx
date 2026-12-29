@@ -4,6 +4,8 @@ import toast from "react-hot-toast";
 import type { Socket } from "socket.io-client";
 import { clock, dateField, DAY_NAMES, deleteReminder, describeTime, EVERY_DAY, loadReminders, type Reminder, type ReminderWay, saveReminder, WORKDAYS } from "../../lib/reminders";
 import { errorText } from "../../lib/myBots";
+import { DateField } from "../pickers/DateField";
+import { TimeField } from "../pickers/TimeField";
 import { Dialog } from "../window/Dialog";
 
 const WAYS: { id: ReminderWay; label: string; Icon: typeof Call }[] = [
@@ -174,8 +176,8 @@ function ReminderForm({ reminder, onBack, onSaved }: { reminder: Reminder | null
           </div>
         )}
         <div className="reminder-when">
-          {repeat === "once" && <input type="date" aria-label="Sana" min={dateField(new Date())} value={date} onChange={(e) => setDate(e.target.value)} />}
-          <input type="time" aria-label="Vaqt" value={time} onChange={(e) => setTime(e.target.value)} />
+          {repeat === "once" && <DateField label="Sana" min={dateField(new Date())} value={date} onChange={setDate} />}
+          <TimeField label="Vaqt" value={time} onChange={setTime} />
         </div>
         <Choice label="Qanday eslatay" options={WAYS} value={way} onChange={setWay} />
       </form>

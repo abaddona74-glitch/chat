@@ -21,6 +21,7 @@ import {
 import { isNativeMobileRuntime } from "../../platform/bridge";
 import type { UploadResponse } from "../../types";
 import { RangeBar } from "../media/MediaControls";
+import { SelectField } from "../pickers/SelectField";
 import { Group, Row } from "./SettingsParts";
 
 const UPLOAD = "upload";
@@ -86,27 +87,24 @@ function SoundRow({
         disabled={off}
         onChange={(volume) => change({ volume })}
       />
-      <select
-        aria-label={label}
+      <SelectField
+        label={label}
         value={choice.kind}
         disabled={busy}
-        onChange={(e) => {
-          if (e.target.value === UPLOAD) return fileRef.current?.click();
+        options={[
+          { value: DEFAULT, label: "Standart" },
+          ...presetsFor(id).map((preset) => ({ value: preset.id, label: preset.label })),
+          ...(choice.file ? [{ value: CUSTOM, label: choice.fileName ?? "Fayl" }] : []),
+          { value: UPLOAD, label: busy ? "Yuklanmoqda..." : "Fayldan tanlash..." },
+          { value: OFF, label: "Ovozsiz" },
+        ]}
+        onChange={(kind) => {
+          if (kind === UPLOAD) return fileRef.current?.click();
           stopPreview();
-          change({ kind: e.target.value });
+          change({ kind });
           previewSound(id);
         }}
-      >
-        <option value={DEFAULT}>Standart</option>
-        {presetsFor(id).map((preset) => (
-          <option key={preset.id} value={preset.id}>
-            {preset.label}
-          </option>
-        ))}
-        {choice.file && <option value={CUSTOM}>{choice.fileName}</option>}
-        <option value={UPLOAD}>{busy ? "Yuklanmoqda..." : "Fayldan tanlash..."}</option>
-        <option value={OFF}>Ovozsiz</option>
-      </select>
+      />
       <button
         type="button"
         className="st-btn st-listen"

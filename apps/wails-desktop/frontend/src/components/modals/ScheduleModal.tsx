@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Clock, Flash, Setting2, Timer1 } from "iconsax-react";
+import { SelectField } from "../pickers/SelectField";
 import { Dialog } from "../window/Dialog";
 
 interface ScheduleModalProps {
@@ -201,25 +202,16 @@ export function ScheduleModal({ isOpen, onClose, onConfirm }: ScheduleModalProps
                 placeholder="Masalan: 10"
                 autoFocus
               />
-              <select
+              <SelectField
+                label="Vaqt birligi"
                 value={customUnit}
-                onChange={(e) => setCustomUnit(e.target.value as any)}
-                style={{
-                  background: "rgba(0,0,0,0.4)",
-                  border: "1px solid rgba(255,255,255,0.14)",
-                  color: "var(--text, #e1e8ef)",
-                  borderRadius: 10,
-                  padding: "10px 14px",
-                  fontSize: 14,
-                  fontWeight: 600,
-                  outline: "none",
-                  cursor: "pointer",
-                }}
-              >
-                <option value="sec">Soniya</option>
-                <option value="min">Daqiqa</option>
-                <option value="hour">Soat</option>
-              </select>
+                options={[
+                  { value: "sec", label: "Soniya" },
+                  { value: "min", label: "Daqiqa" },
+                  { value: "hour", label: "Soat" },
+                ]}
+                onChange={setCustomUnit}
+              />
             </div>
 
             {/* Quick adjust chips */}

@@ -218,7 +218,6 @@ body.toast-mode #root {
 
 button,
 input,
-select,
 textarea {
   font-family: inherit;
   font-size: inherit;
@@ -232,7 +231,6 @@ button {
 }
 
 input:not([type="range"]),
-select,
 textarea {
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -243,7 +241,6 @@ textarea {
 }
 
 input:focus,
-select:focus,
 textarea:focus {
   border-color: var(--accent);
 }

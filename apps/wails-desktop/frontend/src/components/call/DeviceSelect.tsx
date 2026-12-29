@@ -1,3 +1,5 @@
+import { SelectField } from "../pickers/SelectField";
+
 const VIRTUAL = /voicemeeter|vb-audio|virtual|audiorelay|cable (in|out)put/i;
 
 /** Devices that programs such as Voicemeeter create are listed apart from the real ones. */
@@ -17,26 +19,24 @@ export function DeviceSelect({
   const isVirtual = (d: MediaDeviceInfo) => d.deviceId !== "default" && VIRTUAL.test(d.label);
   const real = shown.filter((d) => !isVirtual(d));
   const virtual = shown.filter(isVirtual);
-  const option = (d: MediaDeviceInfo) => (
-    <option key={d.deviceId} value={d.deviceId}>
-      {d.label.replace(/^Default - /, "Standart: ") || `${label} ${d.deviceId.slice(0, 8)}`}
-    </option>
-  );
+  const option = (d: MediaDeviceInfo) => ({
+    value: d.deviceId,
+    label: d.label.replace(/^Default - /, "Standart: ") || `${label} ${d.deviceId.slice(0, 8)}`,
+  });
   return (
-    <select
-      className="aud-select"
-      aria-label={label}
+    <SelectField
+      label={label}
+      className="wide"
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      {virtual.length === 0 ? (
-        real.map(option)
-      ) : (
-        <>
-          {real.length > 0 && <optgroup label={label}>{real.map(option)}</optgroup>}
-          <optgroup label="Dasturlar yaratgan (virtual)">{virtual.map(option)}</optgroup>
-        </>
-      )}
-    </select>
+      onChange={onChange}
+      options={
+        virtual.length === 0
+          ? real.map(option)
+          : [
+              ...(real.length > 0 ? [{ title: label, options: real.map(option) }] : []),
+              { title: "Dasturlar yaratgan (virtual)", options: virtual.map(option) },
+            ]
+      }
+    />
   );
 }

@@ -1,7 +1,7 @@
 import { RefObject, useEffect } from "react";
 
 const TEXT_FIELD =
-  'textarea, select, iframe, [contenteditable="true"], input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"], [type="button"])';
+  'textarea, [role="combobox"], iframe, [contenteditable="true"], input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"], [type="button"])';
 const POPUP = '[role="dialog"], [role="alertdialog"], [role="menu"]';
 
 /**

@@ -61,7 +61,6 @@
 }
 
 .layout.dark input:not([type="range"]),
-.layout.dark select,
 .layout.dark textarea {
   background: var(--bg);
   color: var(--text);

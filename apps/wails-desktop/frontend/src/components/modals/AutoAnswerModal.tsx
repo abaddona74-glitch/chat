@@ -14,6 +14,7 @@ import { AutoAnswerConfig, AutoAnswerVoice, PublicUser } from "../../types";
 import { API_URL } from "../../lib/api";
 import { normalizeFileUrl } from "../../utils/formatters";
 import { loadGreeting, saveGreeting, type GreetingRecording } from "../../lib/greetingRecording";
+import { SelectField } from "../pickers/SelectField";
 import { GreetingRecorder } from "./GreetingRecorder";
 
 export interface VoiceOption {
@@ -540,21 +541,13 @@ export function AutoAnswerModal({
             <div className="aa-row-name">
               <span className="aa-row-title">Ko'tarish kechikishi</span>
             </div>
-            <select
-              className="aa-select"
+            <SelectField
+              label="Ko'tarish kechikishi"
+              className="compact"
               value={form.delaySeconds}
-              onChange={(e) =>
-                setForm((prev) => ({
-                  ...prev,
-                  delaySeconds: parseInt(e.target.value, 10) || 2,
-                }))
-              }
-            >
-              <option value={1}>1 soniya</option>
-              <option value={2}>2 soniya</option>
-              <option value={4}>4 soniya</option>
-              <option value={6}>6 soniya</option>
-            </select>
+              options={[1, 2, 4, 6].map((seconds) => ({ value: seconds, label: `${seconds} soniya` }))}
+              onChange={(delaySeconds) => setForm((prev) => ({ ...prev, delaySeconds }))}
+            />
           </div>
           <div
             className="aa-row"

@@ -173,13 +173,6 @@
   align-items: flex-end;
 }
 
-.composer-row.file-drag-active {
-  outline: 2px dashed var(--accent);
-  outline-offset: 3px;
-  border-radius: 12px;
-  background: rgba(14, 124, 102, 0.05);
-}
-
 .attach-wrapper {
   position: relative;
   flex-shrink: 0;

@@ -5,6 +5,51 @@
   grid-template-rows: auto 1fr auto;
   min-height: 0;
   background: var(--bg);
+  position: relative;
+}
+
+/* Over the whole pane, header included, while files are dragged in. */
+.file-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 110;
+  padding: 16px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  animation: fadeIn 0.12s ease;
+}
+
+.file-drop-frame {
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  border: 2px dashed var(--accent);
+  border-radius: 16px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  pointer-events: none;
+}
+
+.file-drop-frame strong {
+  margin-top: 8px;
+  font-size: 20px;
+  color: var(--text);
+}
+
+.file-drop-frame span {
+  font-size: 14px;
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .file-drop-overlay {
+    animation: none;
+  }
 }
 
 .chat-header {

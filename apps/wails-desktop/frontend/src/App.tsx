@@ -70,6 +70,7 @@ import { useGoogleLogin } from "./hooks/useGoogleLogin";
 import { useCallCaptions } from "./hooks/useCallCaptions";
 import { useCallRecording } from "./hooks/useCallRecording";
 import { FloatingDate } from "./components/chat/FloatingDate";
+import { FileDropPanel } from "./components/chat/FileDropPanel";
 import { useMentions } from "./hooks/useMentions";
 import { useLoopbackCallTest } from "./hooks/useLoopbackCallTest";
 import { useP2PTransfers } from "./hooks/useP2PTransfers";
@@ -160,7 +161,7 @@ import {
   getInitialLetter,
   hasUsableAvatar, normalizeVolumeLevel,
   toMediaElementVolume, formatLastSeen,
-  avatarTint
+  avatarTint, mutedUntilLabel
 } from "./utils/formatters";
 import {
   GlobalMusicController
@@ -903,10 +904,6 @@ function App() {
     queueComposerFiles,
     removePendingAttachment,
     clearPendingAttachments,
-    handleComposerDragOver,
-    handleComposerDrop,
-    composerDragActive,
-    setComposerDragActive,
     uploadFile,
     uploadFiles,
   } = useAttachments({
@@ -3373,7 +3370,17 @@ function App() {
         onMouseDown={handleSidebarMouseDown}
       />
 
-      <main className={`chat-panel${isChatOpen ? "" : " no-chat"}`}>
+      <FileDropPanel
+        className={`chat-panel${isChatOpen ? "" : " no-chat"}`}
+        canDrop={
+          isChatOpen &&
+          !botToStart &&
+          mutedUntilLabel(myMutedUntil) === null &&
+          !showForwardModal &&
+          !isInviteDialogOpen
+        }
+        onFiles={queueComposerFiles}
+      >
         {!isChatOpen && (
           <NoChatOpen
             hasChats={users.length + groups.length > 0}
@@ -3814,13 +3821,7 @@ function App() {
           )}
 
           {/* Main input row */}
-          <div
-            className={`composer-row${composerDragActive ? " file-drag-active" : ""}`}
-            onDragOver={handleComposerDragOver}
-            onDragEnter={handleComposerDragOver}
-            onDragLeave={() => setComposerDragActive(false)}
-            onDrop={handleComposerDrop}
-          >
+          <div className="composer-row">
             {isRecordingVoice ? (
               <VoiceRecorderBar
                 cancelVoiceRecording={cancelVoiceRecording}
@@ -3979,7 +3980,7 @@ function App() {
         </section>
         </MutedBar>
         )}
-      </main>
+      </FileDropPanel>
       <MobileBottomNav
         leftOpen={leftOpen}
         isMobileChatOpen={isMobileChatOpen}

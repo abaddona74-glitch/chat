@@ -27,7 +27,6 @@ export function useAttachments({
   const [pendingAttachments, setPendingAttachments] = useState<
     PendingAttachment[]
   >([]);
-  const [composerDragActive, setComposerDragActive] = useState(false);
 
   const queueComposerFiles = useCallback((files: File[]) => {
     const validFiles = files.filter((file) => file.size > 0);
@@ -87,32 +86,11 @@ export function useAttachments({
     });
   };
 
-  const handleComposerDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    if (event.dataTransfer?.types?.includes("Files")) {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = "copy";
-      setComposerDragActive(true);
-    }
-  };
-
-  const handleComposerDrop = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setComposerDragActive(false);
-    const files = Array.from(event.dataTransfer.files ?? []);
-    if (files.length > 0) {
-      queueComposerFiles(files);
-    }
-  };
-
   return {
     pendingAttachments,
     queueComposerFiles,
     removePendingAttachment,
     clearPendingAttachments,
-    handleComposerDragOver,
-    handleComposerDrop,
-    composerDragActive,
-    setComposerDragActive,
     uploadFile,
     uploadFiles,
   };

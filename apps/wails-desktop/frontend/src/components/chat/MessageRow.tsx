@@ -12,7 +12,7 @@ import {
 import { GameInviteCard } from "./GameInviteCard";
 import { InlineKeyboard } from "./BotButtons";
 import { PhotoAlbum } from "./PhotoAlbum";
-import { ReadTicks, bubbleClass, renderMessage } from "../../utils/messageUtils";
+import { ReadTicks, bubbleClass, captionOf, renderMessage, renderTextWithLinks } from "../../utils/messageUtils";
 
 export type ChatMessage = Message | GroupMessage;
 
@@ -70,7 +70,9 @@ function seenByLines(message: GroupMessage, nameOf: MessageRowActions["nameOf"])
 }
 
 function replyPreview(reply: Partial<ChatMessage>): string {
-  if (reply.type === "FILE") return reply.fileName ? `Fayl: ${reply.fileName}` : "Fayl";
+  if (reply.type === "FILE") {
+    return captionOf(reply) || (reply.fileName ? `Fayl: ${reply.fileName}` : "Fayl");
+  }
   if (reply.type === "VOICE") return "Ovozli xabar";
   if (reply.type === "LOCATION") return "Geolokatsiya";
   return reply.text || "Xabar";
@@ -128,6 +130,9 @@ export const MessageRow = memo(function MessageRow({
   const readAt = isGroup ? null : (message as Message).readAt;
   const isRead = groupMessage ? (groupMessage.seenBy?.length ?? 0) > 0 : Boolean(readAt);
   const senderName = sender?.displayName;
+
+  // An album is drawn by its newest photo, and that is the one with the text.
+  const caption = message.gameInvite ? "" : captionOf(message);
 
   let timeTitle: string;
   if (message.isPending) timeTitle = "Yuborilmoqda...";
@@ -271,6 +276,11 @@ export const MessageRow = memo(function MessageRow({
               voiceQueue,
               isMine ? "Siz" : senderName,
             )
+          )}
+          {caption && (
+            <span className="message-text message-caption">
+              {renderTextWithLinks(caption, actions.openMention)}
+            </span>
           )}
           <time title={timeTitle}>
             {message.editedAt && (

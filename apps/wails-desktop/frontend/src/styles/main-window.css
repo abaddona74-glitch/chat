@@ -286,6 +286,33 @@
   background: rgba(10, 18, 26, 0.72);
   color: #fff;
 }
+/* The text under a file is as wide as the file, not the other way round. */
+.message-caption {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  margin-top: 6px;
+}
+.message .bubble.is-photo.has-caption {
+  min-width: 220px;
+  padding-bottom: 7px;
+}
+.message .bubble.is-photo.has-caption > img {
+  min-width: 220px;
+  border-radius: 0 !important;
+}
+.is-photo > .message-caption {
+  box-sizing: border-box;
+  padding: 0 11px;
+}
+.layout .message .bubble.is-photo.has-caption time {
+  position: static;
+  float: right;
+  margin: 3px 11px 0 12px;
+  padding: 0;
+  background: none;
+  color: color-mix(in srgb, currentColor 88%, transparent);
+}
 .layout.dark .message .bubble.is-call,
 .layout.dark .message.mine .bubble.is-call {
   min-height: 46px;

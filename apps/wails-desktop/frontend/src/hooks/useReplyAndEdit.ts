@@ -1,5 +1,6 @@
 import { RefObject, useEffect, useState } from "react";
 import { PublicUser, Message, GroupMessage } from "../types";
+import { captionOf } from "../utils/messageUtils";
 
 type ReplyAndEditOptions = {
   currentUser: PublicUser | null;
@@ -48,7 +49,7 @@ export function useReplyAndEdit({
 
     let previewText = msg.text || "";
     if (msg.type === "FILE")
-      previewText = msg.fileName ? `Fayl: ${msg.fileName}` : "Fayl";
+      previewText = captionOf(msg) || (msg.fileName ? `Fayl: ${msg.fileName}` : "Fayl");
     else if (msg.type === "VOICE") previewText = "Ovozli xabar";
     else if (msg.type === "LOCATION") previewText = "Geolokatsiya";
 

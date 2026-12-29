@@ -6,6 +6,9 @@ import { MAX_LOCATION_ACCURACY_M } from "../lib/location";
 import { GroupMessage, Message, ChatMode, MessageType, PendingAttachment, UploadResponse, PublicUser } from "../types";
 import { readAxiosMessage } from "../utils/formatters";
 
+/** The server takes no longer text. */
+const MAX_TEXT = 4000;
+
 type SendMessageOptions = {
   editingMessage: { id: string; text: string; isGroup: boolean; } | null;
   messageText: string;
@@ -152,6 +155,12 @@ export function useSendMessage({
     }
     const isOffline = !networkOnline || !socketRef.current?.connected;
     if (isSending) return;
+    // What is written next to a file, voice message or place goes with it.
+    const caption = messageType === "TEXT" ? undefined : messageText.trim() || undefined;
+    if (caption && caption.length > MAX_TEXT) {
+      toast.error(`Matn ${MAX_TEXT} belgidan oshmasin.`);
+      return;
+    }
 
     setIsSending(true);
     try {
@@ -189,6 +198,7 @@ export function useSendMessage({
             toast.error("Joylashuv qiymatlari noto'g'ri.");
             return;
           }
+          groupPayload.text = caption;
           groupPayload.latitude = latitude;
           groupPayload.longitude = longitude;
         } else {
@@ -209,10 +219,12 @@ export function useSendMessage({
             }
 
             // All are uploaded first, so the messages go out together and show as an album.
-            for (const uploaded of await uploadFiles(files)) {
+            // The text goes with the last one, so it stands under all of them.
+            for (const [index, uploaded] of (await uploadFiles(files)).entries()) {
               await withSocketAck<GroupMessage>("group:message:send", {
                 groupId: selectedGroupId,
                 type: "FILE",
+                text: index === files.length - 1 ? caption : undefined,
                 fileUrl: uploaded.url,
                 fileName: uploaded.fileName,
                 fileMime: uploaded.fileMime,
@@ -235,6 +247,7 @@ export function useSendMessage({
             const uploaded = await uploadFile(file);
             groupPayload = {
               ...groupPayload,
+              text: caption,
               fileUrl: uploaded.url,
               fileName: uploaded.fileName,
               fileMime: uploaded.fileMime,
@@ -293,6 +306,7 @@ export function useSendMessage({
           | {
             recipientId: string;
             type: MessageType;
+            text?: string;
             fileUrl: string;
             fileName: string;
             fileMime: string;
@@ -303,6 +317,7 @@ export function useSendMessage({
           | {
             recipientId: string;
             type: MessageType;
+            text?: string;
             latitude: number;
             longitude: number;
             replyToId?: string;
@@ -338,6 +353,7 @@ export function useSendMessage({
           payload = {
             recipientId: selectedUserId,
             type: "LOCATION",
+            text: caption,
             latitude,
             longitude,
             replyToId: userReplyToId,
@@ -356,10 +372,12 @@ export function useSendMessage({
             }
 
             // All are uploaded first, so the messages go out together and show as an album.
-            for (const uploaded of await uploadFiles(files)) {
+            // The text goes with the last one, so it stands under all of them.
+            for (const [index, uploaded] of (await uploadFiles(files)).entries()) {
               await withSocketAck<Message>("message:send", {
                 recipientId: selectedUserId,
                 type: "FILE",
+                text: index === files.length - 1 ? caption : undefined,
                 fileUrl: uploaded.url,
                 fileName: uploaded.fileName,
                 fileMime: uploaded.fileMime,
@@ -383,6 +401,7 @@ export function useSendMessage({
             payload = {
               recipientId: selectedUserId,
               type: messageType,
+              text: caption,
               fileUrl: uploaded.url,
               fileName: uploaded.fileName,
               fileMime: uploaded.fileMime,
@@ -425,7 +444,8 @@ export function useSendMessage({
           }
         }
       }
-      setMessageText("");
+      // A large file takes a while: what was typed meanwhile stays.
+      setMessageText((now) => (now === messageText ? "" : now));
       setSelectedFile(null);
       clearPendingAttachments();
       setVoiceBlob(null);

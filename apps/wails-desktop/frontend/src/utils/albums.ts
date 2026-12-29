@@ -20,6 +20,8 @@ export function groupAlbums<M extends AnyMessage>(messages: M[]): M[][] {
       row.length < MAX_PHOTOS &&
       isPhoto(prev) &&
       isPhoto(message) &&
+      // The text of an album comes with its last photo.
+      !prev.text &&
       prev.senderId === message.senderId &&
       (prev.replyToId ?? null) === (message.replyToId ?? null) &&
       new Date(message.createdAt).getTime() - new Date(prev.createdAt).getTime() <= MAX_GAP_MS &&

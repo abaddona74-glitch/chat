@@ -105,7 +105,7 @@ export function buildPushPreview(message: {
   if (message.type === MessageType.VOICE) {
     return "Voice xabar yuborildi";
   }
-  return message.fileName ? `Fayl: ${message.fileName}` : "Fayl yuborildi";
+  return message.text?.trim() || (message.fileName ? `Fayl: ${message.fileName}` : "Fayl yuborildi");
 }
 
 export async function sendPushToUser(userId: string, payload: PushPayload) {

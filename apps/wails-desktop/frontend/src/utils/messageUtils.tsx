@@ -68,6 +68,11 @@ export function parseCallLogMessage(text?: string | null): CallLogInfo | null {
   return null;
 }
 
+/** Text sent along with a file, voice message or place. */
+export function captionOf(message: { type?: Message["type"]; text?: string | null }): string {
+  return message.type === "TEXT" ? "" : (message.text ?? "").trim();
+}
+
 /** Bubble class: calls and photos have their own look. */
 export function bubbleClass(message: Message): string {
   if (message.gameInvite) return "bubble is-invite";
@@ -76,7 +81,7 @@ export function bubbleClass(message: Message): string {
     return call ? `bubble is-call${call.isMissed ? " missed" : ""}` : "bubble";
   }
   if (message.type === "FILE" && !isVideoFile(message) && !isMusicFile(message) && isImageFile(message)) {
-    return "bubble is-photo";
+    return captionOf(message) ? "bubble is-photo has-caption" : "bubble is-photo";
   }
   return "bubble";
 }
@@ -117,7 +122,7 @@ export function buildMessagePreview(message: Message) {
   if (message.type === "VOICE") {
     return "Ovozli xabar";
   }
-  return message.fileName ?? "Fayl";
+  return captionOf(message) || (message.fileName ?? "Fayl");
 }
 
 export function isImageFile(message: FileInfo): boolean {
@@ -385,17 +390,13 @@ export function renderMessage(
   }
   if (message.type === "VOICE") {
     return (
-      <>
-        <AudioWaveformPlayer
-          src={normalizeFileUrl(message.fileUrl) ?? ""}
-          durationSec={message.durationSec}
-          isMine={isMine}
-          messageId={message.id}
-          voiceQueue={voiceQueue}
-        />
-        {/* The reminder bot writes what it says as well. */}
-        {message.text && <span className="message-text">{renderTextWithLinks(message.text, onMentionClick)}</span>}
-      </>
+      <AudioWaveformPlayer
+        src={normalizeFileUrl(message.fileUrl) ?? ""}
+        durationSec={message.durationSec}
+        isMine={isMine}
+        messageId={message.id}
+        voiceQueue={voiceQueue}
+      />
     );
   }
   if (isVideoFile(message)) {

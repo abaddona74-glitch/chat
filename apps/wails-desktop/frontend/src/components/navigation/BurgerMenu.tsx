@@ -8,6 +8,7 @@ import {
   LogoutCurve,
   UserAdd,
   ArrowRight2,
+  NotificationBing,
 } from "iconsax-react";
 import { PublicUser } from "../../types";
 import { getInitialLetter, hasUsableAvatar, normalizeFileUrl } from "../../utils/formatters";
@@ -27,6 +28,7 @@ export interface BurgerMenuProps {
   onOpenCreateGroup: () => void;
   onOpenCreateBot: () => void;
   onOpenSavedMessages: () => void;
+  onOpenReminders: () => void;
   onOpenSettings: () => void;
   onOpenSecurityPasscode?: () => void;
   appLockEnabled: boolean;
@@ -70,6 +72,7 @@ export function BurgerMenu(props: BurgerMenuProps) {
     onOpenCreateGroup,
     onOpenCreateBot,
     onOpenSavedMessages,
+    onOpenReminders,
     onOpenSettings,
     onOpenSecurityPasscode,
     appLockEnabled,
@@ -137,6 +140,7 @@ export function BurgerMenu(props: BurgerMenuProps) {
             label="Saqlangan xabarlar"
             onClick={run(onOpenSavedMessages)}
           />
+          <MenuItem icon={NotificationBing} label="Eslatmalar" onClick={run(onOpenReminders)} />
           <MenuItem icon={UserAdd} label="Do'st qo'shish" onClick={run(onOpenAddFriend)}>
             {requests > 0 && <span className="menu-badge">{requests}</span>}
           </MenuItem>

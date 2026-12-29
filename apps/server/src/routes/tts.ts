@@ -88,7 +88,7 @@ ttsRouter.get("/voices", (_req, res) => {
   return res.json(SUPPORTED_VOICES);
 });
 
-async function synthesizeText(
+export async function synthesizeText(
   text: string,
   voice = "uz-UZ-SardorNeural",
   rate = "-5%",
@@ -117,7 +117,8 @@ async function synthesizeText(
   return new Promise<Buffer>((resolve, reject) => {
     try {
       const { audioStream } = tts.toStream(
-        normalizedText,
+        // The library puts the text into XML as it is.
+        normalizedText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
         Object.keys(prosodyOptions).length > 0 ? (prosodyOptions as any) : undefined
       );
       const chunks: Buffer[] = [];

@@ -15,6 +15,8 @@ type MobileCallActionsOptions = {
   clearMobileCallNotification: () => Promise<void>;
   syncActiveChatSnapshot: () => void;
   callStatusRef: MutableRefObject<CallStatus>;
+  /** The reminder bot is calling; that isn't a call for callStatus. */
+  reminderRingingRef: MutableRefObject<boolean>;
   pendingCallNotificationRef: MutableRefObject<{ title: string; body: string; callerName: string; } | null>;
   showMobileIncomingCallNotification: (title: string, body: string, callerName: string) => Promise<void>;
   openNotificationTarget: (target?: NotificationTarget | undefined) => void;
@@ -29,6 +31,7 @@ export function useMobileCallActions({
   clearMobileCallNotification,
   syncActiveChatSnapshot,
   callStatusRef,
+  reminderRingingRef,
   pendingCallNotificationRef,
   showMobileIncomingCallNotification,
   openNotificationTarget,
@@ -41,6 +44,7 @@ export function useMobileCallActions({
       return;
     }
 
+    const isRinging = () => callStatusRef.current === "ringing" || reminderRingingRef.current;
     let appStateHandle: PluginListenerHandle | undefined;
     let notificationActionHandle: PluginListenerHandle | undefined;
 
@@ -60,11 +64,11 @@ export function useMobileCallActions({
         void clearMobileCallNotification();
         syncActiveChatSnapshot();
         // Back in the app while it still rings: the in-app banner and ringtone take over again.
-        if (callStatusRef.current === "ringing") {
+        if (isRinging()) {
           startLoop("incoming");
         }
       } else if (
-        callStatusRef.current === "ringing" &&
+        isRinging() &&
         pendingCallNotificationRef.current
       ) {
         // Left the app while it is still ringing → show the system call notification now.
@@ -121,7 +125,7 @@ export function useMobileCallActions({
           return; // App comes to the front; the in-app banner takes over.
         }
         void clearMobileCallNotification();
-        if (callStatusRef.current !== "ringing") {
+        if (!isRinging()) {
           if (action === "answer") {
             // App was closed: wait for the (re-sent) offer and answer it on arrival.
             pendingNativeAnswerRef.current = { callerId, at: Date.now() };

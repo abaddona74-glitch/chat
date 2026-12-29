@@ -1,6 +1,7 @@
 /** All sounds of the app: what is chosen in Settings → Ovozlar, and playing it. */
 import { API_URL } from "./api";
 import {
+  CALM_MUSIC,
   CLASSIC_RING,
   DEFAULT_DIAL,
   DEFAULT_EFFECTS,
@@ -215,6 +216,22 @@ export function previewSound(id: SoundId) {
 
 export function stopPreview() {
   if (looping?.preview) stopLoop();
+}
+
+/** Music behind a spoken reminder: quiet while the voice speaks. */
+export function startMusic(volume: number) {
+  const out = output(volume);
+  const setVolume = (value: number) => out.gain.setTargetAtTime(value, context().currentTime, 0.15);
+  CALM_MUSIC.draw(context(), out);
+  const timer = window.setInterval(() => CALM_MUSIC.draw(context(), out), CALM_MUSIC.everyMs);
+  return {
+    setQuiet: (quiet: boolean) => setVolume(quiet ? volume * 0.35 : volume),
+    stop() {
+      window.clearInterval(timer);
+      setVolume(0);
+      window.setTimeout(() => out.disconnect(), 800);
+    },
+  };
 }
 
 // ── Clicks ──

@@ -51,6 +51,21 @@ const together =
   (ctx, out) =>
     sounds.forEach((draw) => draw(ctx, out));
 
+/** A music box, quiet enough to talk over: C, Am, F, G. */
+export const CALM_MUSIC: Loop = {
+  everyMs: 9600,
+  draw: notes(
+    [
+      [262, 330, 392, 523],
+      [220, 262, 330, 440],
+      [175, 262, 349, 440],
+      [196, 247, 392, 494],
+    ].flatMap((chord, bar) =>
+      [0, 1, 2, 3, 2, 1].map((tone, step): Note => [bar * 2.4 + step * 0.4, chord[tone], chord[tone], 1.6, step === 0 ? 0.12 : 0.07]),
+    ),
+  ),
+};
+
 /** What "Standart" means for each short sound. */
 export const DEFAULT_EFFECTS = {
   connect: notes([

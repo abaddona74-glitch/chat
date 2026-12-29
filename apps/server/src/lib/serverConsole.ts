@@ -1,13 +1,7 @@
-import fs from "node:fs";
-import path from "node:path";
 import type { Incident, User } from "@prisma/client";
-import sharp from "sharp";
 import type { Server } from "socket.io";
-import { env } from "../config/env.js";
 import { openBotChat } from "./botChats.js";
-import { callbackQueryId } from "./botFormat.js";
 import type { InlineButton } from "./botMarkup.js";
-import { botUpdates, hashBotSecret, newBotSecret, type BotAccount } from "./bots.js";
 import { asCode, when, type Reply } from "./cardinalText.js";
 import { connectedDevices, latestVersions, orderUpdates, type Device, type UpdateResult } from "./clientUpdates.js";
 import { auto, diff, fix, fixByItself, jobs, reject } from "./fixJobs.js";
@@ -15,10 +9,11 @@ import { OWN_LOG, reportIncidents } from "./incidents.js";
 import { getRecentLogs } from "./monitor.js";
 import { prisma } from "./prisma.js";
 import { profileUpdateSchema, updateProfile } from "./profile.js";
+import { findOrCreateServerBot, listenToBot } from "./serverBot.js";
 
 /**
  * "Cardinal": a chat only administrators have. It tells them what broke and runs the server by their commands.
- * It is a bot that lives in the server itself; nobody owns it and its token is never known.
+ * One of the bots that live in the server itself (serverBot.ts).
  */
 
 const NAME = "Cardinal";
@@ -364,42 +359,15 @@ async function run(io: Server, adminId: string, text: string): Promise<Reply> {
   }
 }
 
-async function makeAvatar() {
-  const name = "cardinal.png";
-  const file = path.resolve(process.cwd(), env.UPLOAD_DIR, name);
-  if (!fs.existsSync(file)) {
+const findOrCreateAccount = () =>
+  findOrCreateServerBot({
+    email: CONSOLE_EMAIL,
+    name: NAME,
+    description: "Serverni kuzatadi va boshqaradi.",
+    commands: COMMANDS,
     // Iconsax "radar"
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#9f1d35"/><g transform="translate(56 56) scale(6)"><path fill="#fff" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm0 17.75c-4.27 0-7.75-3.48-7.75-7.75 0-1.36.36-2.69 1.03-3.86a.75.75 0 0 1 1.02-.28l6.07 3.49c.36.21.48.66.28 1.02-.21.36-.66.48-1.02.28L6.24 9.56c-.32.77-.49 1.6-.49 2.44 0 3.45 2.8 6.25 6.25 6.25s6.25-2.8 6.25-6.25a6.252 6.252 0 0 0-10-5 .75.75 0 0 1-.9-1.2A7.715 7.715 0 0 1 12 4.25c4.27 0 7.75 3.48 7.75 7.75s-3.48 7.75-7.75 7.75Z"/></g></svg>`;
-    await sharp(Buffer.from(svg)).png().toFile(file);
-  }
-  return `/uploads/${name}`;
-}
-
-async function findOrCreateAccount(): Promise<BotAccount> {
-  const details = { description: "Serverni kuzatadi va boshqaradi.", commands: COMMANDS };
-  const avatarUrl = await makeAvatar();
-  return prisma.$transaction(async (tx) => {
-    const user = await tx.user.upsert({
-      where: { email: CONSOLE_EMAIL },
-      update: { avatarUrl, displayName: NAME },
-      create: {
-        email: CONSOLE_EMAIL,
-        passwordHash: "!",
-        displayName: NAME,
-        avatarUrl,
-        isBot: true,
-        isEmailVerified: true
-      }
-    });
-    const bot = await tx.bot.upsert({
-      where: { userId: user.id },
-      update: details,
-      // Owned by itself, so it is in nobody's list of bots and can't be deleted or given a new token.
-      create: { ...details, userId: user.id, ownerId: user.id, tokenHash: hashBotSecret(newBotSecret()), allowedUpdates: ["message", "callback_query"] }
-    });
-    return { ...user, bot };
+    avatar: { file: "cardinal.png", color: "#9f1d35", icon: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm0 17.75c-4.27 0-7.75-3.48-7.75-7.75 0-1.36.36-2.69 1.03-3.86a.75.75 0 0 1 1.02-.28l6.07 3.49c.36.21.48.66.28 1.02-.21.36-.66.48-1.02.28L6.24 9.56c-.32.77-.49 1.6-.49 2.44 0 3.45 2.8 6.25 6.25 6.25s6.25-2.8 6.25-6.25a6.252 6.252 0 0 0-10-5 .75.75 0 0 1-.9-1.2A7.715 7.715 0 0 1 12 4.25c4.27 0 7.75 3.48 7.75 7.75s-3.48 7.75-7.75 7.75Z" }
   });
-}
 
 /** Writes to every administrator; silent until Cardinal has started. */
 export let tellAdmins: (reply: Reply) => Promise<void> = async () => undefined;
@@ -418,37 +386,18 @@ export async function startServerConsole(io: Server) {
       });
     };
 
-    const take = async () => {
-      const updates = await prisma.botUpdate.findMany({
-        where: { botId: bot.id },
-        include: { message: { include: { sender: true, recipient: true } } },
-        orderBy: { id: "asc" }
-      });
-      for (const { id, kind, message, data } of updates) {
-        // Whoever deletes it runs it, so a command is never run twice.
-        if ((await prisma.botUpdate.deleteMany({ where: { id } })).count === 0 || !message) continue;
-        const pressed = kind === "callback_query";
-        const admin = pressed ? message.recipient : message.sender;
-        if (pressed) {
-          io.to(`user:${admin.id}`).emit("bot:callback-answer", { queryId: callbackQueryId(admin.publicId, id), text: null });
-        }
-        if (!admin.isAdmin) continue;
-        const text = (pressed ? data : message.text) ?? "";
-        // The text isn't logged: anything can be typed there.
-        console.info("[Console] command", { by: admin.id });
-        void run(io, admin.id, text)
-          .catch((error): Reply => {
-            console.error("[Console] Buyruq bajarilmadi:", error);
-            return "Buyruq bajarilmadi. Sababi serverdagi /logs da.";
-          })
-          .then((reply) => send(admin, reply))
-          .catch((error) => console.error("[Console] Javob yuborilmadi:", error));
-      }
-    };
-
     // An order from before the restart could surprise people now.
     await prisma.botUpdate.deleteMany({ where: { botId: bot.id } });
-    botUpdates.on(bot.id, () => void take().catch((error) => console.error("[Console]", error)));
+    listenToBot(io, bot, async (admin, text) => {
+      if (!admin.isAdmin) return;
+      // The text isn't logged: anything can be typed there.
+      console.info("[Console] command", { by: admin.id });
+      const reply = await run(io, admin.id, text).catch((error): Reply => {
+        console.error("[Console] Buyruq bajarilmadi:", error);
+        return "Buyruq bajarilmadi. Sababi serverdagi /logs da.";
+      });
+      await send(admin, reply);
+    });
 
     const admins = await prisma.user.findMany({
       where: { isAdmin: true, isBot: false, botChats: { none: { botId: bot.id } } }

@@ -385,13 +385,17 @@ export function renderMessage(
   }
   if (message.type === "VOICE") {
     return (
-      <AudioWaveformPlayer
-        src={normalizeFileUrl(message.fileUrl) ?? ""}
-        durationSec={message.durationSec}
-        isMine={isMine}
-        messageId={message.id}
-        voiceQueue={voiceQueue}
-      />
+      <>
+        <AudioWaveformPlayer
+          src={normalizeFileUrl(message.fileUrl) ?? ""}
+          durationSec={message.durationSec}
+          isMine={isMine}
+          messageId={message.id}
+          voiceQueue={voiceQueue}
+        />
+        {/* The reminder bot writes what it says as well. */}
+        {message.text && <span className="message-text">{renderTextWithLinks(message.text, onMentionClick)}</span>}
+      </>
     );
   }
   if (isVideoFile(message)) {

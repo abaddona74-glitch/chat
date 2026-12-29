@@ -33,6 +33,7 @@ import { useStartCall } from "./hooks/useStartCall";
 import { useScheduledMessage } from "./hooks/useScheduledMessage";
 import { useBotChat } from "./hooks/useBotChat";
 import { useGameInvites } from "./hooks/useGameInvites";
+import { useReminderCall } from "./hooks/useReminderCall";
 import { useSendMessage } from "./hooks/useSendMessage";
 import { useVoiceMessageSender } from "./hooks/useVoiceMessageSender";
 import { useOutbox } from "./hooks/useOutbox";
@@ -142,10 +143,12 @@ import { ForwardModal } from "./components/modals/ForwardModal";
 import { GameInviteDialog } from "./components/modals/GameInviteDialog";
 import { GameInviteBanner } from "./components/chat/GameInviteBanner";
 import { ScheduleModal } from "./components/modals/ScheduleModal";
+import { RemindersDialog } from "./components/modals/RemindersDialog";
 import { AddFriendModal } from "./components/modals/AddFriendModal";
 import { AuthScreen } from "./components/auth/AuthScreen";
 import { CallOverlay } from "./components/call/CallOverlay";
 import { IncomingCallBanner } from "./components/call/IncomingCallBanner";
+import { ReminderCallCard } from "./components/call/ReminderCallCard";
 import { SettingsModal } from "./components/settings/SettingsModal";
 import { DevBridge } from "./components/dev/DevBridge";
 import { groupAlbums } from "./utils/albums";
@@ -1448,6 +1451,7 @@ function App() {
     notifyIncoming,
   });
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
+  const [isRemindersOpen, setIsRemindersOpen] = useState(false);
 
   useEffect(() => {
     if (!isWails) {
@@ -2710,8 +2714,25 @@ function App() {
     stopCall(true);
   };
   const declineCallRef = useRef(declineCall);
-  acceptCallRef.current = acceptCall;
-  declineCallRef.current = declineCall;
+
+  const { reminderCall, acceptReminder, declineReminder, finishReminderCall } = useReminderCall({
+    socketRef,
+    isSocketConnected,
+    callStatus,
+    callStatusRef,
+    volume: toMediaElementVolume(speakerVolume),
+    notifyIncoming,
+    showMobileIncomingCallNotification,
+    clearMobileCallNotification,
+    pendingCallNotificationRef,
+    pendingNativeAnswerRef,
+  });
+  const isReminderRinging = reminderCall?.stage === "ringing";
+  const reminderRingingRef = useRef(isReminderRinging);
+  reminderRingingRef.current = isReminderRinging;
+  // Notifications answer whoever is calling; with an offer in hand it is a person.
+  acceptCallRef.current = (offer) => (isReminderRinging && !offer ? acceptReminder() : acceptCall(offer));
+  declineCallRef.current = isReminderRinging ? declineReminder : declineCall;
 
   const {
     pendingCallActionHandlerRef,
@@ -2720,6 +2741,11 @@ function App() {
     declineCallRef,
   });
   pendingCallActionHandlerRef.current = (action, userId) => {
+    if (isReminderRinging && (!userId || userId === reminderCall.call.bot.id)) {
+      if (action === "accept") void acceptReminder();
+      else declineReminder();
+      return;
+    }
     if (callStatusRef.current !== "ringing" || !incomingCall) {
       return;
     }
@@ -2740,6 +2766,7 @@ function App() {
     clearMobileCallNotification,
     syncActiveChatSnapshot,
     callStatusRef,
+    reminderRingingRef,
     pendingCallNotificationRef,
     showMobileIncomingCallNotification,
     openNotificationTarget,
@@ -3086,7 +3113,19 @@ function App() {
           );
         })()}
 
-      {callStatus !== "ringing" && topInvite && (
+      {reminderCall?.stage === "ringing" && (
+        <IncomingCallBanner
+          callerName={reminderCall.call.bot.name}
+          avatarUrl={normalizeFileUrl(reminderCall.call.bot.avatarUrl)}
+          onAccept={() => void acceptReminder()}
+          onDecline={declineReminder}
+        />
+      )}
+      {reminderCall?.stage === "talking" && (
+        <ReminderCallCard call={reminderCall.call} onFinish={(then) => void finishReminderCall(then)} />
+      )}
+
+      {callStatus !== "ringing" && !reminderCall && topInvite && (
         <GameInviteBanner
           key={topInvite.messageId}
           waiting={topInvite}
@@ -3122,6 +3161,7 @@ function App() {
           setSelectedMessageIds(new Set());
           if (isMobileViewport) setIsMobileChatOpen(true);
         }}
+        onOpenReminders={() => setIsRemindersOpen(true)}
         onOpenCreateBot={() => openSettings("newBot")}
         onOpenSettings={() => openSettings("general")}
         onOpenSecurityPasscode={() => openSettings("passcode")}
@@ -3280,6 +3320,8 @@ function App() {
           formatLastSeen={formatLastSeen}
         />
       )}
+
+      {isRemindersOpen && <RemindersDialog socket={socketRef.current} onClose={() => setIsRemindersOpen(false)} />}
 
       {/* ── SCHEDULE SEND MODAL ── */}
       <ScheduleModal

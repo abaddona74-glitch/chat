@@ -63,6 +63,7 @@ model User {
   pressedBotButtons   BotUpdate[]
   reactions           Reaction[]
   gameInviteAnswers   GameInviteAnswer[]
+  reminders           Reminder[]
 }
 
 enum FriendshipStatus {
@@ -469,4 +470,39 @@ model CardinalState {
   workerSeenAt DateTime?
   /// Why the worker cannot work, in its own words.
   workerNote   String?
+}
+
+enum ReminderWay {
+  TEXT
+  VOICE
+  CALL
+}
+
+/// What the reminder bot tells a person when the time comes.
+model Reminder {
+  id          Int         @id @default(autoincrement())
+  userId      String
+  text        String
+  way         ReminderWay @default(TEXT)
+  /// Weekdays it repeats on, Monday is 1; empty when it comes once.
+  days        Int[]       @default([])
+  /// The time on the person's clock, for the days it repeats on.
+  minuteOfDay Int
+  timeZone    String
+  /// The next planned time; null once there is none.
+  nextAt      DateTime?
+  /// An extra time besides the planned one: "10 minutes later" or a call nobody answered.
+  againAt     DateTime?
+  /// Unanswered calls in a row.
+  tries       Int         @default(0)
+  /// The spoken text, made at the first need.
+  voiceUrl    String?
+  voiceSec    Int?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([nextAt])
+  @@index([againAt])
 }

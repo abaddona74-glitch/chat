@@ -16,6 +16,7 @@ import { authRouter } from "./routes/auth.js";
 import { uploadRouter } from "./routes/upload.js";
 import { usersRouter } from "./routes/users.js";
 import { createFriendsRouter } from "./routes/friends.js";
+import { remindersRouter } from "./routes/reminders.js";
 import { ttsRouter } from "./routes/tts.js";
 import { devRouter } from "./routes/dev.js";
 import { incidentsRouter } from "./routes/incidents.js";
@@ -33,6 +34,7 @@ import {
 } from "./lib/clientUpdates.js";
 import { collectIncidents } from "./lib/incidents.js";
 import { iceServers } from "./lib/turn.js";
+import { startReminderBot } from "./lib/reminderBot.js";
 import { startServerConsole } from "./lib/serverConsole.js";
 import { registerSocketHandlers } from "./socket.js";
 import { getRecentEvents, getRecentLogs, getStats, subscribeLogs, subscribeMonitor } from "./lib/monitor.js";
@@ -684,6 +686,7 @@ app.use("/messages", createMessagesRouter(io));
 app.use("/groups", createGroupsRouter(io));
 app.use("/upload", uploadRouter);
 app.use("/tts", ttsRouter);
+app.use("/reminders", remindersRouter);
 app.use("/dev", devRouter);
 app.use("/incidents", incidentsRouter);
 app.use("/worker", workerRouter);
@@ -707,6 +710,7 @@ registerSocketHandlers(io);
 startMessageScheduler(io);
 startBotUpdateCleanup();
 void startServerConsole(io);
+void startReminderBot(io).catch((error) => console.error("[Eslatma] Bot ishga tushmadi:", error));
 
 server.listen(env.PORT, () => {
   console.log(`Server running on http://localhost:${env.PORT}`);

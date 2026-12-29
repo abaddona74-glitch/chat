@@ -399,6 +399,23 @@ export async function DownloadYouTube(videoId: string): Promise<string> {
   return (window as any).go.main.App.DownloadYouTube(videoId);
 }
 
+/** Where a video plays from this computer's disk, or "" when it is only on the server. Desktop only. */
+export async function LocalMediaURL(url: string, fileName: string): Promise<string> {
+  return (window as any).go.main.App.LocalMediaURL(url, fileName);
+}
+
+let sentFiles = 0;
+
+/** Remembers where a file that was just uploaded is on the disk, to play it from there. */
+export async function RememberSentFile(url: string, file: File): Promise<void> {
+  const webview = (window as any).chrome?.webview;
+  if (!isWailsRuntime || !webview?.postMessageWithAdditionalObjects) return;
+  const id = ++sentFiles;
+  await (window as any).go.main.App.ExpectSentFile(id, url, file.size);
+  // A page cannot read a file's path; this hands the file to Go, which can.
+  webview.postMessageWithAdditionalObjects(`file:drop:${id}:0`, [file]);
+}
+
 export async function FileExistsInDownloads(fileName: string): Promise<boolean> {
   return isWailsRuntime ? WailsApp.FileExistsInDownloads(fileName) : false;
 }

@@ -14,6 +14,7 @@ import {
   VolumeHigh,
 } from "iconsax-react";
 import {
+  LocalMediaURL,
   OpenMiniBrowser,
   SaveFileFromURL,
   SetWindowFullscreen,
@@ -90,6 +91,20 @@ function VideoStage({
   const ref = useRef<HTMLVideoElement>(null);
   const onPipRef = useRef(onPip);
   onPipRef.current = onPip;
+  // On the desktop the disk is asked first; until it answers there is nothing to load.
+  const [src, setSrc] = useState(isWailsRuntime ? undefined : media.src);
+  const resumeAt = useRef(0);
+
+  useEffect(() => {
+    if (!isWailsRuntime) return;
+    let current = true;
+    LocalMediaURL(media.src, media.fileName ?? "")
+      .catch(() => "")
+      .then((local) => current && setSrc(local || media.src));
+    return () => {
+      current = false;
+    };
+  }, [media.src, media.fileName]);
 
   useEffect(() => {
     const v = ref.current;
@@ -107,6 +122,8 @@ function VideoStage({
       },
       rate: (value) => {
         v.playbackRate = value;
+        // Kept when the source changes.
+        v.defaultPlaybackRate = value;
       },
       pip: () => void v.requestPictureInPicture().catch(() => {}),
     };
@@ -125,7 +142,7 @@ function VideoStage({
   return (
     <video
       ref={ref}
-      src={media.src}
+      src={src}
       poster={media.poster}
       autoPlay
       playsInline
@@ -134,6 +151,8 @@ function VideoStage({
         const v = e.currentTarget;
         // These already include the rotation stored by the phone.
         if (v.videoWidth && v.videoHeight) onState({ ratio: v.videoWidth / v.videoHeight });
+        if (resumeAt.current) v.currentTime = resumeAt.current;
+        resumeAt.current = 0;
       }}
       onDurationChange={(e) => onState({ duration: e.currentTarget.duration })}
       onTimeUpdate={(e) => {
@@ -146,7 +165,16 @@ function VideoStage({
       onWaiting={() => onState({ loading: true })}
       onCanPlay={() => onState({ loading: false })}
       onPlaying={() => onState({ loading: false })}
-      onError={() => onState({ loading: false, error: "Bu videoni ilova ichida ochib bo'lmadi" })}
+      onError={(e) => {
+        if (src !== media.src) {
+          // The file was deleted or moved meanwhile: go on from the server.
+          resumeAt.current = e.currentTarget.currentTime;
+          onState({ loading: true });
+          setSrc(media.src);
+          return;
+        }
+        onState({ loading: false, error: "Bu videoni ilova ichida ochib bo'lmadi" });
+      }}
     />
   );
 }

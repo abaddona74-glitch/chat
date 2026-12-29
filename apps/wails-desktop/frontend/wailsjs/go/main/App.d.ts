@@ -23,6 +23,8 @@ export function DownloadAndUpdateSilent(arg1:string,arg2:boolean):Promise<Record
 
 export function DownloadYouTube(arg1:string):Promise<string>;
 
+export function ExpectSentFile(arg1:number,arg2:string,arg3:number):Promise<void>;
+
 export function FetchPublicIp():Promise<Record<string, any>>;
 
 export function FileExistsInDownloads(arg1:string):Promise<boolean>;
@@ -70,6 +72,8 @@ export function InstallActivityMonitor():Promise<main.MonitorStatus>;
 export function IsWindowFocused():Promise<boolean>;
 
 export function IsWindowHidden():Promise<boolean>;
+
+export function LocalMediaURL(arg1:string,arg2:string):Promise<string>;
 
 export function MinimizeToTray():Promise<boolean>;
 

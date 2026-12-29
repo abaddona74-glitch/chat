@@ -75,8 +75,11 @@ func main() {
 		EnableDefaultContextMenu: true,
 		BackgroundColour: &options.RGBA{R: 23, G: 33, B: 43, A: 255}, // dark theme --bg; shows as a 1px line under the page
 		AssetServer: &assetserver.Options{
-			Assets: assets,
+			Assets:     assets,
+			Middleware: media().middleware,
 		},
+		// Only for the paths of sent files (local_media.go); dropping is handled by the page.
+		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		OnStartup:  app.startup,
 		OnBeforeClose: app.beforeClose,
 		OnShutdown: func(context.Context) { app.remote.Stop("") },

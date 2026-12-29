@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { api } from "./api";
 import type { UploadResponse } from "../types";
+import { RememberSentFile } from "../platform/bridge";
+import { isVideoFile } from "../utils/messageUtils";
+import { normalizeFileUrl } from "../utils/formatters";
 
 export type UploadStatus = { state: "loading" | "done" | "failed"; percent: number };
 
@@ -40,6 +43,9 @@ async function run(file: File, upload: Upload): Promise<UploadResponse | null> {
       },
     });
     setStatus(upload, { state: "done", percent: 100 });
+    if (isVideoFile(data)) {
+      RememberSentFile(normalizeFileUrl(data.url) ?? data.url, file).catch(() => undefined);
+    }
     return data;
   } catch (error) {
     if (upload.abort.signal.aborted) return null;

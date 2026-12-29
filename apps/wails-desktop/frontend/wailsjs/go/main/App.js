@@ -42,6 +42,10 @@ export function DownloadYouTube(arg1) {
   return window['go']['main']['App']['DownloadYouTube'](arg1);
 }
 
+export function ExpectSentFile(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ExpectSentFile'](arg1, arg2, arg3);
+}
+
 export function FetchPublicIp() {
   return window['go']['main']['App']['FetchPublicIp']();
 }
@@ -136,6 +140,10 @@ export function IsWindowFocused() {
 
 export function IsWindowHidden() {
   return window['go']['main']['App']['IsWindowHidden']();
+}
+
+export function LocalMediaURL(arg1, arg2) {
+  return window['go']['main']['App']['LocalMediaURL'](arg1, arg2);
 }
 
 export function MinimizeToTray() {

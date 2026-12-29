@@ -113,6 +113,7 @@ func (a *App) GetToastData() map[string]interface{} {
 // startup is called when the app starts
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	runtime.OnFileDrop(ctx, func(id, _ int, paths []string) { media().resolved(id, paths) })
 	if a.isToastMode {
 		return
 	}
@@ -645,65 +646,11 @@ func (a *App) ConsumePendingNotificationTarget() string {
 	return strings.TrimSpace(string(data))
 }
 
-// FileExistsInDownloads checks if a file already exists in ChatData/downloads
-func (a *App) FileExistsInDownloads(fileName string) bool {
-	exe, err := os.Executable()
-	if err != nil {
-		return false
-	}
-	savePath := filepath.Join(filepath.Dir(exe), "ChatData", "downloads", fileName)
-	_, err = os.Stat(savePath)
-	return err == nil
-}
-
-// GetDownloadPath returns full path of a file in ChatData/downloads
-func (a *App) GetDownloadPath(fileName string) string {
-	exe, err := os.Executable()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(filepath.Dir(exe), "ChatData", "downloads", fileName)
-}
-
 // ShowInExplorer opens Windows Explorer and selects the file
 func (a *App) ShowInExplorer(filePath string) bool {
 	cmd := exec.Command("explorer", "/select,", filePath)
 	err := cmd.Start()
 	return err == nil
-}
-
-// SaveFileFromURL downloads a file from URL and saves to ChatData/downloads folder, returns the saved path
-func (a *App) SaveFileFromURL(fileURL string, fileName string) string {
-	exe, err := os.Executable()
-	if err != nil {
-		return ""
-	}
-	downloadsDir := filepath.Join(filepath.Dir(exe), "ChatData", "downloads")
-	os.MkdirAll(downloadsDir, 0755)
-
-	savePath := filepath.Join(downloadsDir, fileName)
-	// If file already exists, return it immediately (no re-download)
-	if _, err := os.Stat(savePath); err == nil {
-		return savePath
-	}
-
-	resp, err := http.Get(fileURL)
-	if err != nil {
-		return ""
-	}
-	defer resp.Body.Close()
-
-	out, err := os.Create(savePath)
-	if err != nil {
-		return ""
-	}
-	defer out.Close()
-
-	_, err = io.Copy(out, resp.Body)
-	if err != nil {
-		return ""
-	}
-	return savePath
 }
 
 // GetGeoLocation uses the Windows Location Platform (same as Chrome) to get

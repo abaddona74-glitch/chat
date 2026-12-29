@@ -17,7 +17,7 @@ import { sendResetPasswordEmail, sendVerificationEmail } from "../lib/mailer.js"
 import { profileUpdateSchema, updateProfile } from "../lib/profile.js";
 import { prisma } from "../lib/prisma.js";
 import { authRequired } from "../middleware/auth.js";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 const router = Router();
 

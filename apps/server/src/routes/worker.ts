@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { env } from "../config/env.js";
 import { finishJob, jobWaits, stillWanted, takeJob, workerIsHere } from "../lib/fixJobs.js";

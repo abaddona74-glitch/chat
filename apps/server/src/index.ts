@@ -54,6 +54,8 @@ function isOriginAllowed(origin: string | undefined): boolean {
 const foreignOrigin = () => Object.assign(new Error("CORS taqiqlangan"), { expose: true, status: 403 });
 
 const app = express();
+// One proxy (Caddy or Nginx) stands in front: without this every visitor has its address, and they share one limit.
+app.set("trust proxy", 1);
 const server = http.createServer(app);
 const io = new Server(server, {
   pingTimeout: 60000,

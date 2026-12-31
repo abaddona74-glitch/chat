@@ -29,7 +29,7 @@ const createThemeProfileSchema = z.object({
 
 router.get("/", authRequired, async (req, res) => {
   const me = req.user!;
-  const [sentMessages, receivedMessages, acceptedFriendships, botChats, unread, blocks] = await Promise.all([
+  const [sentMessages, receivedMessages, acceptedFriendships, botChats, telegram, unread, blocks] = await Promise.all([
     prisma.message.groupBy({
       by: ["recipientId"],
       where: {
@@ -58,6 +58,7 @@ router.get("/", authRequired, async (req, res) => {
       select: { senderId: true, receiverId: true }
     }),
     prisma.botChat.findMany({ where: { userId: me.id }, select: { botId: true, active: true, keyboard: true } }),
+    prisma.telegramContact.findMany({ where: { ownerId: me.id }, select: { userId: true, active: true } }),
     unreadByUser(me.id),
     blocksOf(me.id)
   ]);
@@ -76,6 +77,9 @@ router.get("/", authRequired, async (req, res) => {
 
   const chatWithBot = new Map(botChats.map((chat) => [chat.botId, chat]));
   for (const botId of chatWithBot.keys()) allowedUserIds.add(botId);
+  /** Whether each person from Telegram can still be written to. */
+  const fromTelegram = new Map(telegram.map((contact) => [contact.userId, contact.active]));
+  for (const [id, active] of fromTelegram) if (active) allowedUserIds.add(id);
 
   if (allowedUserIds.size === 0) {
     return res.json({ users: [] });
@@ -166,6 +170,7 @@ router.get("/", authRequired, async (req, res) => {
           botDescription: bot?.description ?? null,
           botCommands: bot?.commands ?? []
         }),
+        ...(fromTelegram.has(user.id) && { isTelegram: true, telegramActive: fromTelegram.get(user.id) }),
         isOnline: isUserOnline(user.id),
         lastMessageAt: lastMessageMap.get(user.id)?.toISOString() ?? null,
         lastMessage: lastMessageByUser.get(user.id) ?? null,

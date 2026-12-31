@@ -249,8 +249,9 @@ export function useChatOrganizer({
   const visibleChats = useMemo<UnifiedChatItem[]>(() => {
     if (sidebarTab === "unread") return unreadUnifiedChats;
     if (sidebarTab === "all") return allUnifiedChats;
-    const kind = sidebarTab === "groups" ? "group" : "user";
-    return allUnifiedChats.filter((item) => item.kind === kind);
+    if (sidebarTab === "groups") return allUnifiedChats.filter((item) => item.kind === "group");
+    const fromTelegram = sidebarTab === "telegram";
+    return allUnifiedChats.filter((item) => item.kind === "user" && Boolean(item.user.isTelegram) === fromTelegram);
   }, [sidebarTab, allUnifiedChats, unreadUnifiedChats]);
 
   return {

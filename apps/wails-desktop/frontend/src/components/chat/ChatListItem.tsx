@@ -1,4 +1,4 @@
-import { BotBadge } from "./BotParts";
+import { BotBadge, TelegramBadge } from "./BotParts";
 import type { DragEvent } from "react";
 import { DirectNormal } from "iconsax-react";
 import type { Group, LastMessage, PublicUser } from "../../types";
@@ -84,6 +84,7 @@ function subtitleOf(
   const { user } = item;
   if (lastMessage) return chatPreview(lastMessage, currentUserId);
   if (user.isBot) return user.username ? `@${user.username}` : "";
+  if (user.isTelegram) return "Telegram orqali";
   if (!user.isOnline) return formatLastSeen(user.lastSeenAt);
   return user.statusText ? `onlayn • ${user.statusText}` : "onlayn";
 }
@@ -150,6 +151,7 @@ export function ChatListItem({
           <span className="user-display-name">
             {item.kind === "user" ? item.user.displayName : item.group.name}
             {item.kind === "user" && item.user.isBot && <BotBadge />}
+            {item.kind === "user" && item.user.isTelegram && <TelegramBadge />}
           </span>
           <span className="user-item-side">
             {pinned && <DirectNormal size={13} variant="Linear" color="currentColor" />}

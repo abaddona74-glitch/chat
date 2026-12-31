@@ -46,7 +46,7 @@ type ChatListPanelProps = {
   handleDrop: (targetChatId: string, items: { id: string; }[]) => void;
   handleDragEnd: () => void;
   allUnifiedChats: UnifiedChatItem[];
-  filteredUsers: PublicUser[];
+  onAddTelegram: () => void;
   setIsAddFriendOpen: Dispatch<SetStateAction<boolean>>;
   filteredGroups: Group[];
   unreadUnifiedChats: UnifiedChatItem[];
@@ -96,7 +96,7 @@ export function ChatListPanel({
   handleDrop,
   handleDragEnd,
   allUnifiedChats,
-  filteredUsers,
+  onAddTelegram,
   setIsAddFriendOpen,
   filteredGroups,
   unreadUnifiedChats,
@@ -199,6 +199,12 @@ export function ChatListPanel({
           Guruhlar
         </button>
         <button
+          className={`sidebar-tab${sidebarTab === "telegram" ? " active" : ""}`}
+          onClick={() => setSidebarTab("telegram")}
+        >
+          Telegram
+        </button>
+        <button
           className={`sidebar-tab${sidebarTab === "unread" ? " active" : ""}`}
           onClick={() => setSidebarTab("unread")}
         >
@@ -226,6 +232,7 @@ export function ChatListPanel({
       <div className="user-list">
         {/* ── Saved Messages (self-chat) ── */}
         {sidebarTab !== "unread" &&
+          sidebarTab !== "telegram" &&
           (!chatSearch.trim() ||
             "saved messages".includes(chatSearch.toLowerCase()) ||
             "saqlangan xabarlar".includes(chatSearch.toLowerCase())) && (
@@ -306,7 +313,7 @@ export function ChatListPanel({
           </p>
         )}
 
-        {sidebarTab === "contacts" && filteredUsers.length === 0 && nothingFound && (
+        {(sidebarTab === "contacts" || sidebarTab === "telegram") && visibleChats.length === 0 && nothingFound && (
           <div
             style={{
               padding: "24px 16px",
@@ -329,7 +336,7 @@ export function ChatListPanel({
             {!chatSearch && (
               <button
                 type="button"
-                onClick={() => setIsAddFriendOpen(true)}
+                onClick={() => (sidebarTab === "telegram" ? onAddTelegram() : setIsAddFriendOpen(true))}
                 style={{
                   background: "var(--accent-tint)",
                   color: "var(--accent-text)",
@@ -341,7 +348,7 @@ export function ChatListPanel({
                   cursor: "pointer",
                 }}
               >
-                + Do'st qo'shish
+                {sidebarTab === "telegram" ? "+ Telegram'dan qo'shish" : "+ Do'st qo'shish"}
               </button>
             )}
           </div>

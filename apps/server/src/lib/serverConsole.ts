@@ -8,6 +8,7 @@ import { auto, diff, fix, fixByItself, jobs, reject } from "./fixJobs.js";
 import { OWN_LOG, reportIncidents } from "./incidents.js";
 import { getRecentLogs } from "./monitor.js";
 import { prisma } from "./prisma.js";
+import { notTelegram } from "./telegram/bridge.js";
 import { profileUpdateSchema, updateProfile } from "./profile.js";
 import { findOrCreateServerBot, listenToBot } from "./serverBot.js";
 
@@ -86,7 +87,7 @@ function duration(seconds: number) {
 
 /** People by a part of the name, or exactly by username, email or "#id" from a button. */
 async function findPeople(words: string): Promise<Person[]> {
-  const people = { isBot: false };
+  const people = { isBot: false, ...notTelegram };
   const select = { id: true, displayName: true, username: true };
   if (words.startsWith("#")) return prisma.user.findMany({ where: { ...people, id: words.slice(1) }, select });
   const name = words.replace(/^@/, "").replace(/[\\%_]/g, "\\$&");
@@ -236,7 +237,7 @@ async function stats(io: Server): Promise<Reply> {
   const day = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const since = { where: { createdAt: { gte: day } } };
   const [users, messages, groupMessages] = await Promise.all([
-    prisma.user.count({ where: { isBot: false } }),
+    prisma.user.count({ where: { isBot: false, ...notTelegram } }),
     prisma.message.count(since),
     prisma.groupMessage.count(since)
   ]);

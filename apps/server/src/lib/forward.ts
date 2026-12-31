@@ -3,6 +3,7 @@ import type { Server } from "socket.io";
 import { notifyBot, notifyGroupBots } from "./bots.js";
 import { groupMessageExtras } from "./groups.js";
 import { isUserOnline } from "./presence.js";
+import { sendDirect } from "./telegram/bridge.js";
 import { prisma } from "./prisma.js";
 import { buildPushPreview, sendPushToUser } from "./push.js";
 
@@ -41,7 +42,7 @@ const copyOf = (m: Original) => ({
   durationSec: m.durationSec
 });
 
-/** Puts copies of the messages in another chat. An offline person gets one notification, not one for each. */
+/** Puts copies of the messages in another chat, or tells why it can't. An offline person gets one notification, not one for each. */
 export async function forwardMessages(io: Server, senderId: string, originals: Original[], to: ForwardTarget) {
   const sender = await prisma.user.findUnique({
     where: { id: senderId },
@@ -52,9 +53,13 @@ export async function forwardMessages(io: Server, senderId: string, originals: O
   if ("recipientId" in to) {
     const sent: Message[] = [];
     for (const original of originals) {
-      const message = await prisma.message.create({
-        data: { senderId, recipientId: to.recipientId, ...copyOf(original) }
-      });
+      const copy = { senderId, recipientId: to.recipientId, ...copyOf(original) };
+      const result = await sendDirect(io, copy, (link) => prisma.message.create({ data: { ...copy, ...link } }));
+      if ("refusal" in result) {
+        const part = sent.length > 0 ? ` (${originals.length} tadan ${sent.length} tasi yuborildi)` : "";
+        return { refusal: result.refusal + part };
+      }
+      const { message } = result;
       sent.push(message);
       io.to([`user:${senderId}`, `user:${to.recipientId}`]).emit("message:new", message);
       await notifyBot(message);
@@ -67,7 +72,7 @@ export async function forwardMessages(io: Server, senderId: string, originals: O
         data: { kind: "message", senderId, messageId: sent[0].id }
       });
     }
-    return sent;
+    return { sent };
   }
 
   const { groupId } = to;
@@ -96,5 +101,5 @@ export async function forwardMessages(io: Server, senderId: string, originals: O
       data: { kind: "group-message", groupId, senderId, messageId: sent[0].id }
     });
   }
-  return sent;
+  return { sent };
 }

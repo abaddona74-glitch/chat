@@ -148,6 +148,7 @@ import { GameInviteBanner } from "./components/chat/GameInviteBanner";
 import { ScheduleModal } from "./components/modals/ScheduleModal";
 import { RemindersDialog } from "./components/modals/RemindersDialog";
 import { AddFriendModal } from "./components/modals/AddFriendModal";
+import { AddTelegramDialog } from "./components/modals/AddTelegramDialog";
 import { AuthScreen } from "./components/auth/AuthScreen";
 import { CallOverlay } from "./components/call/CallOverlay";
 import { IncomingCallBanner } from "./components/call/IncomingCallBanner";
@@ -788,13 +789,16 @@ function App() {
   );
 
   /** Everyone who can take a call. */
-  const people = useMemo(() => users.filter((u) => !u.isBot), [users]);
+  const people = useMemo(() => users.filter((u) => !u.isBot && !u.isTelegram), [users]);
+  /** Everyone who can be in a group. */
+  const groupCandidates = useMemo(() => users.filter((u) => !u.isTelegram), [users]);
+  const telegramUser = chatMode === "user" && activeUser?.isTelegram ? activeUser : null;
   const botToStart =
     chatMode === "user" && activeUser?.isBot && !activeUser.botActive ? activeUser : null;
   const blockedUser = chatMode === "user" && activeUser?.isBlocked ? activeUser : null;
   const [userToBlock, setUserToBlock] = useState<PublicUser | null>(null);
   const closeBlocking = useCallback(() => setUserToBlock(null), []);
-  const canBlock = (user?: PublicUser | null) => Boolean(user && !user.isBot && user.id !== currentUser?.id);
+  const canBlock = (user?: PublicUser | null) => Boolean(user && !user.isBot && !user.isTelegram && user.id !== currentUser?.id);
   const changeBlock = async (user: PublicUser, isBlocked: boolean) => {
     try {
       await setBlocked(user.id, isBlocked);
@@ -927,7 +931,7 @@ function App() {
 
   const {
     pendingAttachments,
-    queueComposerFiles,
+    queueComposerFiles: queueFiles,
     removePendingAttachment,
     clearPendingAttachments,
     uploadFile,
@@ -942,6 +946,10 @@ function App() {
     setMessageType,
     messageType,
   });
+  const queueComposerFiles = (files: File[]) => {
+    if (telegramUser) toast.error("Telegram'ga hozircha faqat matn yuboriladi.");
+    else queueFiles(files);
+  };
 
   const {
     updateAvailable,
@@ -1185,7 +1193,6 @@ function App() {
     handleDragLeave,
     handleDrop,
     handleDragEnd,
-    filteredUsers,
     filteredGroups,
     allUnifiedChats,
     unreadUnifiedChats,
@@ -1201,7 +1208,7 @@ function App() {
     unreadCounts,
   });
   const forwardChats = useMemo(
-    () => sortChats(users.filter((u) => !u.isBot || u.botActive), groups),
+    () => sortChats(users.filter((u) => (u.isBot ? u.botActive : !u.isTelegram || u.telegramActive)), groups),
     [sortChats, users, groups],
   );
 
@@ -1481,6 +1488,9 @@ function App() {
   });
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
+  const [isAddTelegramOpen, setIsAddTelegramOpen] = useState(false);
+  const openAddTelegram = useCallback(() => setIsAddTelegramOpen(true), []);
+  const closeAddTelegram = useCallback(() => setIsAddTelegramOpen(false), []);
 
   useEffect(() => {
     if (!isWails) {
@@ -3161,6 +3171,7 @@ function App() {
           }
         }}
         onOpenAddFriend={() => setIsAddFriendOpen(true)}
+        onOpenAddTelegram={openAddTelegram}
         incomingFriendRequestsCount={incomingFriendRequests.length}
         onOpenCreateGroup={() => setShowCreateGroup(true)}
         onOpenSavedMessages={() => {
@@ -3338,6 +3349,7 @@ function App() {
       )}
 
       {isRemindersOpen && <RemindersDialog socket={socketRef.current} onClose={() => setIsRemindersOpen(false)} />}
+      {isAddTelegramOpen && <AddTelegramDialog onClose={closeAddTelegram} />}
 
       {/* ── SCHEDULE SEND MODAL ── */}
       <ScheduleModal
@@ -3410,7 +3422,7 @@ function App() {
         handleDrop={handleDrop}
         handleDragEnd={handleDragEnd}
         allUnifiedChats={allUnifiedChats}
-        filteredUsers={filteredUsers}
+        onAddTelegram={openAddTelegram}
         setIsAddFriendOpen={setIsAddFriendOpen}
         filteredGroups={filteredGroups}
         unreadUnifiedChats={unreadUnifiedChats}
@@ -3433,6 +3445,7 @@ function App() {
         canDrop={
           isChatOpen &&
           !botToStart &&
+          !telegramUser &&
           mutedUntilLabel(myMutedUntil) === null &&
           !showForwardModal &&
           !isInviteDialogOpen
@@ -3624,7 +3637,7 @@ function App() {
                   selectedIds={selectedMessageIds}
                   setSelectedIds={setSelectedMessageIds}
                   onOpenMenu={setMsgContextMenu}
-                  onReact={toggleReaction}
+                  onReact={telegramUser ? () => undefined : toggleReaction}
                   onPressBotButton={pressBotButton}
                   onAskBot={askInlineBot}
                   onJumpTo={scrollToMessage}
@@ -3790,6 +3803,8 @@ function App() {
               Blokdan chiqarish
             </button>
           </section>
+        ) : telegramUser && !telegramUser.telegramActive ? (
+          <section className="composer muted-bar">Bu suhbat Telegram'dan uzilgan. Sozlamalar → Xavfsizlik bo'limida qayta ulang.</section>
         ) : (
         <MutedBar mutedUntil={myMutedUntil}>
         <section className="composer">
@@ -3897,7 +3912,7 @@ function App() {
               />
             ) : (
               <>
-                <AttachMenu
+                {!telegramUser && <AttachMenu
                   composerFileInputRef={composerFileInputRef}
                   queueComposerFiles={queueComposerFiles}
                   chatMode={chatMode}
@@ -3905,7 +3920,7 @@ function App() {
                   peerIsBot={Boolean(activeUser?.isBot)}
                   handleStartP2PTransfer={handleStartP2PTransfer}
                   handleGetLocation={handleGetLocation}
-                />
+                />}
 
                 <ComposerInput
                   showMentionDropdown={showMentionDropdown}
@@ -3980,7 +3995,7 @@ function App() {
                   </button>
                 )}
 
-                {messageText.trim() || messageType !== "TEXT" ? (
+                {messageText.trim() || messageType !== "TEXT" || telegramUser ? (
                   <button
                     className="send-btn-round"
                     onClick={() => void sendMessage()}
@@ -4157,9 +4172,9 @@ function App() {
       <MessageContextMenu
         msgContextMenu={msgContextMenu}
         onClose={() => setMsgContextMenu(null)}
-        onToggleReaction={toggleReaction}
+        onToggleReaction={telegramUser ? undefined : toggleReaction}
         onReply={handleStartReply}
-        onEdit={handleStartEdit}
+        onEdit={telegramUser ? undefined : handleStartEdit}
         currentUserId={currentUser?.id}
         albumIds={menuAlbumIds}
         onForward={(messageIds) => {
@@ -4178,7 +4193,7 @@ function App() {
           setDeleteModalState({
             isOpen: true,
             messageIds,
-            canDeleteForEveryone: isMine && !isGroup,
+            canDeleteForEveryone: isMine && !isGroup && !telegramUser,
             recipientName: activePartnerName,
             isGroup,
           });
@@ -4331,7 +4346,7 @@ function App() {
         }}
         newGroupName={newGroupName}
         setNewGroupName={setNewGroupName}
-        users={users.filter((u) => u.id !== currentUser.id)}
+        users={groupCandidates.filter((u) => u.id !== currentUser.id)}
         newGroupMembers={newGroupMembers}
         setNewGroupMembers={setNewGroupMembers}
         onCreateGroup={createGroup}
@@ -4349,7 +4364,7 @@ function App() {
         isOpen={showAddGroupMembers && Boolean(activeGroup)}
         onClose={() => setShowAddGroupMembers(false)}
         activeGroup={activeGroup}
-        users={users}
+        users={groupCandidates}
         addMemberIds={addMemberIds}
         setAddMemberIds={setAddMemberIds}
         onAddMembers={addMembersToGroup}

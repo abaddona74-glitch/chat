@@ -251,7 +251,8 @@ export function ChatContextMenu({
 export interface MessageContextMenuProps {
   msgContextMenu: MessageContextMenuState | null;
   onClose: () => void;
-  onToggleReaction: (
+  /** Left out where reactions can't be put. */
+  onToggleReaction?: (
     messageId: string,
     emoji: string,
     isGroup: boolean,
@@ -337,7 +338,7 @@ export function MessageContextMenu({
         style={{ top: coords.top || msgContextMenu.y, left: coords.left || msgContextMenu.x }}
       >
         {/* Quick Emoji Reactions */}
-        <div
+        {onToggleReaction && <div
           className="context-menu-reactions"
           style={{
             display: "flex",
@@ -373,7 +374,7 @@ export function MessageContextMenu({
               {emoji}
             </button>
           ))}
-        </div>
+        </div>}
 
         {msgContextMenu.message.text && (
           <button

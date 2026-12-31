@@ -1,0 +1,244 @@
+import { MessageType, Prisma, type TelegramContact } from "@prisma/client";
+import type { HistoryReadUpdate, Message as TelegramText, TelegramClient } from "@mtcute/node";
+import type { Server } from "socket.io";
+import { isUserOnline } from "../presence.js";
+import { prisma } from "../prisma.js";
+import { buildPushPreview, sendPushToUser } from "../push.js";
+import { waitFor } from "../rateBucket.js";
+import { clients, explain, inputPeer } from "./clients.js";
+
+const SEND_TIMEOUT_MS = 20_000;
+/** What came while the server was off; older than that stays only in Telegram. */
+const MAX_MISSED = 500;
+
+const UNLINKED = "Bu suhbat Telegram'dan uzilgan. Sozlamalar → Xavfsizlik bo'limida qayta ulang.";
+const TEXT_ONLY = "Telegram'ga hozircha faqat matn yuboriladi.";
+export const NOT_IN_TELEGRAM = "Telegram suhbatida bu amal hali ishlamaydi.";
+
+/** For queries: accounts of this app, without the people from Telegram. */
+export const notTelegram = { telegramContact: { is: null } } satisfies Prisma.UserWhereInput;
+
+const findContact = (userId: string) => prisma.telegramContact.findUnique({ where: { userId } });
+
+export async function isTelegramPerson(...userIds: string[]): Promise<boolean> {
+  return (await prisma.telegramContact.count({ where: { userId: { in: userIds } } })) > 0;
+}
+
+const whyNot = (contact: TelegramContact, senderId: string) =>
+  contact.ownerId === senderId && contact.active && clients.has(senderId) ? null : UNLINKED;
+
+/** Why the person can't be written to in Telegram, null when they can; undefined when they are not from Telegram. */
+export async function whyCannotTelegram(senderId: string, recipientId: string): Promise<string | null | undefined> {
+  const contact = await findContact(recipientId);
+  return contact ? whyNot(contact, senderId) : undefined;
+}
+
+// ── One thing at a time in a chat ──
+
+const queues = new Map<string, Promise<unknown>>();
+
+/** Otherwise "read" could come before the message it is about has been saved. */
+function inTurn<T>(contactId: string, work: () => Promise<T>): Promise<T> {
+  const result = (queues.get(contactId) ?? Promise.resolve()).then(work);
+  const settled = result.catch(() => undefined).then(() => {
+    if (queues.get(contactId) === settled) queues.delete(contactId);
+  });
+  queues.set(contactId, settled);
+  return result;
+}
+
+const noteNewest = (contactId: string, telegramId: number) =>
+  prisma.telegramContact.updateMany({
+    where: { userId: contactId, lastMessageId: { lt: telegramId } },
+    data: { lastMessageId: telegramId }
+  });
+
+// ── From here to Telegram ──
+
+type Outgoing = { senderId: string; recipientId: string; type: MessageType; text?: string | null; replyToId?: string | null };
+type Link = { telegram?: { create: { contactId: string; telegramId: number } } };
+type Sent<T> = { refusal: string } | { message: T; viaTelegram: boolean };
+
+/**
+ * Saves a direct message with `save`. When the recipient is from Telegram it is sent there first, so a
+ * message that did not go through is never shown as sent. `save` puts what it is given into the new row.
+ */
+export async function sendDirect<T>(io: Server, message: Outgoing, save: (link: Link) => Promise<T>): Promise<Sent<T>> {
+  const contact = await findContact(message.recipientId);
+  if (!contact) return { message: await save({}), viaTelegram: false };
+  const refusal = whyNot(contact, message.senderId);
+  if (refusal) return { refusal };
+  const { text } = message;
+  if (message.type !== MessageType.TEXT || !text) return { refusal: TEXT_ONLY };
+  if (waitFor(`telegram:${message.senderId}`, 1, 10) > 0) {
+    return { refusal: "Telegram'ga juda tez yozyapsiz. Bir necha soniya kuting." };
+  }
+
+  return inTurn(contact.userId, async () => {
+    const client = clients.get(message.senderId);
+    if (!client) return { refusal: UNLINKED };
+    const answered = message.replyToId
+      ? await prisma.telegramMessage.findFirst({ where: { messageId: message.replyToId, contactId: contact.userId } })
+      : null;
+    const abortSignal = AbortSignal.timeout(SEND_TIMEOUT_MS);
+    let telegramId: number;
+    try {
+      const sent = await client.sendText(inputPeer(contact), text, { abortSignal, ...(answered && { replyTo: answered.telegramId }) });
+      telegramId = sent.id;
+    } catch (error) {
+      client.onError.emit(error as Error);
+      if (!abortSignal.aborted) return { refusal: explain(error) };
+      // It may still have arrived: then it is found in Telegram's history and shown.
+      void fetchMissed(io, client, contact.userId).catch(() => undefined);
+      return { refusal: "Telegram javob bermadi. Qayta yuborishdan oldin xabar yetib borganini tekshiring." };
+    }
+    const saved = await save({ telegram: { create: { contactId: contact.userId, telegramId } } });
+    await noteNewest(contact.userId, telegramId);
+    return { message: saved, viaTelegram: true };
+  });
+}
+
+/** The owner has read the person's messages here, so they are read in Telegram too. */
+export async function readInTelegram(ownerId: string, senderId: string) {
+  const client = clients.get(ownerId);
+  if (!client) return;
+  try {
+    const contact = await prisma.telegramContact.findFirst({ where: { userId: senderId, ownerId, active: true } });
+    if (!contact) return;
+    const newest = await prisma.telegramMessage.findFirst({
+      where: { contactId: senderId, message: { senderId, readAt: { not: null } } },
+      orderBy: { telegramId: "desc" }
+    });
+    if (newest) await client.readHistory(inputPeer(contact), { maxId: newest.telegramId });
+  } catch (error) {
+    client.onError.emit(error as Error);
+  }
+}
+
+// ── From Telegram to here ──
+
+const MEDIA: Record<string, string> = {
+  photo: "Rasm",
+  video: "Video",
+  voice: "Ovozli xabar",
+  audio: "Audio",
+  document: "Fayl",
+  sticker: "Stiker",
+  location: "Joylashuv",
+  live_location: "Joylashuv",
+  contact: "Kontakt",
+  poll: "So'rovnoma"
+};
+
+/** Files don't come over yet; the reader at least learns that there is one. */
+function textOf({ text, media }: TelegramText): string {
+  if (!media || media.type === "webpage") return text;
+  return [`[${MEDIA[media.type] ?? "Xabar"}: Telegram'da oching]`, text].filter(Boolean).join("\n");
+}
+
+/** Telegram's time has whole seconds only; its growing numbers keep the order within one. */
+const timeOf = ({ date, id }: TelegramText) => new Date(date.getTime() + (id % 1000));
+
+const replySelect = {
+  select: { id: true, senderId: true, text: true, type: true, fileName: true, fileUrl: true, thumbUrl: true }
+} as const;
+
+/** Saves a message from Telegram, also one the owner wrote on the phone. */
+async function receive(io: Server, contact: TelegramContact, source: TelegramText, { isRead = false, quiet = false } = {}) {
+  const text = source.isService ? "" : textOf(source);
+  if (text) {
+    const { ownerId, userId } = contact;
+    const [senderId, recipientId] = source.isOutgoing ? [ownerId, userId] : [userId, ownerId];
+    const answeredId = source.replyToMessage?.id;
+    const answered = answeredId
+      ? await prisma.telegramMessage.findUnique({ where: { contactId_telegramId: { contactId: userId, telegramId: answeredId } } })
+      : null;
+    // A live message goes after everything already on screen, even when the two clocks differ a little.
+    const createdAt = Date.now() - source.date.getTime() < 60_000 ? new Date() : timeOf(source);
+    try {
+      const message = await prisma.message.create({
+        data: {
+          senderId,
+          recipientId,
+          text,
+          createdAt,
+          replyToId: answered?.messageId,
+          readAt: isRead ? new Date() : null,
+          telegram: { create: { contactId: userId, telegramId: source.id } }
+        },
+        include: { replyTo: replySelect }
+      });
+      io.to(`user:${ownerId}`).emit("message:new", message);
+      if (!source.isOutgoing && !isRead && !quiet && !isUserOnline(ownerId)) {
+        const sender = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true, avatarUrl: true } });
+        await sendPushToUser(ownerId, {
+          title: sender?.displayName ?? "Telegram",
+          body: buildPushPreview(message),
+          avatarUrl: sender?.avatarUrl,
+          data: { kind: "message", senderId, messageId: message.id }
+        }).catch((error) => console.error("[Telegram] Push yuborilmadi:", error));
+      }
+    } catch (error) {
+      // Already here: sent from this app, or fetched a moment ago.
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+    }
+  }
+  await noteNewest(contact.userId, source.id);
+}
+
+/** Marks everything up to `maxId` as read: by the person when `byThem`, otherwise by the owner on another device. */
+async function markRead(io: Server, { ownerId, userId }: TelegramContact, maxId: number, byThem: boolean) {
+  const [senderId, recipientId] = byThem ? [ownerId, userId] : [userId, ownerId];
+  const readAt = new Date();
+  const { count } = await prisma.message.updateMany({
+    where: { senderId, recipientId, readAt: null, telegram: { is: { telegramId: { lte: maxId } } } },
+    data: { readAt }
+  });
+  if (count === 0) return;
+  const read = { readByUserId: recipientId, readAt: readAt.toISOString() };
+  if (byThem) return void io.to(`user:${ownerId}`).emit("message:read", read);
+  // The app clears the whole badge on this event, so it waits until nothing is unread.
+  const left = await prisma.message.count({ where: { senderId, recipientId, readAt: null } });
+  if (left === 0) io.to(`user:${ownerId}`).emit("message:read", { ...read, fromSenderId: userId });
+}
+
+/** Brings over what was written and read while nobody was listening. */
+export async function fetchMissed(io: Server, client: TelegramClient, contactId: string) {
+  await inTurn(contactId, async () => {
+    const contact = await findContact(contactId);
+    if (!contact?.active) return;
+    const peer = inputPeer(contact);
+    const [dialog] = await client.getPeerDialogs(peer);
+    if (!dialog) return;
+    if ((dialog.lastMessage?.id ?? 0) > contact.lastMessageId) {
+      const missed: TelegramText[] = [];
+      for await (const message of client.iterHistory(peer, { minId: contact.lastMessageId, limit: MAX_MISSED })) missed.push(message);
+      for (const [i, message] of missed.reverse().entries()) {
+        const isRead = !message.isOutgoing && message.id <= dialog.lastReadIngoing;
+        // One notification for all of them.
+        await receive(io, contact, message, { isRead, quiet: i < missed.length - 1 });
+      }
+    }
+    await markRead(io, contact, dialog.lastReadOutgoing, true);
+    await markRead(io, contact, dialog.lastReadIngoing, false);
+  });
+}
+
+/** Starts passing on what happens in the chosen chats. All other chats are ignored and never saved. */
+export function listen(io: Server, ownerId: string, client: TelegramClient) {
+  const about = (telegramId: number, work: (contact: TelegramContact) => Promise<void>) =>
+    void (async () => {
+      const contact = await prisma.telegramContact.findUnique({
+        where: { ownerId_telegramId: { ownerId, telegramId: BigInt(telegramId) } }
+      });
+      if (contact?.active) await inTurn(contact.userId, () => work(contact));
+    })().catch((error) => console.error("[Telegram] Xabar qabul qilinmadi:", error));
+
+  client.onNewMessage.add((message) => {
+    if (message.chat.type === "user") about(message.chat.id, (contact) => receive(io, contact, message));
+  });
+  client.onHistoryRead.add((update: HistoryReadUpdate) => {
+    // Groups and channels have ids below zero.
+    if (update.chatId > 0) about(update.chatId, (contact) => markRead(io, contact, update.maxReadId, update.isOutbox));
+  });
+}

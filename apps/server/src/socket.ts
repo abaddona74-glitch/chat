@@ -8,6 +8,7 @@ import { prisma } from "./lib/prisma.js";
 import { SignedIn, describeSession, readSession, roomOfDevice } from "./lib/sessions.js";
 import { areBlocked, emitPresence } from "./lib/blocks.js";
 import { canMessageUser, whyCannotMessage } from "./routes/friends.js";
+import { isTelegramPerson, NOT_IN_TELEGRAM, readInTelegram, sendDirect } from "./lib/telegram/bridge.js";
 import { whyCannotWrite } from "./lib/groups.js";
 import { pickInlineResult } from "./lib/botInline.js";
 import { notifyBot, notifyGroupBots } from "./lib/bots.js";
@@ -697,8 +698,9 @@ export function registerSocketHandlers(io: Server) {
         return;
       }
 
-      const message = await prisma.message.create({
+      const sent = await sendDirect(io, { ...payload, senderId: userId }, (link) => prisma.message.create({
         data: {
+          ...link,
           senderId: userId,
           recipientId: payload.recipientId,
           type: payload.type,
@@ -727,12 +729,18 @@ export function registerSocketHandlers(io: Server) {
             }
           }
         }
-      });
+      }));
+      if ("refusal" in sent) {
+        ack?.({ ok: false, error: sent.refusal, code: "TELEGRAM" });
+        return;
+      }
+      const { message } = sent;
 
       io.to(`user:${userId}`).emit("message:new", message);
       io.to(`user:${payload.recipientId}`).emit("message:new", message);
       void notifyBot(message);
-      void pushEventWithNames("message", {
+      // The monitor shows the text; what is written to people in Telegram is not for it.
+      if (!sent.viaTelegram) void pushEventWithNames("message", {
         fromUserId: userId,
         toUserId: payload.recipientId,
         messageType: payload.type,
@@ -794,6 +802,10 @@ export function registerSocketHandlers(io: Server) {
         ack?.({ ok: false, error: "Bu suhbatda xabarni tahrirlab bo'lmaydi." });
         return;
       }
+      if (await isTelegramPerson(message.recipientId)) {
+        ack?.({ ok: false, error: NOT_IN_TELEGRAM });
+        return;
+      }
 
       const updated = await prisma.message.update({
         where: { id: payload.messageId },
@@ -852,6 +864,7 @@ export function registerSocketHandlers(io: Server) {
           readAt: now.toISOString(),
           fromSenderId: payload.senderId
         });
+        void readInTelegram(userId, payload.senderId);
       }
 
       ack?.({ ok: true });
@@ -898,6 +911,8 @@ export function registerSocketHandlers(io: Server) {
         select: { senderId: true, recipientId: true }
       });
       if (!message || (await areBlocked(message.senderId, message.recipientId))) return;
+      // It would be seen only here.
+      if (await isTelegramPerson(message.senderId, message.recipientId)) return;
       const active = await toggleReaction({ messageId }, userId, emoji);
       io.to([`user:${message.senderId}`, `user:${message.recipientId}`]).emit("message:react", {
         messageId,
@@ -948,7 +963,7 @@ export function registerSocketHandlers(io: Server) {
         return;
       }
 
-      if (!await canMessageUser(userId, payload.recipientId)) {
+      if (!await canMessageUser(userId, payload.recipientId) || await isTelegramPerson(payload.recipientId)) {
         return;
       }
 

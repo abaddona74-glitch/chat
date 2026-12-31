@@ -85,7 +85,7 @@ export function RightPanel(props: RightPanelProps) {
   } = props;
 
   const isFriendChat =
-    chatMode === "user" && activeUser && activeUser.id !== currentUser?.id && !activeUser.isBot && !activeUser.isBlocked;
+    chatMode === "user" && activeUser && activeUser.id !== currentUser?.id && !activeUser.isBot && !activeUser.isTelegram && !activeUser.isBlocked;
   const answersEveryone = autoAnswerConfig.enabled && autoAnswerConfig.mode === "all";
   const answersActive =
     answersEveryone ||
@@ -144,7 +144,9 @@ export function RightPanel(props: RightPanelProps) {
               <CopyName username={activeUser.username} className="right-profile-username" />
             )}
             <small>
-              {activeUser.isOnline ? (
+              {activeUser.isTelegram ? (
+                "Telegram orqali"
+              ) : activeUser.isOnline ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "color-mix(in srgb, #22c55e 55%, var(--text))" }}>
                   <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22c55e", display: "inline-block" }} />
                   onlayn

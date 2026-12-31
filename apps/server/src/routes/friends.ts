@@ -3,6 +3,7 @@ import type { Server } from "socket.io";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { botChatAllowed } from "../lib/bots.js";
+import { isTelegramPerson, notTelegram, whyCannotTelegram } from "../lib/telegram/bridge.js";
 import { HIDDEN_PRESENCE, areBlocked, blocksOf } from "../lib/blocks.js";
 import { CONSOLE_EMAIL } from "../lib/serverConsole.js";
 import { authRequired } from "../middleware/auth.js";
@@ -142,6 +143,9 @@ export function createFriendsRouter(io: Server) {
     const target = await prisma.user.findUnique({ where: { id: userId }, select: { isBot: true } });
     if (!target) return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
     if (target.isBot) return res.status(400).json({ message: "Botni bloklash o'rniga to'xtating." });
+    if (await isTelegramPerson(userId)) {
+      return res.status(400).json({ message: "Uni Sozlamalar → Xavfsizlik → Telegram ro'yxatidan olib tashlang." });
+    }
 
     await prisma.$transaction([
       prisma.block.upsert({
@@ -206,6 +210,7 @@ export function createFriendsRouter(io: Server) {
         isEmailVerified: true,
         // Administrators have it without searching.
         email: { not: CONSOLE_EMAIL },
+        ...notTelegram,
         OR: [
           { displayName: { contains: q, mode: "insensitive" } },
           { username: { contains: q, mode: "insensitive" } },
@@ -320,7 +325,7 @@ export function createFriendsRouter(io: Server) {
     let targetUser = null;
     if (targetUserId) {
       targetUser = await prisma.user.findUnique({
-        where: { id: targetUserId, isEmailVerified: true },
+        where: { id: targetUserId, isEmailVerified: true, ...notTelegram },
         select: { id: true, displayName: true, username: true, email: true, avatarUrl: true, isBot: true }
       });
     } else if (query && query.trim()) {
@@ -328,6 +333,7 @@ export function createFriendsRouter(io: Server) {
       targetUser = await prisma.user.findFirst({
         where: {
           isEmailVerified: true,
+          ...notTelegram,
           OR: [
             { username: { equals: q, mode: "insensitive" } },
             { email: { equals: q, mode: "insensitive" } }
@@ -563,7 +569,7 @@ export function createFriendsRouter(io: Server) {
 }
 
 // ── PERMISSION HELPER ──
-type Refusal = { message: string; code: "BLOCKED" | "FRIEND_REQUIRED" };
+type Refusal = { message: string; code: "BLOCKED" | "FRIEND_REQUIRED" | "TELEGRAM" };
 
 /** Why these two can't reach each other, or null when no one has blocked the other. */
 async function whyBlocked(meId: string, otherId: string): Promise<Refusal | null> {
@@ -578,6 +584,8 @@ async function whyBlocked(meId: string, otherId: string): Promise<Refusal | null
 
 /** Why the message can't be sent, or null when it can. */
 export async function whyCannotMessage(senderId: string, recipientId: string): Promise<Refusal | null> {
+  const telegram = await whyCannotTelegram(senderId, recipientId);
+  if (telegram !== undefined) return telegram === null ? null : { message: telegram, code: "TELEGRAM" };
   const blocked = await whyBlocked(senderId, recipientId);
   if (blocked) return blocked;
   if (await knowEachOther(senderId, recipientId)) return null;

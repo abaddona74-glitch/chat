@@ -7,6 +7,11 @@ export function BotBadge() {
   return <span className="bot-badge">BOT</span>;
 }
 
+/** Marks a person who is written to in Telegram. */
+export function TelegramBadge() {
+  return <span className="bot-badge">TELEGRAM</span>;
+}
+
 /** What the bot does, shown while its chat is empty. */
 export function BotIntro({ bot }: { bot: PublicUser }) {
   return (

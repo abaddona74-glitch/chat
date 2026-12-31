@@ -5,6 +5,7 @@ import { z } from "zod";
 import { notifyBotMemberships, notifyGroupBots, notifyGroupChange } from "../lib/bots.js";
 import { groupInclude, groupMessageExtras, removeFromGroup, setMuted, whyCannotWrite } from "../lib/groups.js";
 import { lastMessageSelect, trimPreview } from "../lib/lastMessages.js";
+import { notTelegram } from "../lib/telegram/bridge.js";
 import { prisma } from "../lib/prisma.js";
 import { gameInviteSelect } from "../lib/gameInvites.js";
 import { reactionSelect } from "../lib/reactions.js";
@@ -95,7 +96,7 @@ export function createGroupsRouter(io: Server) {
 
     // Ensure all member IDs are valid users
     const validUsers = await prisma.user.findMany({
-      where: { id: { in: memberIds }, isEmailVerified: true },
+      where: { id: { in: memberIds }, isEmailVerified: true, ...notTelegram },
       select: { id: true }
     });
     // Nobody is put into a group by a person they have blocked.
@@ -280,7 +281,7 @@ export function createGroupsRouter(io: Server) {
 
     const { memberIds } = parsed.data;
     const validUsers = await prisma.user.findMany({
-      where: { id: { in: memberIds }, isEmailVerified: true },
+      where: { id: { in: memberIds }, isEmailVerified: true, ...notTelegram },
       select: { id: true }
     });
 

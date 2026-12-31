@@ -1,4 +1,4 @@
-import { BotBadge } from "./chat/BotParts";
+import { BotBadge, TelegramBadge } from "./chat/BotParts";
 import { useEffect, useRef } from "react";
 import { Call, CloseCircle, Copy, Message, Slash } from "iconsax-react";
 import { PublicUser, ZeroTierNetwork } from "../types";
@@ -102,9 +102,9 @@ export function UserProfileModal({
               <div className="pf-avatar">{getInitialLetter(user.displayName)}</div>
             )}
             <strong>
-              {user.displayName} {user.isBot && <BotBadge />}
+              {user.displayName} {user.isBot && <BotBadge />}{user.isTelegram && <TelegramBadge />}
             </strong>
-            {!user.isBot && (
+            {!user.isBot && !user.isTelegram && (
               <span className={user.isOnline ? "online" : undefined}>
                 {user.isOnline ? "onlayn" : formatLastSeen(user.lastSeenAt)}
               </span>
@@ -128,7 +128,7 @@ export function UserProfileModal({
               <Message size={18} variant="Linear" color="currentColor" />
               Xabar yozish
             </button>
-            {onCall && !user.isBot && (
+            {onCall && !user.isBot && !user.isTelegram && (
               <button
                 type="button"
                 className="st-btn"

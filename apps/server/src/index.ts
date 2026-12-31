@@ -23,6 +23,8 @@ import { incidentsRouter } from "./routes/incidents.js";
 import { workerRouter } from "./routes/worker.js";
 import { createBotsRouter } from "./routes/bots.js";
 import { createBotApiRouter } from "./routes/botApi.js";
+import { createTelegramRouter } from "./routes/telegram.js";
+import { startTelegram } from "./lib/telegram/accounts.js";
 import { startBotUpdateCleanup } from "./lib/bots.js";
 import {
   androidUpdatesDir,
@@ -687,6 +689,7 @@ app.use("/groups", createGroupsRouter(io));
 app.use("/upload", uploadRouter);
 app.use("/tts", ttsRouter);
 app.use("/reminders", remindersRouter);
+app.use("/telegram", createTelegramRouter(io));
 app.use("/dev", devRouter);
 app.use("/incidents", incidentsRouter);
 app.use("/worker", workerRouter);
@@ -711,6 +714,7 @@ startMessageScheduler(io);
 startBotUpdateCleanup();
 void startServerConsole(io);
 void startReminderBot(io).catch((error) => console.error("[Eslatma] Bot ishga tushmadi:", error));
+void startTelegram(io).catch((error) => console.error("[Telegram] Ishga tushmadi:", error));
 
 server.listen(env.PORT, () => {
   console.log(`Server running on http://localhost:${env.PORT}`);

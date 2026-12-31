@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
 import { PresencePayload } from "../lib/callEvents";
 import { messageMentionsUser } from "../lib/mentions";
+import { TELEGRAM_CHANGED } from "../lib/telegram";
 import { P2PTransferItem } from "../lib/p2p";
 import { isNativeMobileRuntime, StartP2PSender, CancelP2PTransfer } from "../platform/bridge";
 import { PublicUser, ChatMode, MessageType, FriendRequestItem, Message, ZeroTierNetwork, LastMessage, BotCallbackAnswer, BotKeyboard } from "../types";
@@ -205,6 +206,11 @@ export function useChatSocketHandlers({
       socket.on("block:changed", ({ userId, isBlocked }: { userId: string; isBlocked: boolean }) => {
         setUsers((prev) => prev.map((user) => (user.id === userId ? { ...user, isBlocked } : user)));
         setProfileViewUser((prev) => (prev?.id === userId ? { ...prev, isBlocked } : prev));
+      });
+
+      socket.on("telegram:changed", () => {
+        fetchUsers().catch(() => undefined);
+        window.dispatchEvent(new Event(TELEGRAM_CHANGED));
       });
 
       socket.on("session:revoked", () => {

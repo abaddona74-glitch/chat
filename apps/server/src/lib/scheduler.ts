@@ -7,6 +7,7 @@ import { buildPushPreview, sendPushToUser } from "./push.js";
 import { whyCannotWrite } from "./groups.js";
 import { notifyBot, notifyGroupBots } from "./bots.js";
 import { whyCannotMessage } from "../routes/friends.js";
+import { sendDirect } from "./telegram/bridge.js";
 
 let schedulerInterval: NodeJS.Timeout | null = null;
 let isProcessing = false;
@@ -177,10 +178,12 @@ export function startMessageScheduler(io: Server) {
               continue;
             }
 
-            const message = await prisma.message.create({
+            const { senderId, recipientId, type, text, replyToId } = item;
+            const sent = await sendDirect(io, { senderId, recipientId, type, text, replyToId }, (link) => prisma.message.create({
               data: {
+                ...link,
                 senderId: item.senderId,
-                recipientId: item.recipientId,
+                recipientId,
                 type: item.type,
                 text: item.text,
                 fileUrl: item.fileUrl,
@@ -206,13 +209,21 @@ export function startMessageScheduler(io: Server) {
                   }
                 }
               }
-            });
+            }));
+            if ("refusal" in sent) {
+              await prisma.scheduledMessage.update({
+                where: { id: item.id },
+                data: { status: "FAILED", error: sent.refusal }
+              });
+              continue;
+            }
+            const { message } = sent;
 
             io.to(`user:${item.senderId}`).emit("message:new", message);
             io.to(`user:${item.recipientId}`).emit("message:new", message);
             void notifyBot(message);
 
-            void pushEventWithNames("message", {
+            if (!sent.viaTelegram) void pushEventWithNames("message", {
               fromUserId: item.senderId,
               toUserId: item.recipientId,
               messageType: item.type,

@@ -2,6 +2,7 @@ import { GameAnswer, type Prisma } from "@prisma/client";
 import type { Server } from "socket.io";
 import { z } from "zod";
 import { whyCannotMessage } from "../routes/friends.js";
+import { notTelegram } from "./telegram/bridge.js";
 import { groupMessageExtras, whyCannotWrite } from "./groups.js";
 import { pushEventWithNames } from "./monitor.js";
 import { isUserOnline } from "./presence.js";
@@ -61,7 +62,7 @@ export async function sendGameInvite(io: Server, senderId: string, raw: unknown)
   if (recipientId) {
     if (recipientId === senderId) return refuse("O'zingizni o'yinga chaqirib bo'lmaydi.");
     const recipient = await prisma.user.findFirst({
-      where: { id: recipientId, isEmailVerified: true, isBot: false },
+      where: { id: recipientId, isEmailVerified: true, isBot: false, ...notTelegram },
       select: { id: true }
     });
     if (!recipient) return refuse("Qabul qiluvchi topilmadi.");

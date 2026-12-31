@@ -57,6 +57,10 @@ export type PublicUser = {
   unreadCount?: number;
   zerotierNetworks?: ZeroTierNetwork[] | null;
   isBot?: boolean;
+  /** Not an account here but a person in Telegram; only text goes there. */
+  isTelegram?: boolean;
+  /** For people from Telegram: they can still be written to. */
+  telegramActive?: boolean;
   /** For bots: this user has started it and has not stopped it since. */
   botActive?: boolean;
   botDescription?: string | null;
@@ -276,7 +280,7 @@ export type AutoAnswerConfig = {
 
 export type ChatMode = "user" | "group" | "saved";
 
-export type SidebarTab = "all" | "contacts" | "groups" | "unread";
+export type SidebarTab = "all" | "contacts" | "groups" | "telegram" | "unread";
 
 export type MobileBottomTab = "chats" | "groups" | "settings" | "profile";
 

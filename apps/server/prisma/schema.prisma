@@ -69,6 +69,49 @@ model User {
   legacyTokensRevokedAt DateTime?
   blocks              Block[]            @relation("Blocker")
   blockedBy           Block[]            @relation("Blocked")
+  telegramAccount     TelegramAccount?
+  /// Set when this is not an account but a person the owner writes to in Telegram.
+  telegramContact     TelegramContact?   @relation("TelegramPerson")
+  telegramContacts    TelegramContact[]  @relation("TelegramOwner")
+}
+
+/// The user's own Telegram, linked by QR code.
+model TelegramAccount {
+  userId     String   @id
+  telegramId BigInt
+  name       String
+  /// Gives full access to that Telegram, so it is encrypted; the key is only in the environment.
+  session    String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Someone in Telegram the owner chose to write to from here. `userId` stands for them in the chats.
+model TelegramContact {
+  userId        String            @id
+  ownerId       String
+  telegramId    BigInt
+  accessHash    String
+  /// False once taken off the list: the history stays, new messages don't go through.
+  active        Boolean           @default(true)
+  /// The newest Telegram message seen in this chat; what came later while the server was off is fetched.
+  lastMessageId Int               @default(0)
+  user          User              @relation("TelegramPerson", fields: [userId], references: [id], onDelete: Cascade)
+  owner         User              @relation("TelegramOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  messages      TelegramMessage[]
+
+  @@unique([ownerId, telegramId])
+}
+
+/// Which Telegram message a message is, so none comes twice.
+model TelegramMessage {
+  messageId  String          @id
+  contactId  String
+  telegramId Int
+  message    Message         @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  contact    TelegramContact @relation(fields: [contactId], references: [userId], onDelete: Cascade)
+
+  @@unique([contactId, telegramId])
 }
 
 /// One signed-in device. Its token works only while this row is here.
@@ -190,6 +233,7 @@ model Message {
   botUpdates          BotUpdate[]
   reactions           Reaction[]
   gameInvite          GameInvite?
+  telegram            TelegramMessage?
   sender              User        @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   recipient           User        @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
 

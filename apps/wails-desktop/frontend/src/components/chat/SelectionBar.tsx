@@ -126,7 +126,7 @@ export function SelectionBar({
           setDeleteModalState({
             isOpen: true,
             messageIds: [...selectedMessageIds],
-            canDeleteForEveryone: hasMyMessage,
+            canDeleteForEveryone: hasMyMessage && !users.find((u) => u.id === selectedUserId)?.isTelegram,
             recipientName: activePartnerName,
             isGroup,
           });

@@ -9,6 +9,7 @@ import {
   UserAdd,
   ArrowRight2,
   NotificationBing,
+  Send2,
 } from "iconsax-react";
 import { PublicUser } from "../../types";
 import { getInitialLetter, hasUsableAvatar, normalizeFileUrl } from "../../utils/formatters";
@@ -24,6 +25,7 @@ export interface BurgerMenuProps {
   >;
   onOpenMyProfile: () => void;
   onOpenAddFriend: () => void;
+  onOpenAddTelegram: () => void;
   incomingFriendRequestsCount?: number;
   onOpenCreateGroup: () => void;
   onOpenCreateBot: () => void;
@@ -68,6 +70,7 @@ export function BurgerMenu(props: BurgerMenuProps) {
     setBrokenAvatarIds,
     onOpenMyProfile,
     onOpenAddFriend,
+    onOpenAddTelegram,
     incomingFriendRequestsCount,
     onOpenCreateGroup,
     onOpenCreateBot,
@@ -144,6 +147,7 @@ export function BurgerMenu(props: BurgerMenuProps) {
           <MenuItem icon={UserAdd} label="Do'st qo'shish" onClick={run(onOpenAddFriend)}>
             {requests > 0 && <span className="menu-badge">{requests}</span>}
           </MenuItem>
+          <MenuItem icon={Send2} label="Telegram'dan qo'shish" onClick={run(onOpenAddTelegram)} />
           <MenuItem icon={Profile2User} label="Guruh yaratish" onClick={run(onOpenCreateGroup)} />
           <MenuItem icon={MessageProgramming} label="Bot yaratish" onClick={run(onOpenCreateBot)} />
           <hr />

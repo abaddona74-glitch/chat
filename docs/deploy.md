@@ -66,6 +66,7 @@ Exit codes: `0` done, `1` stopped with the running version untouched, `3` needs 
 - Calls need no settings of their own: apps ask `/calls/ice` for the TURN address and a password valid for one day, made from `TURN_SECRET` in `.env`.
 - Keys (`SMTP_*`, Google, Firebase, anything new) are never typed on the server. Write them into `apps/server/.env.production` on this computer and deploy: they go to `/opt/chat/.env.keys` over SSH. When only a key changed, the deploy just restarts, and puts the old keys back if the server does not start.
 - What belongs to the server itself (database password, `JWT_SECRET`, `TURN_SECRET`, addresses) it makes on the first deploy, in `/opt/chat/.env`.
+- The Telegram bridge needs `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` (my.telegram.org) and `TELEGRAM_SESSION_KEY` (64 hex characters); without all three it is hidden in the apps. Never change `TELEGRAM_SESSION_KEY`: the linked accounts stop opening. Never run two servers on copies of one database: Telegram ends a session used from two places.
 - `.env.production` is not in git and the repository is public: keep a copy in a password manager, or the keys are lost with this computer.
 - By hand: `cd /opt/chat && docker compose ps`, `docker compose logs -n 100 server`.
 - The server also runs someone else's bot, `obunabol-bot`. Do not touch it, and do not run `docker system prune`.

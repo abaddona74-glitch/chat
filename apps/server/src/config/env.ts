@@ -3,6 +3,10 @@ import { z } from "zod";
 
 config();
 
+/** Optional; `NAME=` with nothing after it counts as not set. */
+const filled = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
+
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   CLIENT_URL: z.string().min(1),
@@ -32,7 +36,12 @@ const envSchema = z.object({
   TURN_SECRET: z.string().min(16).optional(),
   UPDATE_NOTIFY_TOKEN: z.string().min(12).optional(),
   /** Lets the "usta" on the administrator's computer in; without it there are no such doors. */
-  WORKER_TOKEN: z.string().min(32).optional()
+  WORKER_TOKEN: z.string().min(32).optional(),
+  /** From my.telegram.org. Without all three of these nobody can link their Telegram. */
+  TELEGRAM_API_ID: filled(z.coerce.number().int().positive()),
+  TELEGRAM_API_HASH: filled(z.string().min(16)),
+  /** 32 bytes in hex; encrypts the Telegram sessions in the database. If it is lost, everyone links again. */
+  TELEGRAM_SESSION_KEY: filled(z.string().regex(/^[\da-f]{64}$/i, "TELEGRAM_SESSION_KEY 64 ta hex belgi bo'lishi kerak."))
 });
 
 export const env = envSchema.parse(process.env);

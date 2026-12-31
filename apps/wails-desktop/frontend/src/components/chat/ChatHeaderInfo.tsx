@@ -1,7 +1,7 @@
 import { Flash } from "iconsax-react";
 import { PublicUser, AutoAnswerConfig, Group, ChatMode } from "../../types";
 import { formatLastSeen } from "../../utils/formatters";
-import { BotBadge } from "./BotParts";
+import { BotBadge, TelegramBadge } from "./BotParts";
 
 type ChatHeaderInfoProps = {
   selectedUserId: string;
@@ -46,6 +46,7 @@ export function ChatHeaderInfo({
             <strong style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
               <span>{activeUser?.displayName ?? "Suhbatdoshni tanlang"}</span>
               {activeUser?.isBot && <BotBadge />}
+              {activeUser?.isTelegram && <TelegramBadge />}
               {activeUser && autoAnswerConfig.selectedUserIds.includes(activeUser.id) && (
                 <span
                   title="Bu do'stingiz avto-javobgichda kutilmoqda"
@@ -78,6 +79,8 @@ export function ChatHeaderInfo({
                 <span role="status">Qo'ng'iroq qilinmoqda…</span>
               ) : activeUser?.isBot ? (
                 activeUser.username && `@${activeUser.username}`
+              ) : activeUser?.isTelegram ? (
+                activeUser.telegramActive ? "Telegram orqali" : "Telegram'dan uzilgan"
               ) : activeUser?.isOnline ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "color-mix(in srgb, #22c55e 55%, var(--text))" }}>
                   <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#22c55e", display: "inline-block" }} />

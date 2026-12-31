@@ -102,7 +102,7 @@ export function CallActions({
       )}
       {(chatMode === "group"
         ? activeGroup
-        : activeUser && !activeUser.isBot && !activeUser.isBlocked && selectedUserId !== currentUser.id) && (
+        : activeUser && !activeUser.isBot && !activeUser.isTelegram && !activeUser.isBlocked && selectedUserId !== currentUser.id) && (
         <button
           type="button"
           className="hdr-ic"
@@ -118,6 +118,7 @@ export function CallActions({
         chatMode === "user" &&
         selectedUserId !== currentUser.id &&
         !activeUser?.isBot &&
+        !activeUser?.isTelegram &&
         !activeUser?.isBlocked && (
           <button
             className="hdr-ic"

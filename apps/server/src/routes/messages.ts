@@ -12,12 +12,15 @@ import { reactionSelect } from "../lib/reactions.js";
 import { areBlocked } from "../lib/blocks.js";
 import { authRequired } from "../middleware/auth.js";
 import { whyCannotMessage } from "./friends.js";
+import { isTelegramPerson, NOT_IN_TELEGRAM, readInTelegram, sendDirect } from "../lib/telegram/bridge.js";
 import { notifyBot } from "../lib/bots.js";
 
 const getMessagesQuerySchema = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30)
 });
+
+const ONLY_FOR_ME = "Telegram suhbatida xabarni hozircha faqat o'zingiz uchun o'chirish mumkin.";
 
 const SEARCH_LIMIT = 40;
 const searchQuerySchema = z.object({ q: z.string().trim().min(2).max(100) });
@@ -201,8 +204,9 @@ export function createMessagesRouter(io: Server) {
     const refusal = await whyCannotMessage(me.id, payload.recipientId);
     if (refusal) return res.status(403).json(refusal);
 
-    const message = await prisma.message.create({
+    const sent = await sendDirect(io, { ...payload, senderId: me.id }, (link) => prisma.message.create({
       data: {
+        ...link,
         senderId: me.id,
         recipientId: payload.recipientId,
         type: payload.type,
@@ -230,7 +234,9 @@ export function createMessagesRouter(io: Server) {
           }
         }
       }
-    });
+    }));
+    if ("refusal" in sent) return res.status(400).json({ message: sent.refusal, code: "TELEGRAM" });
+    const { message } = sent;
 
     io.to(`user:${me.id}`).emit("message:new", message);
     io.to(`user:${payload.recipientId}`).emit("message:new", message);
@@ -288,6 +294,7 @@ export function createMessagesRouter(io: Server) {
     if (await areBlocked(me.id, message.recipientId)) {
       return res.status(403).json({ message: "Bu suhbatda xabarni tahrirlab bo'lmaydi.", code: "BLOCKED" });
     }
+    if (await isTelegramPerson(message.recipientId)) return res.status(400).json({ message: NOT_IN_TELEGRAM });
 
     const updated = await prisma.message.update({
       where: { id },
@@ -338,6 +345,7 @@ export function createMessagesRouter(io: Server) {
         readByUserId: me.id,
         readAt: now.toISOString()
       });
+      void readInTelegram(me.id, senderId);
     }
 
     return res.json({ readCount: result.count });
@@ -374,6 +382,9 @@ export function createMessagesRouter(io: Server) {
 
     if (messages.length === 0) {
       return res.status(404).json({ message: "O'chiriladigan xabar topilmadi." });
+    }
+    if (forEveryone && (await isTelegramPerson(...messages.map((m) => m.recipientId)))) {
+      return res.status(400).json({ message: ONLY_FOR_ME });
     }
 
     const processedIds: string[] = [];
@@ -465,6 +476,10 @@ export function createMessagesRouter(io: Server) {
       return res.status(404).json({ message: "O'chiriladigan xabar topilmadi." });
     }
 
+    if (forEveryone && (await isTelegramPerson(message.recipientId))) {
+      return res.status(400).json({ message: ONLY_FOR_ME });
+    }
+
     if (forEveryone && message.senderId === me.id) {
       await prisma.message.delete({ where: { id } });
 
@@ -500,6 +515,10 @@ export function createMessagesRouter(io: Server) {
     const me = req.user!;
     const { otherUserId } = req.params;
     const forEveryone = req.query.forEveryone === "true" || req.body?.forEveryone === true;
+
+    if (forEveryone && (await isTelegramPerson(otherUserId))) {
+      return res.status(400).json({ message: ONLY_FOR_ME });
+    }
 
     if (forEveryone) {
       // 1. Sent by ME -> delete completely
@@ -599,7 +618,8 @@ export function createMessagesRouter(io: Server) {
     }
 
     const forwarded = await forwardMessages(io, me.id, originals, groupId ? { groupId } : { recipientId: recipientId! });
-    return res.status(201).json({ messages: forwarded });
+    if ("refusal" in forwarded) return res.status(400).json({ message: forwarded.refusal, code: "TELEGRAM" });
+    return res.status(201).json({ messages: forwarded.sent });
   });
 
   return router;

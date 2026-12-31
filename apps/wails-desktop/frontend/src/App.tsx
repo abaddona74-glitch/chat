@@ -33,6 +33,7 @@ import { useChatRemoval } from "./hooks/useChatRemoval";
 import { useMessageDeletion } from "./hooks/useMessageDeletion";
 import { useAcceptCall } from "./hooks/useAcceptCall";
 import { useStartCall } from "./hooks/useStartCall";
+import { useMobileCallLink } from "./hooks/useMobileCallLink";
 import { useScheduledMessage } from "./hooks/useScheduledMessage";
 import { useBotChat } from "./hooks/useBotChat";
 import { useGameInvites } from "./hooks/useGameInvites";
@@ -149,6 +150,7 @@ import { ScheduleModal } from "./components/modals/ScheduleModal";
 import { RemindersDialog } from "./components/modals/RemindersDialog";
 import { AddFriendModal } from "./components/modals/AddFriendModal";
 import { AddTelegramDialog } from "./components/modals/AddTelegramDialog";
+import { CallLinkDialog } from "./components/modals/CallLinkDialog";
 import { AuthScreen } from "./components/auth/AuthScreen";
 import { CallOverlay } from "./components/call/CallOverlay";
 import { IncomingCallBanner } from "./components/call/IncomingCallBanner";
@@ -1491,6 +1493,10 @@ function App() {
   const [isAddTelegramOpen, setIsAddTelegramOpen] = useState(false);
   const openAddTelegram = useCallback(() => setIsAddTelegramOpen(true), []);
   const closeAddTelegram = useCallback(() => setIsAddTelegramOpen(false), []);
+  // Opened from a call page; waits here until the person has signed in.
+  const [callLink, setCallLink] = useState<string | null>(null);
+  const closeCallLink = useCallback(() => setCallLink(null), []);
+  useMobileCallLink(setCallLink);
 
   useEffect(() => {
     if (!isWails) {
@@ -1509,6 +1515,10 @@ function App() {
             const userId =
               typeof parsed?.userId === "string" ? parsed.userId : undefined;
             pendingCallActionHandlerRef.current(action, userId);
+            return;
+          }
+          if (parsed?.kind === "call-link") {
+            setCallLink(String(parsed.token));
             return;
           }
           if (parsed?.kind === "invite-answer") {
@@ -2694,6 +2704,17 @@ function App() {
     stopCall,
   });
 
+  const callLinkOwner = async (ownerId: string) => {
+    // The new friend has to be in the list for the chat and the call to show a name.
+    await fetchUsers().catch(() => undefined);
+    setChatMode("user");
+    setSelectedUserId(ownerId);
+    setSelectedGroupId("");
+    if (isMobileViewport) setIsMobileChatOpen(true);
+    if (callStatusRef.current !== "idle") return void toast.error("Avval hozirgi qo'ng'iroqni tugating.");
+    await startCall(ownerId);
+  };
+
   // Expose latest startCall via ref so non-component code (auto-resume effect) can call it
   startCallRef.current = startCall;
 
@@ -3350,6 +3371,7 @@ function App() {
 
       {isRemindersOpen && <RemindersDialog socket={socketRef.current} onClose={() => setIsRemindersOpen(false)} />}
       {isAddTelegramOpen && <AddTelegramDialog onClose={closeAddTelegram} />}
+      {callLink && isSocketConnected && <CallLinkDialog token={callLink} onClose={closeCallLink} onJoined={callLinkOwner} />}
 
       {/* ── SCHEDULE SEND MODAL ── */}
       <ScheduleModal
@@ -4193,7 +4215,7 @@ function App() {
           setDeleteModalState({
             isOpen: true,
             messageIds,
-            canDeleteForEveryone: isMine && !isGroup && !telegramUser,
+            canDeleteForEveryone: isMine && !isGroup && (!telegramUser || Boolean(telegramUser.telegramActive)),
             recipientName: activePartnerName,
             isGroup,
           });

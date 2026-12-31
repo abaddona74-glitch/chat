@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Send2 } from "iconsax-react";
 import toast from "react-hot-toast";
 import { api } from "../../lib/api";
 import { PublicUser } from "../../types";
@@ -9,7 +10,12 @@ export function BotBadge() {
 
 /** Marks a person who is written to in Telegram. */
 export function TelegramBadge() {
-  return <span className="bot-badge">TELEGRAM</span>;
+  return (
+    <span className="bot-badge telegram">
+      <Send2 size={11} variant="Bold" color="currentColor" />
+      Telegram
+    </span>
+  );
 }
 
 /** What the bot does, shown while its chat is empty. */

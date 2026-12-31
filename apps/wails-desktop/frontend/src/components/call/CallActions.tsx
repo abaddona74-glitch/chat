@@ -1,8 +1,10 @@
 import { CallSlash, Call, Game, Setting4, Flash, SidebarRight } from "iconsax-react";
-import { MutableRefObject, Dispatch, SetStateAction, RefObject } from "react";
+import { MutableRefObject, Dispatch, SetStateAction, RefObject, useState } from "react";
 import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
 import { IncomingCallPayload } from "../../lib/callEvents";
+import { sendCallLink } from "../../lib/callLinks";
+import { readAxiosMessage } from "../../utils/formatters";
 import { PublicUser, CallStatus, ChatMode, Group, AutoAnswerConfig } from "../../types";
 
 type CallActionsProps = {
@@ -84,6 +86,18 @@ export function CallActions({
   setRightOpen,
   onInviteToGame,
 }: CallActionsProps) {
+  const [isSendingLink, setIsSendingLink] = useState(false);
+  const callInTelegram = async (person: PublicUser) => {
+    setIsSendingLink(true);
+    try {
+      await sendCallLink(person.id);
+      toast.success(`Qo'ng'iroq linki yuborildi. ${person.displayName} qo'shilsa, sizga jiringlaydi.`, { duration: 6000 });
+    } catch (error) {
+      toast.error(readAxiosMessage(error, "Linkni yuborib bo'lmadi"));
+    } finally {
+      setIsSendingLink(false);
+    }
+  };
   return (
     <div className="call-actions">
       {activeUser && activeUser.clientType && (
@@ -130,6 +144,18 @@ export function CallActions({
             <Call size={20} color="currentColor" variant="Linear" />
           </button>
         )}
+      {chatMode === "user" && activeUser?.isTelegram && activeUser.telegramActive && (
+        <button
+          type="button"
+          className="hdr-ic"
+          disabled={isSendingLink}
+          onClick={() => void callInTelegram(activeUser)}
+          title="Telegram'ga qo'ng'iroq linkini yuborish"
+          aria-label="Telegram'ga qo'ng'iroq linkini yuborish"
+        >
+          <Call size={20} color="currentColor" variant="Linear" />
+        </button>
+      )}
       {callStatus === "idle" && chatMode === "group" && activeGroup && (
         <button
           className={joinableActiveGroupUserIds.length > 0 ? "header-call-btn" : "hdr-ic"}

@@ -54,6 +54,7 @@ func main() {
 	// Skipped while generating bindings, otherwise the run aborts early and
 	// frontend/wailsjs is left stale.
 	if !bindingGenerationMode {
+		rememberCallLink(os.Args[1:])
 		ensureSingleInstance()
 	}
 

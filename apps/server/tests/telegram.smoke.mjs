@@ -169,7 +169,60 @@ try {
 
   // What would differ from Telegram is refused
   check("no editing", !(await emit("message:edit", { messageId: sent.message.id, text: "boshqa" })).ok);
-  check("no deleting for both", (await ask(me, "DELETE", `/messages/${sent.message.id}?forEveryone=true`)).status === 400);
+  check("no clearing for both", (await ask(me, "DELETE", `/messages/clear/${ali.id}?forEveryone=true`)).status === 400);
+
+  // Deleting
+  const inDb = (id) => db.message.findUnique({ where: { id } });
+  const gone = [];
+  for (const t of ["ikkovidan", "faqat menda", "bittalik"]) gone.push((await emit("message:send", text({ text: t }))).message.id);
+  const idOf = async (t) => (await call("sendText", (c) => c.text === t)).id;
+  const theirs = await db.message.findFirst({ where: { senderId: ali.id } });
+  telegram("world", { failWith: "FLOOD_WAIT_9" });
+  const stuck = await ask(me, "DELETE", "/messages", { messageIds: [gone[0]], forEveryone: true });
+  check("what Telegram did not delete stays here", stuck.status === 502 && (await inDb(gone[0])), stuck);
+  telegram("world", { failWith: null });
+  await ask(stranger, "DELETE", "/messages", { messageIds: [gone[0]], forEveryone: true });
+  check("a stranger deletes nothing", (await inDb(gone[0])) && !calls.some((c) => c.call === "deleteMessagesById"), calls);
+  await ask(me, "DELETE", "/messages", { messageIds: [gone[1]] });
+  check("deleting for oneself is not told to Telegram", (await inDb(gone[1])).deletedForSender && !calls.some((c) => c.call === "deleteMessagesById"), calls);
+  await ask(me, "DELETE", "/messages", { messageIds: [gone[0], theirs.id], forEveryone: true });
+  const deleted = await call("deleteMessagesById");
+  check("deleting for both reaches Telegram, only own messages", deleted?.to === 1001 && deleted.revoke === true && deleted.ids.join() === String(await idOf("ikkovidan")), deleted);
+  check("and is gone here", !(await inDb(gone[0])) && (await inDb(theirs.id)).deletedForRecipient);
+  const singleId = await idOf("bittalik");
+  await ask(me, "DELETE", `/messages/${gone[2]}?forEveryone=true`);
+  check("one message too", !(await inDb(gone[2])) && (await call("deleteMessagesById", (c) => c.ids.join() === String(singleId))), calls);
+
+  // Call links
+  const page = (address, agent = "Mozilla/5.0 (Windows NT 10.0)") =>
+    fetch(address, { headers: { "user-agent": agent } }).then(async (r) => ({ status: r.status, html: await r.text() }));
+  await db.user.update({ where: { id: me.id }, data: { displayName: 'Egasi <b>"' } });
+  const made = await ask(me, "POST", "/call-links", { recipientId: ali.id });
+  const token = made.body.url?.split("/call/")[1];
+  check("a call link is made", made.status === 200 && /^[\w-]{22}$/.test(token), made);
+  check("only for one's own people in Telegram", (await ask(stranger, "POST", "/call-links", { recipientId: ali.id })).status === 400 && (await ask(me, "POST", "/call-links", { recipientId: stranger.id })).status === 400);
+  const onWindows = await page(made.body.url);
+  check("its page opens the app and offers it", onWindows.status === 200 && onWindows.html.includes(`chatdesktop://call/${token}`) && onWindows.html.includes("/update/download"), onWindows);
+  check("a name can't put markup in it", !onWindows.html.includes("<b>") && onWindows.html.includes("Egasi &#60;b&#62;&#34;"));
+  check("on Android too", (await page(made.body.url, "Mozilla/5.0 (Linux; Android 14)")).html.includes(`chatmobile://call/${token}`));
+  check("a wrong link says so", (await page(`${BASE}/call/${"x".repeat(22)}`)).status === 404 && (await page(`${BASE}/call/x`)).status === 404);
+  check("the page needs no account, using it does", (await fetch(`${BASE}/call-links/${token}/join`, { method: "POST" })).status === 401);
+  check("not for oneself", (await ask(me, "POST", `/call-links/${token}/join`)).status === 400);
+  const friends = () => db.friendship.count({ where: { status: "ACCEPTED", senderId: me.id, receiverId: stranger.id } });
+  check("looking at it changes nothing", (await ask(stranger, "GET", `/call-links/${token}`)).body.owner?.id === me.id && (await friends()) === 0);
+  const joins = await Promise.all([1, 2].map(() => ask(stranger, "POST", `/call-links/${token}/join`)));
+  check("using it makes them friends", joins.every((j) => j.status === 200 && j.body.owner.id === me.id) && (await friends()) === 1, joins);
+  check("the owner is told", await event("friend:request_accepted", (f) => f.user.id === stranger.id));
+  const third = await newUser("uchinchi");
+  check("then it is no good to others", (await ask(third, "POST", `/call-links/${token}/join`)).status === 410 && (await db.friendship.count({ where: { receiverId: third.id } })) === 0);
+  const second = (await ask(me, "POST", "/call-links", { recipientId: ali.id })).body.url.split("/call/")[1];
+  const race = await Promise.all([third, stranger].map((who) => ask(who, "POST", `/call-links/${second}/join`)));
+  check("two at once: only one gets in", race.map((r) => r.status).sort().join() === "200,410", race);
+  await db.callLink.update({ where: { id: token }, data: { expiresAt: new Date(Date.now() - 1000) } });
+  check("after a day it is over", (await ask(stranger, "GET", `/call-links/${token}`)).status === 404 && (await page(made.body.url)).status === 404);
+  await ask(me, "POST", `/friends/block/${third.id}`);
+  const forBlocked = (await ask(me, "POST", "/call-links", { recipientId: ali.id })).body.url.split("/call/")[1];
+  check("not for the blocked", (await ask(third, "POST", `/call-links/${forBlocked}/join`)).status === 403);
 
   // A restart: the session opens again and what was missed comes, in order
   socket.close();

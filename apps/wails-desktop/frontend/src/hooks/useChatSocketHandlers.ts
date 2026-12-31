@@ -243,10 +243,11 @@ export function useChatSocketHandlers({
         });
       });
 
-      socket.on("friend:request_accepted", (payload: { friendshipId: string; user: PublicUser }) => {
+      socket.on("friend:request_accepted", (payload: { friendshipId: string; user: PublicUser; viaLink?: boolean }) => {
         setIncomingFriendRequests((prev) => prev.filter((r) => r.id !== payload.friendshipId));
         setOutgoingFriendRequests((prev) => prev.filter((r) => r.id !== payload.friendshipId));
-        toast.success(`${payload.user.displayName} do'stlik so'rovingizni qabul qildi!`, {
+        const news = payload.viaLink ? "do'stlaringizga qo'shildi" : "do'stlik so'rovingizni qabul qildi!";
+        toast.success(`${payload.user.displayName} ${news}`, {
           icon: "🤝",
           duration: 5000,
         });

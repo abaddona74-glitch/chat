@@ -71,6 +71,10 @@ export class TelegramClient {
     if (text === "tez o'qildi") this.onHistoryRead.emit({ chatId: peer.userId, isOutbox: true, maxReadId: id });
     return { id };
   }
+  async deleteMessagesById(peer, ids, { revoke } = {}) {
+    if (world.failWith) throw new tl.RpcError(400, world.failWith);
+    tell({ call: "deleteMessagesById", to: peer.userId, ids, revoke });
+  }
   async readHistory(peer, { maxId }) { tell({ call: "readHistory", to: peer.userId, maxId }); }
 }
 

@@ -11,6 +11,10 @@ const SEND_TIMEOUT_MS = 20_000;
 /** What came while the server was off; older than that stays only in Telegram. */
 const MAX_MISSED = 500;
 
+/** For calls that take no abort signal: a lost connection must not hold up the chat. */
+const withTimeout = <T>(work: Promise<T>): Promise<T> =>
+  Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Telegram timeout")), SEND_TIMEOUT_MS).unref())]);
+
 const UNLINKED = "Bu suhbat Telegram'dan uzilgan. Sozlamalar → Xavfsizlik bo'limida qayta ulang.";
 const TEXT_ONLY = "Telegram'ga hozircha faqat matn yuboriladi.";
 export const NOT_IN_TELEGRAM = "Telegram suhbatida bu amal hali ishlamaydi.";
@@ -96,6 +100,38 @@ export async function sendDirect<T>(io: Server, message: Outgoing, save: (link: 
     await noteNewest(contact.userId, telegramId);
     return { message: saved, viaTelegram: true };
   });
+}
+
+/**
+ * Deletes the owner's own messages in Telegram for both sides. Done before they are deleted here, so
+ * nothing looks gone while the other side still has it. Returns why it failed; null also when none are from Telegram.
+ */
+export async function deleteInTelegram(ownerId: string, messageIds: string[]): Promise<string | null> {
+  const links = await prisma.telegramMessage.findMany({
+    where: { messageId: { in: messageIds }, message: { senderId: ownerId } },
+    include: { contact: true }
+  });
+  const contacts = new Map(links.map(({ contact }) => [contact.userId, contact]));
+  for (const contact of contacts.values()) {
+    const refusal = whyNot(contact, ownerId);
+    if (refusal) return refusal;
+  }
+  for (const contact of contacts.values()) {
+    const ids = links.filter((link) => link.contactId === contact.userId).map((link) => link.telegramId);
+    const refusal = await inTurn(contact.userId, async () => {
+      const client = clients.get(ownerId);
+      if (!client) return UNLINKED;
+      try {
+        await withTimeout(client.deleteMessagesById(inputPeer(contact), ids, { revoke: true }));
+        return null;
+      } catch (error) {
+        client.onError.emit(error as Error);
+        return explain(error);
+      }
+    });
+    if (refusal) return refusal;
+  }
+  return null;
 }
 
 /** The owner has read the person's messages here, so they are read in Telegram too. */

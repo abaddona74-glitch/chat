@@ -24,6 +24,7 @@ import { workerRouter } from "./routes/worker.js";
 import { createBotsRouter } from "./routes/bots.js";
 import { createBotApiRouter } from "./routes/botApi.js";
 import { createTelegramRouter } from "./routes/telegram.js";
+import { createCallLinksRouter, createCallPageRouter } from "./routes/callLinks.js";
 import { startTelegram } from "./lib/telegram/accounts.js";
 import { startBotUpdateCleanup } from "./lib/bots.js";
 import {
@@ -36,6 +37,7 @@ import {
 } from "./lib/clientUpdates.js";
 import { collectIncidents } from "./lib/incidents.js";
 import { iceServers } from "./lib/turn.js";
+import { readMeta, readTitle } from "./lib/htmlMeta.js";
 import { startReminderBot } from "./lib/reminderBot.js";
 import { startServerConsole } from "./lib/serverConsole.js";
 import { registerSocketHandlers } from "./socket.js";
@@ -429,27 +431,11 @@ app.get("/og-meta", async (req, res) => {
     }
     reader.cancel().catch(() => {});
 
-    const getMetaContent = (property: string): string | null => {
-      // Match og:property or name="property"
-      const patterns = [
-        new RegExp(`<meta[^>]*property=["']${property}["'][^>]*content=["']([^"']*)["']`, "i"),
-        new RegExp(`<meta[^>]*content=["']([^"']*)["'][^>]*property=["']${property}["']`, "i"),
-        new RegExp(`<meta[^>]*name=["']${property}["'][^>]*content=["']([^"']*)["']`, "i"),
-        new RegExp(`<meta[^>]*content=["']([^"']*)["'][^>]*name=["']${property}["']`, "i"),
-      ];
-      for (const p of patterns) {
-        const m = html.match(p);
-        if (m?.[1]) return m[1];
-      }
-      return null;
-    };
-
-    // Extract title from <title> tag as fallback
-    const titleTag = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] || null;
+    const getMetaContent = (property: string) => readMeta(html, property);
 
     const data = {
       url,
-      title: getMetaContent("og:title") || getMetaContent("twitter:title") || titleTag,
+      title: getMetaContent("og:title") || getMetaContent("twitter:title") || readTitle(html),
       description: getMetaContent("og:description") || getMetaContent("twitter:description") || getMetaContent("description"),
       image: getMetaContent("og:image") || getMetaContent("twitter:image"),
       siteName: getMetaContent("og:site_name"),
@@ -690,6 +676,8 @@ app.use("/upload", uploadRouter);
 app.use("/tts", ttsRouter);
 app.use("/reminders", remindersRouter);
 app.use("/telegram", createTelegramRouter(io));
+app.use("/call-links", createCallLinksRouter(io));
+app.use("/call", createCallPageRouter());
 app.use("/dev", devRouter);
 app.use("/incidents", incidentsRouter);
 app.use("/worker", workerRouter);

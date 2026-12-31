@@ -123,10 +123,11 @@ export function SelectionBar({
           const activePartnerName =
             users.find((u) => u.id === selectedUserId)?.displayName ||
             "suhbatdosh";
+          const partner = users.find((u) => u.id === selectedUserId);
           setDeleteModalState({
             isOpen: true,
             messageIds: [...selectedMessageIds],
-            canDeleteForEveryone: hasMyMessage && !users.find((u) => u.id === selectedUserId)?.isTelegram,
+            canDeleteForEveryone: hasMyMessage && (!partner?.isTelegram || Boolean(partner.telegramActive)),
             recipientName: activePartnerName,
             isGroup,
           });

@@ -73,6 +73,8 @@ model User {
   /// Set when this is not an account but a person the owner writes to in Telegram.
   telegramContact     TelegramContact?   @relation("TelegramPerson")
   telegramContacts    TelegramContact[]  @relation("TelegramOwner")
+  callLinks           CallLink[]         @relation("CallLinkOwner")
+  usedCallLinks       CallLink[]         @relation("CallLinkGuest")
 }
 
 /// The user's own Telegram, linked by QR code.
@@ -112,6 +114,20 @@ model TelegramMessage {
   contact    TelegramContact @relation(fields: [contactId], references: [userId], onDelete: Cascade)
 
   @@unique([contactId, telegramId])
+}
+
+/// Sent to somebody outside the app: whoever opens it first can call the owner and becomes a friend.
+model CallLink {
+  id        String   @id
+  ownerId   String
+  /// The only account it works for once it has been used.
+  guestId   String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  owner     User     @relation("CallLinkOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  guest     User?    @relation("CallLinkGuest", fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
 }
 
 /// One signed-in device. Its token works only while this row is here.

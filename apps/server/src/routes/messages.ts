@@ -12,7 +12,7 @@ import { reactionSelect } from "../lib/reactions.js";
 import { areBlocked } from "../lib/blocks.js";
 import { authRequired } from "../middleware/auth.js";
 import { whyCannotMessage } from "./friends.js";
-import { isTelegramPerson, NOT_IN_TELEGRAM, readInTelegram, sendDirect } from "../lib/telegram/bridge.js";
+import { deleteInTelegram, isTelegramPerson, NOT_IN_TELEGRAM, readInTelegram, sendDirect } from "../lib/telegram/bridge.js";
 import { notifyBot } from "../lib/bots.js";
 
 const getMessagesQuerySchema = z.object({
@@ -20,7 +20,7 @@ const getMessagesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30)
 });
 
-const ONLY_FOR_ME = "Telegram suhbatida xabarni hozircha faqat o'zingiz uchun o'chirish mumkin.";
+const CLEAR_ONLY_FOR_ME = "Telegram suhbatining tarixini hozircha faqat o'zingiz uchun tozalash mumkin.";
 
 const SEARCH_LIMIT = 40;
 const searchQuerySchema = z.object({ q: z.string().trim().min(2).max(100) });
@@ -383,9 +383,8 @@ export function createMessagesRouter(io: Server) {
     if (messages.length === 0) {
       return res.status(404).json({ message: "O'chiriladigan xabar topilmadi." });
     }
-    if (forEveryone && (await isTelegramPerson(...messages.map((m) => m.recipientId)))) {
-      return res.status(400).json({ message: ONLY_FOR_ME });
-    }
+    const refusal = forEveryone && (await deleteInTelegram(me.id, messages.map((m) => m.id)));
+    if (refusal) return res.status(502).json({ message: refusal });
 
     const processedIds: string[] = [];
 
@@ -476,9 +475,8 @@ export function createMessagesRouter(io: Server) {
       return res.status(404).json({ message: "O'chiriladigan xabar topilmadi." });
     }
 
-    if (forEveryone && (await isTelegramPerson(message.recipientId))) {
-      return res.status(400).json({ message: ONLY_FOR_ME });
-    }
+    const refusal = forEveryone && (await deleteInTelegram(me.id, [id]));
+    if (refusal) return res.status(502).json({ message: refusal });
 
     if (forEveryone && message.senderId === me.id) {
       await prisma.message.delete({ where: { id } });
@@ -517,7 +515,7 @@ export function createMessagesRouter(io: Server) {
     const forEveryone = req.query.forEveryone === "true" || req.body?.forEveryone === true;
 
     if (forEveryone && (await isTelegramPerson(otherUserId))) {
-      return res.status(400).json({ message: ONLY_FOR_ME });
+      return res.status(400).json({ message: CLEAR_ONLY_FOR_ME });
     }
 
     if (forEveryone) {

@@ -5,7 +5,8 @@ import { isUserOnline } from "./presence.js";
 import { pushEventWithNames } from "./monitor.js";
 import { buildPushPreview, sendPushToUser } from "./push.js";
 import { whyCannotWrite } from "./groups.js";
-import { botChatAllowed, notifyBot, notifyGroupBots } from "./bots.js";
+import { notifyBot, notifyGroupBots } from "./bots.js";
+import { whyCannotMessage } from "../routes/friends.js";
 
 let schedulerInterval: NodeJS.Timeout | null = null;
 let isProcessing = false;
@@ -166,11 +167,12 @@ export function startMessageScheduler(io: Server) {
               continue;
             }
 
-            // The bot may have been stopped since the message was scheduled.
-            if ((await botChatAllowed(item.senderId, item.recipientId)) === false) {
+            // Since the message was scheduled the bot may have been stopped or one of the two blocked.
+            const refusal = await whyCannotMessage(item.senderId, item.recipientId);
+            if (refusal) {
               await prisma.scheduledMessage.update({
                 where: { id: item.id },
-                data: { status: "FAILED", error: "Bot to'xtatilgan" }
+                data: { status: "FAILED", error: refusal.message }
               });
               continue;
             }

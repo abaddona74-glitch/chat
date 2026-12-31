@@ -16,6 +16,7 @@ import {
   Back,
   Edit2,
   TickCircle,
+  Slash,
 } from "iconsax-react";
 import { API_URL } from "../../lib/api";
 import { Message, GroupMessage } from "../../types";
@@ -65,6 +66,9 @@ export interface ChatContextMenuProps {
   onToggleAutoAnswerExpected?: (userId: string) => void;
   /** The current user owns the group the menu was opened on. */
   isGroupOwner: boolean;
+  /** Left out for chats where there is no one to block. */
+  onToggleBlock?: (userId: string) => void;
+  isBlocked?: boolean;
 }
 
 export function ChatContextMenu({
@@ -79,6 +83,8 @@ export function ChatContextMenu({
   isExpectedAutoAnswer,
   onToggleAutoAnswerExpected,
   isGroupOwner,
+  onToggleBlock,
+  isBlocked,
 }: ChatContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
@@ -205,6 +211,19 @@ export function ChatContextMenu({
               </button>
             )}
           </>
+        )}
+
+        {onToggleBlock && (
+          <button
+            className={isBlocked ? undefined : "context-menu-danger"}
+            onClick={() => {
+              onToggleBlock(contextMenu.chatId);
+              onClose();
+            }}
+          >
+            <Slash size={16} color="currentColor" />
+            <span>{isBlocked ? "Blokdan chiqarish" : "Bloklash"}</span>
+          </button>
         )}
 
         <button

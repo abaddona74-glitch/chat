@@ -9,8 +9,9 @@ import { buildPushPreview, sendPushToUser } from "../lib/push.js";
 import { prisma } from "../lib/prisma.js";
 import { gameInviteSelect } from "../lib/gameInvites.js";
 import { reactionSelect } from "../lib/reactions.js";
+import { areBlocked } from "../lib/blocks.js";
 import { authRequired } from "../middleware/auth.js";
-import { canMessageUser } from "./friends.js";
+import { whyCannotMessage } from "./friends.js";
 import { notifyBot } from "../lib/bots.js";
 
 const getMessagesQuerySchema = z.object({
@@ -197,13 +198,8 @@ export function createMessagesRouter(io: Server) {
       return res.status(404).json({ message: "Qabul qiluvchi topilmadi." });
     }
 
-    const isAllowed = await canMessageUser(me.id, payload.recipientId);
-    if (!isAllowed) {
-      return res.status(403).json({
-        message: "Faqat do'stlaringizga yoki siz bilan yozishganlarga xabar yubora olasiz. Avval do'stlik so'rovi yuboring.",
-        code: "FRIEND_REQUIRED"
-      });
-    }
+    const refusal = await whyCannotMessage(me.id, payload.recipientId);
+    if (refusal) return res.status(403).json(refusal);
 
     const message = await prisma.message.create({
       data: {
@@ -288,6 +284,9 @@ export function createMessagesRouter(io: Server) {
     }
     if (message.gameInvite) {
       return res.status(400).json({ message: "Taklifni tahrirlab bo'lmaydi." });
+    }
+    if (await areBlocked(me.id, message.recipientId)) {
+      return res.status(403).json({ message: "Bu suhbatda xabarni tahrirlab bo'lmaydi.", code: "BLOCKED" });
     }
 
     const updated = await prisma.message.update({
@@ -590,12 +589,8 @@ export function createMessagesRouter(io: Server) {
       });
       if (!recipient) return res.status(404).json({ message: "Qabul qiluvchi topilmadi." });
 
-      if (!(await canMessageUser(me.id, recipient.id))) {
-        return res.status(403).json({
-          message: "Faqat do'stlaringizga yoki siz bilan yozishganlarga xabar yubora olasiz. Avval do'stlik so'rovi yuboring.",
-          code: "FRIEND_REQUIRED"
-        });
-      }
+      const refusal = await whyCannotMessage(me.id, recipient.id);
+      if (refusal) return res.status(403).json(refusal);
     }
 
     const originals = await findForwardable(me.id, messageIds);

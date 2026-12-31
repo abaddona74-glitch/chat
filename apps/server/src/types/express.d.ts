@@ -4,6 +4,8 @@ declare global {
       user?: {
         id: string;
         email: string;
+        /** Null for a token signed before sessions existed. */
+        sessionId: string | null;
       };
     }
   }

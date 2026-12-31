@@ -85,7 +85,7 @@ export function RightPanel(props: RightPanelProps) {
   } = props;
 
   const isFriendChat =
-    chatMode === "user" && activeUser && activeUser.id !== currentUser?.id && !activeUser.isBot;
+    chatMode === "user" && activeUser && activeUser.id !== currentUser?.id && !activeUser.isBot && !activeUser.isBlocked;
   const answersEveryone = autoAnswerConfig.enabled && autoAnswerConfig.mode === "all";
   const answersActive =
     answersEveryone ||

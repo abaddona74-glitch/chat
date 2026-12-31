@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clock, isRealDay, isTimeZone, nextTime, readTyped, repeatName, toMoment } from "../src/lib/reminderTime.js";
+import { clock, isRealDay, isTimeZone, JUST_CALL, nextTime, readAsked, readTyped, repeatName, toMoment } from "../src/lib/reminderTime.js";
 
 const TZ = "Asia/Tashkent";
 /** Tuesday, 21:00 in Tashkent. */
@@ -43,6 +43,41 @@ test("in a while, with any apostrophe", () => {
 
 test("what is not a reminder", () => {
   for (const words of ["salom", "20:00", "25:00 xato", "12:75 xato", "", "narxi 20:00 emas"]) assert.equal(read(words), null, words);
+});
+
+test("asking for a call", () => {
+  const asked = (words: string) => {
+    const found = readAsked(words, NOW, TZ);
+    return found && [found.call, found.text, found.at.toISOString().slice(5, 16), found.days.length];
+  };
+  const inFive = "12-29T16:05";
+  for (const words of [
+    "5 daqiqadan keyin menga qo'ng'iroq qil",
+    "5 daqiqadan keyin manga qongiroq qivor",
+    "Manga tel qivor 5 daqiqadan keyin",
+    "menga 5 daqiqadan keyin qo‘ng‘iroq qiling!",
+    "5 minutdan keyin qo'ng'iroq qil",
+    "5 daqiqadan keyin call me",
+    "5 daqiqadan keyin menga qo'ng'iroq qilib eslat",
+    "5 daqiqadan keyin telefon qil manga"
+  ]) assert.deepEqual(asked(words), [true, JUST_CALL, inFive, 0], words);
+  for (const words of [
+    "5 daqiqadan keyin menga qo'ng'iroq qil, choy ichish",
+    "5 daqiqadan keyin choy ichish, menga qo'ng'iroq qil",
+    "menga qo'ng'iroq qil: 5 daqiqadan keyin choy ichish",
+    "menga 5 daqiqadan keyin qo'ng'iroq qil choy ichish"
+  ]) assert.deepEqual(asked(words), [true, "choy ichish", inFive, 0], words);
+  assert.deepEqual(asked("20:00 da menga qo'ng'iroq qil"), [true, JUST_CALL, "12-30T15:00", 0]);
+  assert.deepEqual(asked("ertaga menga 9:00 da qo'ng'iroq qil"), [true, JUST_CALL, "12-30T04:00", 0]);
+  assert.deepEqual(asked("har kuni 7:30 da menga tel qil, yugurish"), [true, "yugurish", "12-30T02:30", 7]);
+});
+
+test("calling somebody else is a task", () => {
+  for (const task of ["onamga qo'ng'iroq qil", "qo'ng'iroq qilish", "Aliga ayt, menga tel qilsin", "Aliga menga qo'ng'iroq qil deb yoz", "qo'ng'iroq qil onamga", "menga pul berishadi", "choy!"]) {
+    const found = readAsked(`5 daqiqadan keyin ${task}`, NOW, TZ);
+    assert.deepEqual([found?.call, found?.text], [false, task], task);
+  }
+  for (const words of ["menga qo'ng'iroq qil", "salom", "20:00", ""]) assert.equal(readAsked(words, NOW, TZ), null, words);
 });
 
 test("the next repeat is always later", () => {

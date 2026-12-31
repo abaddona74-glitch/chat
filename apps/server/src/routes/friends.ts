@@ -3,6 +3,7 @@ import type { Server } from "socket.io";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { botChatAllowed } from "../lib/bots.js";
+import { HIDDEN_PRESENCE, areBlocked, blocksOf } from "../lib/blocks.js";
 import { CONSOLE_EMAIL } from "../lib/serverConsole.js";
 import { authRequired } from "../middleware/auth.js";
 import { isUserOnline } from "../lib/presence.js";
@@ -14,7 +15,7 @@ export function createFriendsRouter(io: Server) {
   router.get("/", authRequired, async (req, res) => {
     const me = req.user!;
 
-    const [acceptedFriendships, incomingRequests, outgoingRequests] = await Promise.all([
+    const [acceptedFriendships, incomingRequests, outgoingRequests, { blockedBy }] = await Promise.all([
       prisma.friendship.findMany({
         where: {
           status: "ACCEPTED",
@@ -89,7 +90,8 @@ export function createFriendsRouter(io: Server) {
           }
         },
         orderBy: { createdAt: "desc" }
-      })
+      }),
+      blocksOf(me.id)
     ]);
 
     const friends = acceptedFriendships.map((f) => {
@@ -97,7 +99,8 @@ export function createFriendsRouter(io: Server) {
       return {
         ...other,
         friendshipId: f.id,
-        isOnline: isUserOnline(other.id)
+        isOnline: isUserOnline(other.id),
+        ...(blockedBy.has(other.id) && HIDDEN_PRESENCE)
       };
     });
 
@@ -120,6 +123,72 @@ export function createFriendsRouter(io: Server) {
         }
       }))
     });
+  });
+
+  // ── BLOCKED USERS ──
+  router.get("/blocked", authRequired, async (req, res) => {
+    const blocks = await prisma.block.findMany({
+      where: { blockerId: req.user!.id },
+      select: { blocked: { select: { id: true, displayName: true, username: true, avatarUrl: true } } },
+      orderBy: { createdAt: "desc" }
+    });
+    return res.json({ users: blocks.map((b) => b.blocked) });
+  });
+
+  router.post("/block/:userId", authRequired, async (req, res) => {
+    const me = req.user!;
+    const userId = String(req.params.userId);
+    if (userId === me.id) return res.status(400).json({ message: "O'zingizni bloklab bo'lmaydi." });
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { isBot: true } });
+    if (!target) return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
+    if (target.isBot) return res.status(400).json({ message: "Botni bloklash o'rniga to'xtating." });
+
+    await prisma.$transaction([
+      prisma.block.upsert({
+        where: { blockerId_blockedId: { blockerId: me.id, blockedId: userId } },
+        create: { blockerId: me.id, blockedId: userId },
+        update: {}
+      }),
+      // A request waiting between them could still be accepted.
+      prisma.friendship.deleteMany({
+        where: {
+          status: "PENDING",
+          OR: [
+            { senderId: me.id, receiverId: userId },
+            { senderId: userId, receiverId: me.id }
+          ]
+        }
+      })
+    ]);
+
+    io.to(`user:${me.id}`).emit("block:changed", { userId, isBlocked: true });
+    io.to(`user:${userId}`).emit("presence:update", { userId: me.id, isOnline: false, lastSeenAt: null });
+    io.to(`user:${userId}`).emit("status:changed", { userId: me.id, statusText: null, statusEmoji: null });
+    return res.json({ ok: true });
+  });
+
+  router.delete("/block/:userId", authRequired, async (req, res) => {
+    const me = req.user!;
+    const userId = String(req.params.userId);
+    const { count } = await prisma.block.deleteMany({ where: { blockerId: me.id, blockedId: userId } });
+    if (count > 0) {
+      io.to(`user:${me.id}`).emit("block:changed", { userId, isBlocked: false });
+      const user = await prisma.user.findUnique({
+        where: { id: me.id },
+        select: { lastSeenAt: true, statusText: true, statusEmoji: true }
+      });
+      io.to(`user:${userId}`).emit("presence:update", {
+        userId: me.id,
+        isOnline: isUserOnline(me.id),
+        lastSeenAt: user?.lastSeenAt ?? null
+      });
+      io.to(`user:${userId}`).emit("status:changed", {
+        userId: me.id,
+        statusText: user?.statusText ?? null,
+        statusEmoji: user?.statusEmoji ?? null
+      });
+    }
+    return res.json({ ok: true });
   });
 
   // ── SEARCH USERS (FOR ADD FRIEND) ──
@@ -165,7 +234,7 @@ export function createFriendsRouter(io: Server) {
     const userIds = matchedUsers.map((u) => u.id);
 
     // Check friendships and message history
-    const [friendships, sentMessages, receivedMessages] = await Promise.all([
+    const [friendships, sentMessages, receivedMessages, blocks] = await Promise.all([
       prisma.friendship.findMany({
         where: {
           OR: [
@@ -189,7 +258,8 @@ export function createFriendsRouter(io: Server) {
         },
         select: { senderId: true },
         distinct: ["senderId"]
-      })
+      }),
+      blocksOf(me.id)
     ]);
 
     const chattedSet = new Set<string>();
@@ -221,6 +291,8 @@ export function createFriendsRouter(io: Server) {
         ...u,
         ...(u.isBot && { botDescription: bot?.description ?? null, botCommands: bot?.commands ?? [] }),
         isOnline: isUserOnline(u.id),
+        ...(blocks.blockedBy.has(u.id) && HIDDEN_PRESENCE),
+        isBlocked: blocks.blocked.has(u.id),
         hasChatted: chattedSet.has(u.id),
         friendshipStatus,
         friendshipId: f?.id ?? null
@@ -272,6 +344,9 @@ export function createFriendsRouter(io: Server) {
     if (targetUser.id === me.id) {
       return res.status(400).json({ message: "O'zingizga do'stlik so'rovi yubora olmaysiz." });
     }
+
+    const blockRefusal = await whyBlocked(me.id, targetUser.id);
+    if (blockRefusal) return res.status(403).json(blockRefusal);
 
     // Fetch sender profile info
     const senderUser = await prisma.user.findUnique({
@@ -488,7 +563,35 @@ export function createFriendsRouter(io: Server) {
 }
 
 // ── PERMISSION HELPER ──
+type Refusal = { message: string; code: "BLOCKED" | "FRIEND_REQUIRED" };
+
+/** Why these two can't reach each other, or null when no one has blocked the other. */
+async function whyBlocked(meId: string, otherId: string): Promise<Refusal | null> {
+  if (!(await areBlocked(meId, otherId))) return null;
+  const byMe = await prisma.block.count({ where: { blockerId: meId, blockedId: otherId } });
+  return {
+    // The blocked person is not told about the block.
+    message: byMe ? "Bu odamni bloklagansiz. Avval blokdan chiqaring." : "Bu odamga yozib bo'lmaydi.",
+    code: "BLOCKED"
+  };
+}
+
+/** Why the message can't be sent, or null when it can. */
+export async function whyCannotMessage(senderId: string, recipientId: string): Promise<Refusal | null> {
+  const blocked = await whyBlocked(senderId, recipientId);
+  if (blocked) return blocked;
+  if (await knowEachOther(senderId, recipientId)) return null;
+  return {
+    message: "Faqat do'stlaringizga yoki siz bilan yozishganlarga xabar yubora olasiz. Avval do'stlik so'rovi yuboring.",
+    code: "FRIEND_REQUIRED"
+  };
+}
+
 export async function canMessageUser(senderId: string, recipientId: string): Promise<boolean> {
+  return (await whyCannotMessage(senderId, recipientId)) === null;
+}
+
+async function knowEachOther(senderId: string, recipientId: string): Promise<boolean> {
   if (senderId === recipientId) return true; // Saved Messages (self-chat)
 
   const withBot = await botChatAllowed(senderId, recipientId);

@@ -10,7 +10,7 @@ import type { InlineKeyboard } from "./botMarkup.js";
 import type { BotAccount } from "./bots.js";
 import { prisma } from "./prisma.js";
 import { sendDataPushToUser } from "./push.js";
-import { nextTime } from "./reminderTime.js";
+import { JUST_CALL, nextTime } from "./reminderTime.js";
 
 /** Reminders: kept here, told by the bot at their time as a message, a voice message or a call. */
 
@@ -49,7 +49,7 @@ const active = { OR: [{ nextAt: { not: null } }, { againAt: { not: null } }] };
 const comesAt = (r: Reminder) => Math.min(r.nextAt?.getTime() ?? Infinity, r.againAt?.getTime() ?? Infinity);
 const changed = (userId: string) => place?.io.to(`user:${userId}`).emit("reminders:changed");
 
-export const whatToSay = (text: string) => `Shuni qilishing kerak edi: ${text}`;
+export const whatToSay = (text: string) => (text === JUST_CALL ? "Qo'ng'iroq qilishimni so'ragan eding." : `Shuni qilishing kerak edi: ${text}`);
 
 // ── Keeping ──
 

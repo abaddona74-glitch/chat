@@ -47,6 +47,8 @@ import {
 import { ActivityMonitorSection } from "./ActivityMonitorSection";
 import { BotsSection } from "./BotsSection";
 import { SoundsSection } from "./SoundsSection";
+import { SessionsGroup } from "./SessionsGroup";
+import { BlockedGroup } from "./BlockedGroup";
 import { Group, Row, SwitchRow } from "./SettingsParts";
 import { SelectField } from "../pickers/SelectField";
 import { FadeOut } from "../window/FadeOut";
@@ -1230,6 +1232,8 @@ export function SettingsModal(props: SettingsModalProps) {
           </>
         )}
       </Group>
+      <SessionsGroup />
+      <BlockedGroup />
     </>
   );
 

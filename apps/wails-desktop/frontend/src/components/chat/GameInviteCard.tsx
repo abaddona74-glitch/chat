@@ -1,9 +1,9 @@
-import { Game } from "iconsax-react";
 import { useState } from "react";
 import { useMinutesLeft } from "../../hooks/useMinutesLeft";
 import { ANSWERS, ANSWER_ABOUT, answerOf, readyCount } from "../../lib/gameInvites";
 import { isWailsRuntime } from "../../platform/bridge";
 import type { GameAnswer, GameInvite } from "../../types";
+import { GameLogo } from "./GameLogo";
 
 type GameInviteCardProps = {
   invite: GameInvite;
@@ -76,9 +76,7 @@ export function GameInviteCard({
   return (
     <div className="game-invite">
       <div className="game-invite-head">
-        <span className="game-invite-icon">
-          <Game size={24} variant="Linear" color="currentColor" />
-        </span>
+        <GameLogo name={invite.game} size={24} className="game-invite-icon" />
         <div>
           <strong>{invite.game}</strong>
           <span>o'ynaymizmi?</span>

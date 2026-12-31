@@ -47,6 +47,8 @@ export type PublicUser = {
   statusEmoji?: string | null;
   lastSeenAt?: string | null;
   isOnline?: boolean;
+  /** The current user has blocked this person. */
+  isBlocked?: boolean;
   clientType?: string | null;
   clientVersion?: string | null;
   lastMessageAt?: string | null;

@@ -1,6 +1,6 @@
 import { BotBadge } from "./chat/BotParts";
 import { useEffect, useRef } from "react";
-import { Call, CloseCircle, Copy, Message } from "iconsax-react";
+import { Call, CloseCircle, Copy, Message, Slash } from "iconsax-react";
 import { PublicUser, ZeroTierNetwork } from "../types";
 import { Group, Row } from "./settings/SettingsParts";
 import { CopyName } from "./CopyName";
@@ -14,6 +14,8 @@ export interface UserProfileModalProps {
   onSendMessage: (user: PublicUser) => void;
   /** Left out when a call can't be started (own profile, already in a call). */
   onCall?: (user: PublicUser) => void;
+  /** Left out when there is no one to block (own profile, a bot). */
+  onToggleBlock?: (user: PublicUser) => void;
   onOpenLightbox?: (url: string) => void;
   brokenAvatars: Record<string, boolean>;
   onAvatarError: (userId: string) => void;
@@ -45,6 +47,7 @@ export function UserProfileModal({
   onClose,
   onSendMessage,
   onCall,
+  onToggleBlock,
   onOpenLightbox,
   brokenAvatars,
   onAvatarError,
@@ -136,6 +139,19 @@ export function UserProfileModal({
               >
                 <Call size={18} variant="Linear" color="currentColor" />
                 Qo'ng'iroq
+              </button>
+            )}
+            {onToggleBlock && (
+              <button
+                type="button"
+                className={`st-btn${user.isBlocked ? "" : " danger"}`}
+                onClick={() => {
+                  onToggleBlock(user);
+                  onClose();
+                }}
+              >
+                <Slash size={18} variant="Linear" color="currentColor" />
+                {user.isBlocked ? "Blokdan chiqarish" : "Bloklash"}
               </button>
             )}
           </div>

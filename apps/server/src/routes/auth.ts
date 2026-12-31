@@ -8,7 +8,6 @@ import { env } from "../config/env.js";
 import {
   comparePassword,
   hashPassword,
-  signAccessToken,
   signTwoFATempToken,
   verifyTwoFATempToken
 } from "../lib/auth.js";
@@ -16,6 +15,7 @@ import { addMinutes, generateSixDigitCode } from "../lib/codes.js";
 import { sendResetPasswordEmail, sendVerificationEmail } from "../lib/mailer.js";
 import { profileUpdateSchema, updateProfile } from "../lib/profile.js";
 import { prisma } from "../lib/prisma.js";
+import { closeOtherSessions, closeSession, openSession } from "../lib/sessions.js";
 import { authRequired } from "../middleware/auth.js";
 import { rateLimit } from "express-rate-limit";
 
@@ -565,7 +565,7 @@ router.post("/verify-email", codeLimiter, async (req, res) => {
     });
   }
 
-  const token = signAccessToken(updated.id, updated.email);
+  const token = await openSession(updated, req);
 
   return res.json({
     token,
@@ -602,7 +602,7 @@ router.post("/login", authLimiter, async (req, res) => {
     });
   }
 
-  const token = signAccessToken(user.id, user.email);
+  const token = await openSession(user, req);
   return res.json({
     token,
     user: toPublicUser(user)
@@ -639,7 +639,7 @@ router.post("/login/2fa", codeLimiter, async (req, res) => {
     return res.status(401).json({ message: "2FA kod noto'g'ri." });
   }
 
-  const token = signAccessToken(user.id, user.email);
+  const token = await openSession(user, req);
   return res.json({
     token,
     user: toPublicUser(user)
@@ -718,7 +718,7 @@ router.post("/google", async (req, res) => {
     }
   }
 
-  const token = signAccessToken(user.id, user.email);
+  const token = await openSession(user, req);
   return res.json({
     token,
     user: toPublicUser(user)
@@ -830,7 +830,7 @@ router.get("/google/callback", async (req, res) => {
       });
     }
 
-    const jwt = signAccessToken(user.id, user.email);
+    const jwt = await openSession(user, req);
     pendingDesktopAuth.set(state, {
       token: jwt,
       user: toPublicUser(user),
@@ -923,8 +923,49 @@ router.post("/reset-password", codeLimiter, async (req, res) => {
       resetExpiresAt: null
     }
   });
+  // Whoever knew the old password must not stay signed in.
+  await closeOtherSessions(req.app.get("io"), user.id, null);
 
   return res.json({ message: "Parol yangilandi." });
+});
+
+// ── SESSIONS ──
+router.post("/logout", authRequired, async (req, res) => {
+  const { id, sessionId } = req.user!;
+  if (sessionId) await closeSession(req.app.get("io"), id, sessionId);
+  return res.json({ ok: true });
+});
+
+/** A device that signed in before sessions existed gets one, so that it can be seen and signed out. */
+router.post("/sessions/upgrade", authLimiter, authRequired, async (req, res) => {
+  const { id, email, sessionId } = req.user!;
+  if (sessionId) return res.status(400).json({ message: "Bu qurilmaning sessiyasi bor." });
+  return res.json({ token: await openSession({ id, email }, req) });
+});
+
+router.get("/sessions", authRequired, async (req, res) => {
+  const { id, sessionId } = req.user!;
+  const sessions = await prisma.session.findMany({
+    where: { userId: id, expiresAt: { gt: new Date() } },
+    select: { id: true, userAgent: true, ip: true, clientType: true, clientVersion: true, createdAt: true, lastSeenAt: true },
+    orderBy: { lastSeenAt: "desc" }
+  });
+  return res.json({ sessions: sessions.map((s) => ({ ...s, isCurrent: s.id === sessionId })) });
+});
+
+router.delete("/sessions", authRequired, async (req, res) => {
+  const { id, sessionId } = req.user!;
+  // Without a session of its own this device would be signed out with the others.
+  if (!sessionId) return res.status(409).json({ message: "Ilovani yangilab, qaytadan urinib ko'ring." });
+  await closeOtherSessions(req.app.get("io"), id, sessionId);
+  return res.json({ ok: true });
+});
+
+router.delete("/sessions/:id", authRequired, async (req, res) => {
+  if (!(await closeSession(req.app.get("io"), req.user!.id, String(req.params.id)))) {
+    return res.status(404).json({ message: "Bunday sessiya yo'q." });
+  }
+  return res.json({ ok: true });
 });
 
 router.get("/me", authRequired, async (req, res) => {

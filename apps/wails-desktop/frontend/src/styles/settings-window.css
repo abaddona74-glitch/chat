@@ -601,7 +601,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.bot-start button {
+.bot-start button,
+.blocked-bar button {
   width: 100%;
   min-height: 46px;
   border: 0;
@@ -612,7 +613,8 @@
   font-weight: 600;
   cursor: pointer;
 }
-.bot-start button:hover:not(:disabled) {
+.bot-start button:hover:not(:disabled),
+.blocked-bar button:hover {
   filter: brightness(1.1);
 }
 .bot-start button:disabled {

@@ -9,6 +9,9 @@ type AccessPayload = {
   userId: string;
   email: string;
   type: "access";
+  /** The session of the device. Missing in tokens signed before sessions existed. */
+  sid?: string;
+  iat?: number;
 };
 
 type TwoFATempPayload = {
@@ -25,9 +28,13 @@ export async function comparePassword(rawPassword: string, hash: string) {
   return bcrypt.compare(rawPassword, hash);
 }
 
-export function signAccessToken(userId: string, email: string) {
-  const payload: AccessPayload = { userId, email, type: "access" };
+export function signAccessToken(userId: string, email: string, sid: string) {
+  const payload: AccessPayload = { userId, email, type: "access", sid };
   return jwt.sign(payload, env.JWT_SECRET, { expiresIn: ACCESS_TOKEN_TTL });
+}
+
+export function readTokenExpiry(token: string) {
+  return new Date((jwt.decode(token) as { exp: number }).exp * 1000);
 }
 
 export function verifyAccessToken(token: string) {

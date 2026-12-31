@@ -125,6 +125,7 @@ func (a *App) startup(ctx context.Context) {
 	go systray.Run(a.setupTray, nil)
 	go a.applyWindowCaptionTheme()
 	go a.startActivityMonitor()
+	go a.startAfkMonitor()
 	if a.launchMinimizedOnStartup {
 		a.isWindowHidden = true
 		runtime.WindowHide(ctx)

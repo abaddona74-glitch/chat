@@ -126,4 +126,43 @@ export function readTyped(words: string, now: Date, timeZone: string): Typed | n
   return read.at > now ? read : once(later(from, 1));
 }
 
+/** What a call is about when only the call itself was asked for. */
+export const JUST_CALL = "So'ralgan qo'ng'iroq";
+
+const CALL_ME =
+  "(?:(?:q[ou]'?ng'?i'?roq|tel|telefon)\\s+(?:qil(?:ing|gin|vor(?:ing|gin)?|ib(?:\\s+(?:yubor|ber|qo'?y)(?:ing|gin)?)?(?:\\s+eslat(?:ing|gin)?)?)?|qi?vor(?:ing|gin)?)|call\\s+me)(?![\\p{L}'])";
+/** "... menga qo'ng'iroq qil deb yoz" is a task, not a wish. */
+const CALL_ME_ANYWHERE = new RegExp(`(?<![\\p{L}'])(?:(?:menga|manga)\\s+${CALL_ME}|call\\s+me(?![\\p{L}']))(?!\\s+de)`, "iu");
+const CALL_ME_FIRST = new RegExp(`^${CALL_ME}(?!\\s+de)`, "iu");
+const TO_ME = /(?<![\p{L}'])(?:menga|manga)(?:\s+|$)/iu;
+const EDGES = /^[\s,.;:!-]+|[\s,.;:!-]+$/g;
+
+/**
+ * As readTyped, and also hears "menga qo'ng'iroq qil", wherever it stands and with or without a task.
+ * Calling somebody else ("20:00 da onamga qo'ng'iroq qil") stays a task.
+ */
+export function readAsked(words: string, now: Date, timeZone: string): (Typed & { call: boolean }) | null {
+  const typed = words.replace(/[’‘ʻʼ`]/g, "'").trim();
+  // The mark stands for the task, so that a time alone can be read too.
+  const read = (rest: string) => {
+    const found = readTyped(`${rest.replace(EDGES, "")} \0`, now, timeZone);
+    return found && { ...found, text: found.text.replace("\0", "") };
+  };
+  const asCall = (found: Typed) => ({ ...found, text: found.text.replace(EDGES, "") || JUST_CALL, call: true });
+
+  if (CALL_ME_ANYWHERE.test(typed)) {
+    const found = read(typed.replace(CALL_ME_ANYWHERE, " "));
+    if (found) return asCall(found);
+  }
+  // "Menga 20:00 da qo'ng'iroq qil", or just "20:00 da qo'ng'iroq qil".
+  const found = read(typed.replace(TO_ME, ""));
+  const wish = found && CALL_ME_FIRST.exec(found.text);
+  if (wish) {
+    const rest = found.text.slice(wish[0].length);
+    if (TO_ME.test(typed) || /^\s*(?:[,.;:!]|$)/.test(rest)) return asCall({ ...found, text: rest });
+  }
+  const plain = readTyped(words, now, timeZone);
+  return plain && { ...plain, call: false };
+}
+
 export const MAX_AHEAD_MS = 2 * 366 * DAY;

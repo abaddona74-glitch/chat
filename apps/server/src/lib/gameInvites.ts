@@ -1,7 +1,7 @@
 import { GameAnswer, type Prisma } from "@prisma/client";
 import type { Server } from "socket.io";
 import { z } from "zod";
-import { canMessageUser } from "../routes/friends.js";
+import { whyCannotMessage } from "../routes/friends.js";
 import { groupMessageExtras, whyCannotWrite } from "./groups.js";
 import { pushEventWithNames } from "./monitor.js";
 import { isUserOnline } from "./presence.js";
@@ -65,7 +65,10 @@ export async function sendGameInvite(io: Server, senderId: string, raw: unknown)
       select: { id: true }
     });
     if (!recipient) return refuse("Qabul qiluvchi topilmadi.");
-    if (!(await canMessageUser(senderId, recipientId))) return refuse("Faqat do'stlaringizni o'yinga chaqira olasiz.");
+    const refusal = await whyCannotMessage(senderId, recipientId);
+    if (refusal) {
+      return refuse(refusal.code === "BLOCKED" ? refusal.message : "Faqat do'stlaringizni o'yinga chaqira olasiz.");
+    }
   } else {
     const refusal = await whyCannotWrite(groupId!, senderId);
     if (refusal) return refuse(refusal);

@@ -1,7 +1,7 @@
-import { Game as GameIcon } from "iconsax-react";
 import { useEffect, useState } from "react";
 import { type Game, gamesToOffer } from "../../lib/gameInvites";
 import { GetInviteGames, type InviteGame } from "../../platform/bridge";
+import { GameLogo } from "../chat/GameLogo";
 import { Dialog } from "../window/Dialog";
 
 const MAX_NAME = 80;
@@ -108,9 +108,7 @@ export function GameInviteDialog({ memberCount, onSend, onClose }: GameInviteDia
 function GameRow({ name, detail, disabled, onPick }: { name: string; detail?: string; disabled: boolean; onPick: () => void }) {
   return (
     <button type="button" className="pick-row" disabled={disabled} onClick={onPick}>
-      <span className="pick-avatar game-avatar">
-        <GameIcon size={20} variant="Linear" color="currentColor" />
-      </span>
+      <GameLogo name={name} size={20} className="pick-avatar game-avatar" />
       <span className="pick-name">
         <span>{name}</span>
         {detail && <small>{detail}</small>}

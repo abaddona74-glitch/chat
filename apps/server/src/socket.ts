@@ -5,8 +5,9 @@ import { addUserSocket, isUserOnline, removeUserSocket } from "./lib/presence.js
 import { pushEventWithNames, trackOnlineUser, untrackOnlineUser } from "./lib/monitor.js";
 import { buildPushPreview, sendDataPushToUser, sendPushToUser } from "./lib/push.js";
 import { prisma } from "./lib/prisma.js";
-import { verifyAccessToken } from "./lib/auth.js";
-import { canMessageUser } from "./routes/friends.js";
+import { SignedIn, describeSession, readSession, roomOfDevice } from "./lib/sessions.js";
+import { areBlocked, emitPresence } from "./lib/blocks.js";
+import { canMessageUser, whyCannotMessage } from "./routes/friends.js";
 import { whyCannotWrite } from "./lib/groups.js";
 import { pickInlineResult } from "./lib/botInline.js";
 import { notifyBot, notifyGroupBots } from "./lib/bots.js";
@@ -426,22 +427,26 @@ async function closeDirectCallSession(
 }
 
 export function registerSocketHandlers(io: Server) {
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
     if (!token || typeof token !== "string") {
       return next(new Error("Auth token berilmagan"));
     }
 
+    let session: SignedIn | null;
     try {
-      const payload = verifyAccessToken(token);
-      socket.data.userId = payload.userId;
-      socket.data.email = payload.email;
-      socket.data.clientType = socket.handshake.auth?.clientType || "web";
-      socket.data.clientVersion = socket.handshake.auth?.clientVersion || null;
-      next();
+      session = await readSession(token);
     } catch {
-      next(new Error("Auth token noto'g'ri"));
+      return next(new Error("Server xatosi"));
     }
+    if (!session) return next(new Error("Auth token noto'g'ri"));
+
+    socket.data.session = session;
+    socket.data.userId = session.userId;
+    socket.data.email = session.email;
+    socket.data.clientType = socket.handshake.auth?.clientType || "web";
+    socket.data.clientVersion = socket.handshake.auth?.clientVersion || null;
+    next();
   });
 
   io.on("connection", (socket) => {
@@ -451,6 +456,18 @@ export function registerSocketHandlers(io: Server) {
     console.info("[Socket] connect", { userId, socketId: socket.id, clientType });
     addUserSocket(userId, socket.id);
     socket.join(`user:${userId}`);
+    const session = socket.data.session as SignedIn;
+    socket.join(roomOfDevice(session));
+    if (session.sessionId) {
+      // Nginx or Caddy stands in front: the last address in the header is the one it saw.
+      const forwarded = String(socket.handshake.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim();
+      void describeSession(session.sessionId, {
+        userAgent: socket.handshake.headers["user-agent"],
+        ip: forwarded || socket.handshake.address,
+        clientType: clientType.slice(0, 20),
+        clientVersion: clientVersion?.slice(0, 40) ?? null
+      }).catch(() => undefined);
+    }
     trackOnlineUser({ userId, socketId: socket.id, clientType, clientVersion, connectedAt: Date.now() });
     void pushEventWithNames("connect", { userId, clientType, clientVersion });
 
@@ -463,7 +480,7 @@ export function registerSocketHandlers(io: Server) {
       })
       .catch(() => undefined);
 
-    io.emit("presence:update", {
+    void emitPresence(io, "presence:update", {
       userId,
       isOnline: true,
       lastSeenAt: new Date().toISOString(),
@@ -534,9 +551,9 @@ export function registerSocketHandlers(io: Server) {
       }
     }
 
-    socket.on("typing:start", (payload: unknown) => {
+    socket.on("typing:start", async (payload: unknown) => {
       const parsed = recipientSchema.safeParse(payload);
-      if (!parsed.success) {
+      if (!parsed.success || (await areBlocked(userId, parsed.data.recipientId).catch(() => true))) {
         return;
       }
       io.to(`user:${parsed.data.recipientId}`).emit("typing:start", {
@@ -561,7 +578,7 @@ export function registerSocketHandlers(io: Server) {
         where: { id: userId },
         data: { statusText: text, statusEmoji: emoji }
       }).catch(() => undefined);
-      io.emit("status:changed", { userId, statusText: text, statusEmoji: emoji });
+      await emitPresence(io, "status:changed", { userId, statusText: text, statusEmoji: emoji });
     });
 
     socket.on("user:zerotier:sync", async (payload: { networks?: any[] }) => {
@@ -581,7 +598,7 @@ export function registerSocketHandlers(io: Server) {
     });
 
     // ── P2P ZeroTier File Transfer Signaling ──
-    socket.on("p2p:transfer-request", (payload: {
+    socket.on("p2p:transfer-request", async (payload: {
       toUserId: string;
       transferId: string;
       fileName: string;
@@ -589,6 +606,14 @@ export function registerSocketHandlers(io: Server) {
       senderName?: string;
     }) => {
       if (!payload?.toUserId || !payload?.transferId) return;
+      if (await areBlocked(userId, String(payload.toUserId)).catch(() => true)) {
+        socket.emit("p2p:transfer-declined", {
+          fromUserId: payload.toUserId,
+          transferId: payload.transferId,
+          reason: "Bu odamga fayl yuborib bo'lmaydi"
+        });
+        return;
+      }
       io.to(`user:${payload.toUserId}`).emit("p2p:incoming-transfer", {
         fromUserId: userId,
         transferId: payload.transferId,
@@ -666,13 +691,9 @@ export function registerSocketHandlers(io: Server) {
         return;
       }
 
-      const isAllowed = await canMessageUser(userId, payload.recipientId);
-      if (!isAllowed) {
-        ack?.({
-          ok: false,
-          error: "Faqat do'stlaringizga yoki siz bilan yozishganlarga xabar yubora olasiz. Avval do'stlik so'rovi yuboring.",
-          code: "FRIEND_REQUIRED"
-        });
+      const refusal = await whyCannotMessage(userId, payload.recipientId);
+      if (refusal) {
+        ack?.({ ok: false, error: refusal.message, code: refusal.code });
         return;
       }
 
@@ -766,6 +787,11 @@ export function registerSocketHandlers(io: Server) {
       }
       if (message.gameInvite) {
         ack?.({ ok: false, error: "Taklifni tahrirlab bo'lmaydi." });
+        return;
+      }
+
+      if (await areBlocked(userId, message.recipientId)) {
+        ack?.({ ok: false, error: "Bu suhbatda xabarni tahrirlab bo'lmaydi." });
         return;
       }
 
@@ -871,7 +897,7 @@ export function registerSocketHandlers(io: Server) {
         where: { id: messageId, OR: [{ senderId: userId }, { recipientId: userId }] },
         select: { senderId: true, recipientId: true }
       });
-      if (!message) return;
+      if (!message || (await areBlocked(message.senderId, message.recipientId))) return;
       const active = await toggleReaction({ messageId }, userId, emoji);
       io.to([`user:${message.senderId}`, `user:${message.recipientId}`]).emit("message:react", {
         messageId,
@@ -1425,6 +1451,11 @@ export function registerSocketHandlers(io: Server) {
           ack?.({ ok: false, error: "Qabul qiluvchi topilmadi." });
           return;
         }
+        const refusal = await whyCannotMessage(userId, recipient.id);
+        if (refusal) {
+          ack?.({ ok: false, error: refusal.message, code: refusal.code });
+          return;
+        }
       } else if (payload.chatMode === "group" && payload.groupId) {
         const refusal = await whyCannotWrite(payload.groupId, userId);
         if (refusal) {
@@ -1841,9 +1872,9 @@ export function registerSocketHandlers(io: Server) {
         })
         .catch(() => undefined);
 
-      io.emit("status:changed", { userId, statusText: null, statusEmoji: null });
+      await emitPresence(io, "status:changed", { userId, statusText: null, statusEmoji: null });
 
-      io.emit("presence:update", {
+      await emitPresence(io, "presence:update", {
         userId,
         isOnline: false,
         lastSeenAt: lastSeenAt.toISOString()

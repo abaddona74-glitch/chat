@@ -64,6 +64,40 @@ model User {
   reactions           Reaction[]
   gameInviteAnswers   GameInviteAnswer[]
   reminders           Reminder[]
+  sessions            Session[]
+  /// Tokens signed before sessions existed carry no session id; the ones older than this are refused.
+  legacyTokensRevokedAt DateTime?
+  blocks              Block[]            @relation("Blocker")
+  blockedBy           Block[]            @relation("Blocked")
+}
+
+/// One signed-in device. Its token works only while this row is here.
+model Session {
+  id            String            @id
+  userId        String
+  userAgent     String?
+  ip            String?
+  clientType    String?
+  clientVersion String?
+  createdAt     DateTime          @default(now())
+  lastSeenAt    DateTime          @default(now())
+  expiresAt     DateTime
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceTokens  UserDeviceToken[]
+
+  @@index([userId])
+}
+
+/// The blocker gets no messages or calls from the blocked person and is always offline to them.
+model Block {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
 }
 
 enum FriendshipStatus {
@@ -115,9 +149,13 @@ model UserDeviceToken {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
   lastSeenAt DateTime @default(now())
+  /// Signing the device out also stops its pushes.
+  sessionId  String?
+  session    Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([sessionId])
 }
 
 model Message {

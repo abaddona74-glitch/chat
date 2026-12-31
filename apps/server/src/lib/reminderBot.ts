@@ -5,7 +5,7 @@ import type { InlineButton } from "./botMarkup.js";
 import type { Reply } from "./cardinalText.js";
 import { prisma } from "./prisma.js";
 import { addReminder, changeReminder, listReminders, MAX_REMINDER_TEXT, remindLater, reminderDone, removeReminder, startReminders } from "./reminders.js";
-import { clock, DEFAULT_TIME_ZONE, MAX_AHEAD_MS, readTyped, repeatName } from "./reminderTime.js";
+import { clock, DEFAULT_TIME_ZONE, MAX_AHEAD_MS, readAsked, repeatName } from "./reminderTime.js";
 import { findOrCreateServerBot, listenToBot, type Pressed } from "./serverBot.js";
 
 /** "Eslatma": the chat where reminders come and where they can be set by writing. */
@@ -18,6 +18,7 @@ const HELP = [
   "har kuni 7:30 da yugurish",
   "har dushanba, juma 18:00 da futbol",
   "10 daqiqadan keyin choy",
+  "5 daqiqadan keyin menga qo'ng'iroq qil",
   "",
   "Matn yozaman, ovozli xabar yuboraman yoki qo'ng'iroq qilaman, o'zingiz tanlaysiz.",
   "/list: qo'yilgan eslatmalar"
@@ -42,15 +43,15 @@ async function add(person: User, words: string): Promise<Reply> {
   const last = await prisma.reminder.findFirst({ where: { userId: person.id }, orderBy: { id: "desc" }, select: { timeZone: true } });
   const timeZone = last?.timeZone ?? DEFAULT_TIME_ZONE;
   const now = new Date();
-  const typed = readTyped(words, now, timeZone);
+  const typed = readAsked(words, now, timeZone);
   if (!typed) return `Vaqtini tushunmadim.\n\n${HELP}`;
-  const { at, ...plan } = typed;
+  const { at, call, ...plan } = typed;
   if (at <= now) return "Bu vaqt o'tib ketgan.";
   if (at.getTime() - now.getTime() > MAX_AHEAD_MS) return "Ikki yildan uzoqqa eslatma qo'yib bo'lmaydi.";
   if (plan.text.length > MAX_REMINDER_TEXT) return `Matn ${MAX_REMINDER_TEXT} belgidan oshmasin.`;
-  const reminder = await addReminder(person.id, { ...plan, timeZone, nextAt: at, way: "TEXT" });
+  const reminder = await addReminder(person.id, { ...plan, timeZone, nextAt: at, way: call ? "CALL" : "TEXT" });
   if (!reminder) return "Eslatmalar juda ko'p. Avval keraksizini o'chiring: /list";
-  return { text: `Eslataman.\n${line(reminder)}`, buttons: wayButtons(reminder) };
+  return { text: `${call ? `Bo'ldi, ${WAY_DONE.CALL}` : "Eslataman"}.\n${line(reminder)}`, buttons: wayButtons(reminder) };
 }
 
 async function list(person: User): Promise<Reply> {

@@ -176,6 +176,14 @@ try {
       check("choosing a call", await until(async () => (await row(r.id)).way === "CALL"));
       const card = await e.got("message:edited", (m) => m.id === set.id);
       check("the message shows the choice", card?.text.includes("qo'ng'iroq") && card.replyMarkup, card);
+      say("1 daqiqadan keyin manga qongiroq qivor");
+      const promised = await e.got("message:new", (m) => m.senderId === bot.id && m.text.startsWith("Bo'ldi, qo'ng'iroq qilaman"));
+      const wish = await db.reminder.findFirst({ where: { userId: e.user.id, way: "CALL", id: { not: r.id } } });
+      check("a call asked for in words", promised && wish && Math.abs(wish.nextAt - Date.now() - 60_000) < 5000, { promised, wish });
+      await dueNow(wish.id);
+      const ringing = await e.got("reminder:call", (x) => x.reminderId === wish.id);
+      check("it rings and says why", ringing?.say === "Qo'ng'iroq qilishimni so'ragan eding.", ringing);
+      await e.ask("POST", "/reminders/call", { callId: ringing.callId, answer: "accept" });
       say("salom");
       check("other words get an explanation", await e.got("message:new", (m) => m.text?.startsWith("Vaqtini tushunmadim")));
       const console_ = await db.user.findUnique({ where: { email: "server-console@bots.invalid" } });

@@ -202,6 +202,19 @@ export function useChatSocketHandlers({
         },
       );
 
+      socket.on("block:changed", ({ userId, isBlocked }: { userId: string; isBlocked: boolean }) => {
+        setUsers((prev) => prev.map((user) => (user.id === userId ? { ...user, isBlocked } : user)));
+        setProfileViewUser((prev) => (prev?.id === userId ? { ...prev, isBlocked } : prev));
+      });
+
+      socket.on("session:revoked", () => {
+        window.dispatchEvent(
+          new CustomEvent("chat:auth:expired", {
+            detail: { message: "Bu qurilma hisobdan chiqarildi. Qaytadan kiring." },
+          }),
+        );
+      });
+
       socket.on("typing:start", (payload: { fromUserId: string }) => {
         setTypingFromUserId(payload.fromUserId);
       });

@@ -5,7 +5,7 @@ export type Game = { name: string; steamAppId?: number | null };
 export type InviteTarget = { recipientId: string } | { groupId: string };
 
 export const ANSWERS: { answer: GameAnswer; label: string }[] = [
-  { answer: "YES", label: "Ha" },
+  { answer: "YES", label: "Bos" },
   { answer: "SOON", label: "Keyinroq" },
   { answer: "NO", label: "Vaqtim yo'q" },
 ];

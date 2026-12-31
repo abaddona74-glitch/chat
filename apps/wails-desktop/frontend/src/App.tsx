@@ -2,6 +2,7 @@ import { useForceReconnect } from "./hooks/useForceReconnect";
 import { useIceRouteLog } from "./hooks/useIceRouteLog";
 import { useNetworkWatch } from "./hooks/useNetworkWatch";
 import { useP2PTransferEvents } from "./hooks/useP2PTransferEvents";
+import { useActivityStatus } from "./hooks/useActivityStatus";
 import { useMobilePush } from "./hooks/useMobilePush";
 import { useWailsCallNotifications } from "./hooks/useWailsCallNotifications";
 import { useOpenChat } from "./hooks/useOpenChat";
@@ -16,6 +17,8 @@ import { ImageLightbox } from "./components/media/ImageLightbox";
 import { BotAlert, ReplyKeyboard } from "./components/chat/BotButtons";
 import { BotIntro, BotStartBar } from "./components/chat/BotParts";
 import { MutedBar } from "./components/chat/MutedBar";
+import { setBlocked } from "./lib/blocks";
+import { upgradeToken } from "./lib/sessions";
 import { EditBar } from "./components/composer/EditBar";
 import { ReplyBar } from "./components/composer/ReplyBar";
 import { SendMenu } from "./components/composer/SendMenu";
@@ -164,7 +167,8 @@ import {
   getInitialLetter,
   hasUsableAvatar, normalizeVolumeLevel,
   toMediaElementVolume, formatLastSeen,
-  avatarTint, mutedUntilLabel
+  avatarTint, mutedUntilLabel,
+  readAxiosMessage,
 } from "./utils/formatters";
 import {
   GlobalMusicController
@@ -787,6 +791,25 @@ function App() {
   const people = useMemo(() => users.filter((u) => !u.isBot), [users]);
   const botToStart =
     chatMode === "user" && activeUser?.isBot && !activeUser.botActive ? activeUser : null;
+  const blockedUser = chatMode === "user" && activeUser?.isBlocked ? activeUser : null;
+  const [userToBlock, setUserToBlock] = useState<PublicUser | null>(null);
+  const closeBlocking = useCallback(() => setUserToBlock(null), []);
+  const canBlock = (user?: PublicUser | null) => Boolean(user && !user.isBot && user.id !== currentUser?.id);
+  const changeBlock = async (user: PublicUser, isBlocked: boolean) => {
+    try {
+      await setBlocked(user.id, isBlocked);
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isBlocked } : u)));
+      if (isBlocked && callPeerId === user.id) {
+        socketRef.current?.emit("call:end", { recipientId: user.id });
+        stopCall();
+      }
+      toast.success(`${user.displayName} ${isBlocked ? "bloklandi" : "blokdan chiqarildi"}`);
+    } catch (error) {
+      toast.error(readAxiosMessage(error, isBlocked ? "Bloklab bo'lmadi" : "Blokdan chiqarib bo'lmadi"));
+    }
+  };
+  /** Blocking is asked about first, unblocking is not. */
+  const toggleBlock = (user: PublicUser) => (user.isBlocked ? void changeBlock(user, false) : setUserToBlock(user));
   const setBotActive = (botId: string, botActive: boolean) =>
     setUsers((prev) => prev.map((u) => (u.id === botId ? { ...u, botActive } : u)));
 
@@ -1090,7 +1113,11 @@ function App() {
       const savedPushToken = localStorage.getItem(MOBILE_PUSH_TOKEN_KEY);
       if (savedPushToken) {
         api
-          .delete("/users/push-token", { data: { token: savedPushToken } })
+          .delete("/users/push-token", {
+            data: { token: savedPushToken },
+            // Axios reads the saved token later, when it is already gone.
+            headers: { Authorization: `Bearer ${readPersistedToken()}` },
+          })
           .catch(() => { });
         localStorage.removeItem(MOBILE_PUSH_TOKEN_KEY);
       }
@@ -1116,7 +1143,9 @@ function App() {
   }, []);
   const logout = () => {
     forgetDrafts();
+    const headers = { Authorization: `Bearer ${readPersistedToken()}` };
     clearSession();
+    api.post("/auth/logout", null, { headers }).catch(() => undefined);
   };
 
   useEffect(() => {
@@ -2188,6 +2217,15 @@ function App() {
     let cancelled = false;
     const run = async (attempt = 1): Promise<void> => {
       try {
+        const upgraded = await upgradeToken(token);
+        if (cancelled) return;
+        if (upgraded) {
+          persistToken(upgraded);
+          void SaveMonitorAuth(upgraded, API_URL);
+          // Starts this effect again with the new token.
+          setToken(upgraded);
+          return;
+        }
         await Promise.all([fetchMe(), fetchUsers(), fetchGroups(), fetchFriends()]);
         if (cancelled) {
           return;
@@ -2866,42 +2904,14 @@ function App() {
     setP2pTransfers,
   });
 
-  // ── DISCORD-STYLE AUTO ACTIVITY / GAME STATUS DETECTOR ──
-  useEffect(() => {
-    if (!isWails) return;
+  useActivityStatus({
+    isWails,
+    token,
+    socketRef,
+    callStatusRef,
+    currentUser,
+  });
 
-    const applyDetectedActivity = (act: any) => {
-      if (localStorage.getItem("discord_rich_presence") === "false") return;
-      if (!socketRef.current || !socketRef.current.connected) return;
-
-      if (act && act.text) {
-        socketRef.current.emit("status:update", {
-          statusEmoji: act.emoji || "🎮",
-          statusText: act.text,
-        });
-      } else {
-        socketRef.current.emit("status:update", {
-          statusEmoji: null,
-          statusText: null,
-        });
-      }
-    };
-
-    EventsOn("discord:activity:changed", (act: any) => {
-      applyDetectedActivity(act);
-    });
-
-    const win = window as any;
-    if (typeof win.go?.main?.App?.GetDetectedActivity === "function") {
-      win.go.main.App.GetDetectedActivity()
-        .then((act: any) => applyDetectedActivity(act))
-        .catch(() => { });
-    }
-
-    return () => {
-      EventsOff("discord:activity:changed");
-    };
-  }, [isWails, token]);
   const removeChat = (chatId: string) => {
     setArchivedChats((prev) => {
       const next = new Set(prev);
@@ -3287,7 +3297,10 @@ function App() {
       {/* ── USER PROFILE VIEW POPUP ── */}
       {profileViewUser && (
         <UserProfileModal
-          user={profileViewUser}
+          user={{
+            ...profileViewUser,
+            isBlocked: users.find((u) => u.id === profileViewUser.id)?.isBlocked ?? profileViewUser.isBlocked,
+          }}
           onClose={() => setProfileViewUser(null)}
           myZeroTierNetworks={myZeroTierNetworks}
           onSendMessage={(u) => {
@@ -3300,7 +3313,9 @@ function App() {
             else setSidebarTab("all");
           }}
           onCall={
-            callStatus === "idle" && profileViewUser.id !== currentUser.id
+            callStatus === "idle" &&
+            profileViewUser.id !== currentUser.id &&
+            !users.find((u) => u.id === profileViewUser.id)?.isBlocked
               ? (u) => {
                   setChatMode("user");
                   setSelectedUserId(u.id);
@@ -3310,6 +3325,7 @@ function App() {
                 }
               : undefined
           }
+          onToggleBlock={canBlock(profileViewUser) ? toggleBlock : undefined}
           onOpenLightbox={(url) => setLightboxUrl(url)}
           brokenAvatars={brokenAvatarIds}
           onAvatarError={(uid) =>
@@ -3768,6 +3784,12 @@ function App() {
             restart={messages.length > 0}
             onStarted={() => setBotActive(botToStart.id, true)}
           />
+        ) : blockedUser ? (
+          <section className="composer blocked-bar">
+            <button type="button" onClick={() => toggleBlock(blockedUser)}>
+              Blokdan chiqarish
+            </button>
+          </section>
         ) : (
         <MutedBar mutedUntil={myMutedUntil}>
         <section className="composer">
@@ -4064,6 +4086,15 @@ function App() {
           removeChat(chatId);
         }}
         isGroupOwner={ownsGroup(contextMenu?.chatId)}
+        isBlocked={users.find((u) => u.id === contextMenu?.chatId)?.isBlocked}
+        onToggleBlock={
+          contextMenu?.type === "user" && canBlock(users.find((u) => u.id === contextMenu.chatId))
+            ? (userId) => {
+                const user = users.find((u) => u.id === userId);
+                if (user) toggleBlock(user);
+              }
+            : undefined
+        }
         isExpectedAutoAnswer={
           contextMenu
             ? autoAnswerConfig.selectedUserIds.includes(contextMenu.chatId)
@@ -4095,6 +4126,15 @@ function App() {
         }}
       />
 
+      {userToBlock && (
+        <ConfirmDialog
+          title={`${userToBlock.displayName} bloklansinmi?`}
+          description="U sizga yoza olmaydi, qo'ng'iroq qila olmaydi va onlayn ekaningizni ko'rmaydi. Yozishmalar saqlanadi."
+          confirmLabel="Bloklash"
+          onConfirm={() => changeBlock(userToBlock, true)}
+          onClose={closeBlocking}
+        />
+      )}
       {groupToRemove && (
         <ConfirmDialog
           title={

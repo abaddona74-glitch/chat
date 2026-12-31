@@ -9,6 +9,7 @@ import { prisma } from "../lib/prisma.js";
 import { gameInviteSelect } from "../lib/gameInvites.js";
 import { reactionSelect } from "../lib/reactions.js";
 import { unreadByGroup } from "../lib/unread.js";
+import { blocksOf } from "../lib/blocks.js";
 import { authRequired } from "../middleware/auth.js";
 
 const createGroupSchema = z.object({
@@ -97,7 +98,9 @@ export function createGroupsRouter(io: Server) {
       where: { id: { in: memberIds }, isEmailVerified: true },
       select: { id: true }
     });
-    const validIds = new Set(validUsers.map((u) => u.id));
+    // Nobody is put into a group by a person they have blocked.
+    const { blockedBy } = await blocksOf(me.id);
+    const validIds = new Set(validUsers.map((u) => u.id).filter((id) => !blockedBy.has(id)));
 
     // Always include creator
     const allMemberIds = [...new Set([me.id, ...memberIds.filter((id) => validIds.has(id))])];
@@ -287,7 +290,8 @@ export function createGroupsRouter(io: Server) {
       select: { userId: true }
     });
     const existingIds = new Set(existingMembers.map((m) => m.userId));
-    const newMemberIds = validUsers.map((u) => u.id).filter((id) => !existingIds.has(id));
+    const { blockedBy } = await blocksOf(me.id);
+    const newMemberIds = validUsers.map((u) => u.id).filter((id) => !existingIds.has(id) && !blockedBy.has(id));
 
     if (newMemberIds.length === 0) {
       return res.status(400).json({ message: "Yangi a'zo topilmadi." });

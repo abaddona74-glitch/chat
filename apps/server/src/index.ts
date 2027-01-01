@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import "express-async-errors";
 import cors from "cors";
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import { Server } from "socket.io";
 import { z } from "zod";
 import { env } from "./config/env.js";
@@ -38,6 +39,7 @@ import {
 import { collectIncidents } from "./lib/incidents.js";
 import { iceServers } from "./lib/turn.js";
 import { readMeta, readTitle } from "./lib/htmlMeta.js";
+import { PreviewCache, readPage } from "./lib/linkPreview.js";
 import { startReminderBot } from "./lib/reminderBot.js";
 import { startServerConsole } from "./lib/serverConsole.js";
 import { registerSocketHandlers } from "./socket.js";
@@ -342,19 +344,17 @@ app.post("/update/android/notify", async (req, res) => {
 });
 
 // ── LINK PREVIEW (OG META) ENDPOINT ──
-const ogCache = new Map<string, { data: unknown; ts: number }>();
-const OG_CACHE_TTL = 1000 * 60 * 60; // 1 hour
+const ogCache = new PreviewCache(60 * 60_000, 1000, 16 * 1024);
+// The apps ask without a token, so this stays open to everyone. Remembered links don't reach the limit.
+const ogLimiter = rateLimit({ windowMs: 60_000, limit: 120 });
 
-app.get("/og-meta", async (req, res) => {
-  const url = req.query.url as string;
-  if (!url) return res.status(400).json({ error: "url query param required" });
-
-  // Check cache
+app.get("/og-meta", (req, res, next) => {
+  const { url } = req.query;
+  if (!url || typeof url !== "string") return res.status(400).json({ error: "url query param required" });
   const cached = ogCache.get(url);
-  if (cached && Date.now() - cached.ts < OG_CACHE_TTL) {
-    return res.json(cached.data);
-  }
-
+  return cached ? res.json(cached) : next();
+}, ogLimiter, async (req, res) => {
+  const url = req.query.url as string;
   try {
     // ── YouTube oEmbed (YouTube blocks normal OG scraping) ──
     const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]+)/);
@@ -373,7 +373,7 @@ app.get("/og-meta", async (req, res) => {
           type: "video",
           video: null,
         };
-        ogCache.set(url, { data, ts: Date.now() });
+        ogCache.set(url, data);
         return res.json(data);
       }
     }
@@ -393,43 +393,15 @@ app.get("/og-meta", async (req, res) => {
             type: "music",
             video: null,
           };
-          ogCache.set(url, { data, ts: Date.now() });
+          ogCache.set(url, data);
           return res.json(data);
         }
       } catch {}
     }
 
     // ── Generic OG scraping ──
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; ChatBot/1.0)",
-        Accept: "text/html",
-      },
-    });
-    clearTimeout(timeout);
-
-    const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("text/html")) {
-      return res.json({ url, title: null, description: null, image: null, siteName: null });
-    }
-
-    // Only read first 50KB to find OG tags
-    const reader = response.body?.getReader();
-    if (!reader) return res.json({ url, title: null, description: null, image: null, siteName: null });
-
-    let html = "";
-    const decoder = new TextDecoder();
-    let done = false;
-    while (!done && html.length < 50000) {
-      const chunk = await reader.read();
-      done = chunk.done;
-      if (chunk.value) html += decoder.decode(chunk.value, { stream: true });
-    }
-    reader.cancel().catch(() => {});
+    const html = await readPage(url);
+    if (html === null) return res.json({ url, title: null, description: null, image: null, siteName: null });
 
     const getMetaContent = (property: string) => readMeta(html, property);
 
@@ -450,7 +422,7 @@ app.get("/og-meta", async (req, res) => {
       } catch {}
     }
 
-    ogCache.set(url, { data, ts: Date.now() });
+    ogCache.set(url, data);
     return res.json(data);
   } catch (err) {
     return res.json({ url, title: null, description: null, image: null, siteName: null });

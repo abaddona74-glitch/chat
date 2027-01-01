@@ -7,23 +7,32 @@ const decode = (text: string) =>
     return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
   });
 
-/** A quoted attribute; the other kind of quote may stand inside it, as in "qo'ng'iroq". */
-const QUOTED = `(?:"([^"]*)"|'([^']*)')`;
+/** An attribute; the other kind of quote may stand inside it, as in "qo'ng'iroq". */
+const ATTRIBUTE = /[\s/]*([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/y;
+
+/** The page is a stranger's: one pass over each tag, as a pattern over the whole page can take minutes. */
+function* metaTags(html: string) {
+  for (const tag of html.split(/<meta(?=[\s/])/i).slice(1)) {
+    const attributes: Record<string, string> = {};
+    ATTRIBUTE.lastIndex = 0;
+    for (let match; (match = ATTRIBUTE.exec(tag)); ) {
+      attributes[match[1].toLowerCase()] ??= match[2] ?? match[3] ?? match[4] ?? "";
+    }
+    yield attributes;
+  }
+}
 
 /** The content of `<meta property="…">` or `<meta name="…">`. */
 export function readMeta(html: string, property: string): string | null {
+  const tags = [...metaTags(html)];
   for (const key of ["property", "name"]) {
-    const named = `${key}=["']${property}["']`;
-    for (const pattern of [`<meta[^>]*${named}[^>]*content=${QUOTED}`, `<meta[^>]*content=${QUOTED}[^>]*${named}`]) {
-      const match = new RegExp(pattern, "i").exec(html);
-      const content = match?.[1] ?? match?.[2];
-      if (content) return decode(content);
-    }
+    const content = tags.find((tag) => tag[key]?.toLowerCase() === property && tag.content)?.content;
+    if (content) return decode(content);
   }
   return null;
 }
 
 export function readTitle(html: string): string | null {
-  const title = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1];
+  const title = /<title[^<>]*>([^<]*)<\/title>/i.exec(html)?.[1];
   return title ? decode(title) : null;
 }

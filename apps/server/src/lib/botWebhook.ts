@@ -6,6 +6,7 @@ import { env } from "../config/env.js";
 import { toUpdate, updateInclude, type FullUpdate } from "./botFormat.js";
 import { botUpdates } from "./bots.js";
 import { prisma } from "./prisma.js";
+import { checkBareAddress, guardedLookup, hostOf, isPublicAddress, PUBLIC_PORTS, reserved } from "./publicAddress.js";
 
 /**
  * Posts updates to the address a bot has given, one at a time and in order. Anyone can create a bot,
@@ -15,43 +16,9 @@ import { prisma } from "./prisma.js";
 const TIMEOUT_MS = 20_000;
 const MAX_RETRY_SECONDS = 300;
 const MAX_ANSWER_BYTES = 256 * 1024;
-const PORTS = ["", "443", "80", "88", "8443"];
 
-const blocked4 = new net.BlockList();
-for (const [address, prefix] of [
-  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
-  ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16],
-  ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4]
-] as const) {
-  blocked4.addSubnet(address, prefix);
-}
-// Of IPv6 only ordinary public addresses are let through, without those that wrap an IPv4 one.
-const public6 = new net.BlockList();
-public6.addSubnet("2000::", 3, "ipv6");
-const blocked6 = new net.BlockList();
-blocked6.addSubnet("2001::", 23, "ipv6");
-blocked6.addSubnet("2001:db8::", 32, "ipv6");
-blocked6.addSubnet("2002::", 16, "ipv6");
-
-export const isPublicAddress = (address: string) =>
-  net.isIPv4(address)
-    ? !blocked4.check(address)
-    : public6.check(address, "ipv6") && !blocked6.check(address, "ipv6");
-
-const reserved = () => new Error("IP address is reserved");
-const hostOf = (url: URL) => url.hostname.replace(/^\[|\]$/g, "");
-
-/** Checks the very address the connection then goes to, so a changed DNS answer can't slip past. */
-const safeLookup: net.LookupFunction = (hostname, options, callback) => {
-  dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
-    if (error) return callback(error, "");
-    if (!env.BOT_WEBHOOK_ALLOW_LOCAL && !addresses.every((a) => isPublicAddress(a.address))) {
-      return callback(reserved(), "");
-    }
-    if (options.all) return callback(null, addresses);
-    return callback(null, addresses[0].address, addresses[0].family);
-  });
-};
+const isAllowed = (address: string) => env.BOT_WEBHOOK_ALLOW_LOCAL || isPublicAddress(address);
+const safeLookup = guardedLookup(isAllowed);
 
 /** Throws with the reason when a webhook can't be set to this address. */
 export async function checkWebhookUrl(value: string): Promise<string> {
@@ -65,7 +32,7 @@ export async function checkWebhookUrl(value: string): Promise<string> {
   if (url.username || url.password) throw new Error("credentials in the URL are not allowed");
   if (env.BOT_WEBHOOK_ALLOW_LOCAL) return url.href;
   if (url.protocol !== "https:") throw new Error("an HTTPS URL must be provided for webhook");
-  if (!PORTS.includes(url.port)) {
+  if (!PUBLIC_PORTS.includes(url.port)) {
     throw new Error("Webhook can be set up only on ports 80, 88, 443 or 8443");
   }
   const host = hostOf(url);
@@ -81,9 +48,7 @@ export async function checkWebhookUrl(value: string): Promise<string> {
 function post(url: string, secret: string | null, body: string): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     const target = new URL(url);
-    // No lookup happens for a bare address, so it is checked here.
-    const host = hostOf(target);
-    if (!env.BOT_WEBHOOK_ALLOW_LOCAL && net.isIP(host) && !isPublicAddress(host)) return reject(reserved());
+    checkBareAddress(target, isAllowed);
 
     // Redirects are not followed: they could lead anywhere.
     const request = (target.protocol === "https:" ? https : http).request(

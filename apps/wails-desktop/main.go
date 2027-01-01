@@ -116,6 +116,8 @@ func toastShape(target string) (int, time.Duration) {
 	return 110, 5 * time.Second
 }
 
+const toastWindowTitle = "Notification"
+
 func runToastInstance(title, body, target string) {
 	height, stay := toastShape(target)
 	app := NewApp()
@@ -125,7 +127,7 @@ func runToastInstance(title, body, target string) {
 	app.toastTarget = target
 
 	err := wails.Run(&options.App{
-		Title:            "Notification",
+		Title:            toastWindowTitle,
 		Width:            320,
 			Height:           height,
 		DisableResize:    true,
@@ -161,7 +163,11 @@ func runToastInstance(title, body, target string) {
 				}
 				runtime.WindowSetPosition(ctx, x, y)
 			}
-			runtime.WindowShow(ctx)
+			if hwnd := ownWindow(toastWindowTitle); hwnd != 0 {
+				showWithoutFocus(hwnd)
+			} else {
+				fmt.Println("The notification window was not found")
+			}
 
 			go func() {
 				time.Sleep(stay)

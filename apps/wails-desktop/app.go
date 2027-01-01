@@ -392,8 +392,6 @@ func (a *App) GetCloseToTray() bool {
 	return a.closeToTray
 }
 
-// BringToFrontForCall shows and focuses the main window for incoming calls.
-// It intentionally does not set always-on-top so Alt+Tab works normally.
 // OpenDevTools simulates Ctrl+Shift+I to open WebView2 DevTools.
 // Requires build with `wails build -debug`.
 func (a *App) OpenDevTools() bool {
@@ -435,7 +433,14 @@ func (a *App) OpenDevTools() bool {
 	return true
 }
 
+// BringToFrontForCall shows and focuses the main window for incoming calls, except over a game on
+// the whole screen: there the ringing and the popup have to do. It intentionally does not set
+// always-on-top so Alt+Tab works normally.
 func (a *App) BringToFrontForCall() bool {
+	if fullScreenInFront() {
+		return false
+	}
+	a.isWindowHidden = false
 	runtime.WindowShow(a.ctx)
 	// Use Windows API directly for reliable foreground restore.
 	className, _ := syscall.UTF16PtrFromString("wails-default-window")

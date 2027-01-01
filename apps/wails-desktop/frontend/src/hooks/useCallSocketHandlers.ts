@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { Socket } from "socket.io-client";
 import { CallCaptionItem } from "../components/call/CallOverlay";
 import { IncomingCallPayload, DirectCallEndPayload, getCallEndToastText } from "../lib/callEvents";
-import { ShowCallNotif, ShowWindow, isNativeMobileRuntime } from "../platform/bridge";
+import { ShowCallNotif, BringToFrontForCall, isNativeMobileRuntime } from "../platform/bridge";
 import { AutoAnswerConfig, CallStatus, PublicUser } from "../types";
 import { NotificationTarget } from "../lib/notificationTarget";
 
@@ -191,7 +191,7 @@ export function useCallSocketHandlers({
         });
         // Show call notification via Wails & bring window to front
         ShowCallNotif(callerName).catch(() => { });
-        ShowWindow().catch(() => { });
+        BringToFrontForCall().catch(() => { });
 
         // Check if Auto-Answer applies
         const autoCfg = autoAnswerConfigRef.current;

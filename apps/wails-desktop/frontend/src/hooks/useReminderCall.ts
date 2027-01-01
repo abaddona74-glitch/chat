@@ -4,7 +4,7 @@ import type { Socket } from "socket.io-client";
 import type { NotificationTarget } from "../lib/notificationTarget";
 import { answerReminderCall, finishReminder, loadReminderCall, loadReminderVoice, postponeReminder, type ReminderCall } from "../lib/reminders";
 import { playSound, startLoop, startMusic, stopLoop } from "../lib/sounds";
-import { HideCallNotif, ShowCallNotif, ShowWindow, isNativeMobileRuntime } from "../platform/bridge";
+import { HideCallNotif, ShowCallNotif, BringToFrontForCall, isNativeMobileRuntime } from "../platform/bridge";
 import type { CallStatus } from "../types";
 
 const TITLE = "Kiruvchi qo'ng'iroq";
@@ -160,7 +160,7 @@ export function useReminderCall(options: ReminderCallOptions) {
     const body = `${call.bot.name} sizga qo'ng'iroq qilmoqda.`;
     void notifyIncoming(TITLE, body, { chatMode: "user", userId: call.bot.id, kind: "incoming-call" });
     ShowCallNotif(call.bot.name).catch(() => undefined);
-    ShowWindow().catch(() => undefined);
+    BringToFrontForCall().catch(() => undefined);
     if (isNativeMobileRuntime) void showMobileIncomingCallNotification(TITLE, body, call.bot.name);
   }, []);
 

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { TelegramClient, User } from "@mtcute/node";
 import type { Server } from "socket.io";
 import { prisma } from "../prisma.js";
-import { fetchMissed, listen } from "./bridge.js";
+import { fetchFiles, fetchMissed, listen } from "./bridge.js";
 import { clients, explain, inputPeer, isSignedOut, newClient, telegramKeys } from "./clients.js";
 import { seal, unseal } from "./seal.js";
 
@@ -127,6 +127,7 @@ async function run(io: Server, userId: string, client: TelegramClient) {
       client.onError.emit(error);
       console.error("[Telegram] O'tkazib yuborilganlar olinmadi:", error);
     });
+    await fetchFiles(io, client, contact.userId).catch((error) => console.error("[Telegram] Fayllar olinmadi:", error));
   }
 }
 

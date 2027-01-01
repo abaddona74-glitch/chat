@@ -151,9 +151,9 @@ try {
   telegram("message", { id: 600, text: "va alaykum" });
   telegram("message", { id: 601, chat: 1002, text: "tanlanmagan" });
   telegram("message", { id: 602, text: "telefondan", out: true });
-  telegram("message", { id: 603, text: "izoh", media: { type: "photo" } });
+  telegram("message", { id: 603, text: "izoh", media: { type: "photo", thumbnails: [], ttlSeconds: 5 } });
   check("what I wrote on the phone is mine", (await event("message:new", (m) => m.text === "telefondan"))?.data.senderId === me.id);
-  check("a photo is mentioned", await event("message:new", (m) => m.text === "[Rasm: Telegram'da oching]\nizoh"));
+  check("a photo to be seen once is only mentioned", await event("message:new", (m) => m.text === "[Rasm: Telegram'da oching]\nizoh"));
   check("nothing comes twice", (await db.message.count({ where: { text: "va alaykum" } })) === 1);
   check("people not chosen are never saved", (await db.message.count({ where: { text: "tanlanmagan" } })) === 0);
 
@@ -166,6 +166,65 @@ try {
   await event("message:new", (m) => m.text === "telefonda o'qildi");
   telegram("read", { chatId: 1001, isOutbox: false, maxReadId: 604 });
   check("reading on the phone clears it here", await event("message:read", (r) => r.fromSenderId === ali.id && r.readByUserId === me.id));
+
+  // Files
+  const png = (await need("sharp")({ create: { width: 640, height: 400, channels: 3, background: "#2a8" } }).png().toBuffer()).toString("base64");
+  const incoming = (id, media, more = {}) => telegram("message", { id, media: { thumbnails: [], mimeType: "application/octet-stream", ...media }, ...more });
+  const row = (id) => db.message.findFirst({ where: { telegram: { telegramId: id } } });
+  const filled = (id) => until(async () => { const m = await row(id); return m?.type !== "TEXT" && m; });
+  const stored = (url) => path.join(work, url);
+  const uploads = () => fs.readdirSync(path.join(work, "uploads"));
+  // Pictures of the server's own bots.
+  const before = uploads();
+  incoming(610, { type: "document", fileName: "katta.zip", slow: 1500 });
+  incoming(611, { type: "photo", bytes: png }, { text: "manzara" });
+  telegram("message", { id: 612, text: "navbatda turmadi" });
+  await event("message:new", (m) => m.text === "navbatda turmadi");
+  check("a long download holds up no message", (await row(610)).text === "[Fayl: Telegram'da oching]");
+  const photo = await filled(611);
+  check("a photo comes with its text and a small copy", photo?.type === "FILE" && photo.text === "manzara" && photo.fileMime === "image/jpeg" && fs.existsSync(stored(photo.thumbUrl)), photo);
+  check("its name can't be guessed", /^\/uploads\/[0-9a-f]{32}\.jpg$/.test(photo?.fileUrl), photo);
+  check("the file is whole", fs.readFileSync(stored(photo.fileUrl)).toString("base64") === png && photo.fileSize === Buffer.from(png, "base64").length);
+  check("the app is told", (await event("message:file", (m) => m.id === photo.id))?.data.fileUrl === photo.fileUrl);
+  check("it opens by its address", (await fetch(BASE + photo.fileUrl)).headers.get("content-type") === "image/jpeg");
+  incoming(613, { type: "voice", duration: 4.4 });
+  const voice = await filled(613);
+  check("a voice message is a voice message", voice?.type === "VOICE" && voice.durationSec === 4 && voice.fileMime === "audio/ogg" && voice.text === null, voice);
+  incoming(614, { type: "video", mimeType: "video/mp4", fileName: null, duration: 12, size: 3_000_000, thumbnails: [{ type: "i", width: 999, isVideo: false }, { type: "m", width: 320, isVideo: false, bytes: png }] });
+  const video = await filled(614);
+  check("a video has a picture", video?.fileMime === "video/mp4" && video.durationSec === 12 && video.fileSize === 3_000_000 && video.thumbUrl?.endsWith("_thumb.webp"), video);
+  incoming(615, { type: "sticker", emoji: "👍", sourceType: "static", bytes: png });
+  incoming(616, { type: "sticker", emoji: "🔥", sourceType: "animated", thumbnails: [{ type: "m", width: 128, isVideo: false, bytes: png }] });
+  incoming(617, { type: "sticker", emoji: "", sourceType: "video" });
+  check("stickers", [await filled(615), await filled(616), await filled(617)].map((m) => `${m?.fileName} ${m?.fileMime}`).join() === "👍 Stiker.webp image/webp;sticker,🔥 Stiker.webp image/webp;sticker,Stiker.webm video/webm;sticker");
+  incoming(618, { type: "document", fileName: "..\\..\\hisobot\u202e.pdf", mimeType: "text/html\r\nx: y" });
+  const report = await filled(618);
+  check("a hostile name and type are cleaned", report?.fileName === "hisobot.pdf" && report.fileMime === "application/octet-stream", report);
+  incoming(619, { type: "document", fileName: "dastur.EXE. " });
+  incoming(620, { type: "document", fileName: "film.mkv", fileSize: 51 * 1024 * 1024 });
+  incoming(621, { type: "document", fileName: "yolg'on.bin", fileSize: 10, size: 51 * 1024 * 1024 });
+  incoming(622, { type: "document", fileName: "telefondan.txt" }, { out: true });
+  check("what I sent from the phone comes too", (await filled(622))?.senderId === me.id);
+  check("programs and large files stay in Telegram", (await Promise.all([619, 620, 621].map(row))).every((m) => m.text === "[Fayl: Telegram'da oching]") && !calls.some((c) => c.call === "download" && /EXE|mkv/.test(c.name)));
+  const names = (await db.message.findMany({ where: { fileUrl: { not: null } } })).flatMap((m) => [m.fileUrl, m.thumbUrl]).filter(Boolean).map((u) => path.basename(u));
+  const extra = () => uploads().filter((f) => !before.includes(f) && !names.includes(f));
+  check("nothing is left of a broken download", extra().length === 0, extra());
+  incoming(623, { type: "document", fileName: "o'chirilgan.txt", slow: 400 });
+  const short = await until(() => row(623));
+  await ask(me, "DELETE", "/messages", { messageIds: [short.id], forEveryone: true });
+  await db.message.deleteMany({ where: { id: short.id } });
+  await wait(700);
+  check("a file of a deleted message is thrown away", extra().length === 0, extra());
+  telegram("world", { downloads: false });
+  incoming(624, { type: "photo", bytes: png }, { text: "keyin keladi" });
+  await call("download", (c) => c === calls.at(-1));
+  await event("message:new", (m) => m.text?.endsWith("keyin keladi"));
+  const clip = { thumbnails: [], mimeType: "application/octet-stream" };
+  const history = [
+    { id: 624, text: "keyin keladi", media: { ...clip, type: "photo", bytes: png } },
+    { id: 619, media: { ...clip, type: "document", fileName: "dastur.exe" } },
+    { id: 620, chat: 1002, media: { ...clip, type: "document", fileName: "begona.txt" } }
+  ];
 
   // What would differ from Telegram is refused
   check("no editing", !(await emit("message:edit", { messageId: sent.message.id, text: "boshqa" })).ok);
@@ -229,11 +288,15 @@ try {
   await stop();
   calls = [];
   events.length = 0;
-  await start({ newest: 702, readIn: 701, missed: [{ id: 604, text: "eski", ago: 9e6 }, { id: 701, text: "birinchi", ago: 7.2e6 }, { id: 702, text: "ikkinchi", ago: 7.2e6 }] });
+  await start({ history, newest: 702, readIn: 701, missed: [{ id: 604, text: "eski", ago: 9e6 }, { id: 701, text: "birinchi", ago: 7.2e6 }, { id: 702, text: "ikkinchi", ago: 7.2e6 }] });
   check("the session is opened again", (await call("importSession"))?.session === "SECRET-SESSION", calls);
   check("missed messages come", await until(async () => (await db.message.count({ where: { text: { in: ["birinchi", "ikkinchi"] } } })) === 2));
   const missed = await db.message.findMany({ where: { text: { in: ["birinchi", "ikkinchi", "eski"] } }, orderBy: { createdAt: "asc" } });
   check("in order, without the old ones, read as on the phone", missed.map((m) => m.text + Boolean(m.readAt)).join() === "birinchitrue,ikkinchifalse", missed);
+
+  const late = await filled(624);
+  check("a file that did not come is fetched at the next start", late?.type === "FILE" && late.text === "keyin keladi" && fs.existsSync(stored(late.fileUrl)), late);
+  check("but not one from another chat", (await row(620)).type === "TEXT" && (await row(619)).type === "TEXT");
 
   // Telegram ends the session
   await connect();

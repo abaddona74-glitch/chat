@@ -25,7 +25,7 @@ type ChatSocketHandlersOptions = {
   fetchFriends: () => Promise<void>;
   updateChatActivity: (chatId: string, timestamp?: string | number | undefined) => void;
   noteLastMessage: (chatId: string, message?: LastMessage | null) => void;
-  editLastMessage: (chatId: string, messageId: string, text?: string | null) => void;
+  editLastMessage: (chatId: string, messageId: string, change: Partial<LastMessage>) => void;
   forgetDeletedMessages: (messageIds: string[]) => boolean;
   currentUser: PublicUser | null;
   selectedUserIdRef: MutableRefObject<string>;
@@ -347,7 +347,7 @@ export function useChatSocketHandlers({
         editLastMessage(
           updated.senderId === currentUserIdRef.current ? updated.recipientId : updated.senderId,
           updated.id,
-          updated.text,
+          { text: updated.text },
         );
         setMessages((prev) =>
           prev.map((m) =>
@@ -356,6 +356,12 @@ export function useChatSocketHandlers({
               : m,
           ),
         );
+      });
+
+      // A file from Telegram has come: until then a text stood for it.
+      socket.on("message:file", ({ id, chatId, ...file }: Partial<Message> & { id: string; chatId: string }) => {
+        editLastMessage(chatId, id, file);
+        setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, ...file } : m)));
       });
 
       socket.on(

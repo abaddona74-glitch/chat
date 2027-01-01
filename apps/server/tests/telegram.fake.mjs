@@ -26,12 +26,15 @@ const person = (id, displayName, more = {}) => ({
 });
 const ALI = person(1001, "Ali", { username: "ali" });
 const VALI = person(1002, "Vali");
-const world = { newest: 500, missed: [], readOut: 0, readIn: 0, failWith: null };
+const world = { newest: 500, missed: [], readOut: 0, readIn: 0, failWith: null, history: [], downloads: true };
 const tell = (call) => process.send?.(call);
 const message = ({ id, chat = 1001, text = "", out = false, media = null, replyTo = null, ago = 0 }) => ({
   id, text, media, isOutgoing: out, isService: false, chat: { id: chat, type: "user" },
   date: new Date(Math.floor((Date.now() - ago) / 1000) * 1000), replyToMessage: replyTo && { id: replyTo }
 });
+
+/** Of `size` bytes, or the given ones in base64. */
+const bytesOf = ({ bytes, size = 10 }) => (bytes ? Buffer.from(bytes, "base64") : Buffer.alloc(size, 7));
 
 let current;
 export class TelegramClient {
@@ -63,6 +66,18 @@ export class TelegramClient {
   async *iterHistory(peer, { minId }) {
     for (const m of [...world.missed].sort((a, b) => b.id - a.id)) if (m.id > minId) yield message(m);
   }
+  async getMessages(peer, ids) {
+    tell({ call: "getMessages", to: peer.userId, ids });
+    return ids.map((id) => { const found = world.history.find((m) => m.id === id); return found ? message(found) : null; });
+  }
+  async *downloadAsIterable(file) {
+    tell({ call: "download", name: file.fileName });
+    if (file.slow) await new Promise((resolve) => setTimeout(resolve, file.slow));
+    if (!world.downloads) throw new tl.RpcError(400, "FILE_REFERENCE_EXPIRED");
+    const all = bytesOf(file);
+    for (let i = 0; i < all.length; i += 1 << 20) yield all.subarray(i, i + (1 << 20));
+  }
+  async downloadAsBuffer(file) { return bytesOf(file); }
   async sendText(peer, text, { replyTo } = {}) {
     if (world.failWith) throw new tl.RpcError(400, world.failWith);
     const id = ++world.newest;

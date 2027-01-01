@@ -286,6 +286,32 @@
   background: rgba(10, 18, 26, 0.72);
   color: #fff;
 }
+.layout .message .bubble.is-sticker,
+.layout.dark .message .bubble.is-sticker,
+.layout.dark .message.mine .bubble.is-sticker {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.sticker {
+  display: block;
+  width: 180px;
+  height: 180px;
+  object-fit: contain;
+}
+.layout .message .bubble.is-sticker time {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  float: none;
+  margin: 0;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: rgba(10, 18, 26, 0.72);
+  color: #fff;
+}
 /* The text under a file is as wide as the file, not the other way round. */
 .message-caption {
   display: block;

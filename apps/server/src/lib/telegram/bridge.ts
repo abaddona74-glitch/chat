@@ -6,6 +6,7 @@ import { prisma } from "../prisma.js";
 import { buildPushPreview, sendPushToUser } from "../push.js";
 import { waitFor } from "../rateBucket.js";
 import { clients, explain, inputPeer } from "./clients.js";
+import { removeFile, saveFile } from "./files.js";
 
 const SEND_TIMEOUT_MS = 20_000;
 /** What came while the server was off; older than that stays only in Telegram. */
@@ -166,10 +167,55 @@ const MEDIA: Record<string, string> = {
   poll: "So'rovnoma"
 };
 
-/** Files don't come over yet; the reader at least learns that there is one. */
+const ELSEWHERE = ": Telegram'da oching]";
+
+/** Stands for what isn't here: a file that is still coming or stays in Telegram. */
 function textOf({ text, media }: TelegramText): string {
   if (!media || media.type === "webpage") return text;
-  return [`[${MEDIA[media.type] ?? "Xabar"}: Telegram'da oching]`, text].filter(Boolean).join("\n");
+  return [`[${MEDIA[media.type] ?? "Xabar"}${ELSEWHERE}`, text].filter(Boolean).join("\n");
+}
+
+/** Puts the file in the place of the text that stands for it. Outside the queue of the chat, as it can take minutes. */
+function fetchFile(io: Server, client: TelegramClient, { ownerId, userId }: TelegramContact, source: TelegramText, id: string) {
+  const { media } = source;
+  if (!media) return;
+  const waiting = { id, type: MessageType.TEXT };
+  void inTurn(`files:${userId}`, async () => {
+    // Deleted or fetched in the meantime.
+    if ((await prisma.message.count({ where: waiting })) === 0) return;
+    const file = await saveFile(client, media);
+    if (!file) return;
+    const change = { ...file, text: source.text || null };
+    const { count } = await prisma.message.updateMany({ where: waiting, data: change });
+    if (count === 0) return void (await removeFile(file));
+    io.to(`user:${ownerId}`).emit("message:file", { id, chatId: userId, ...change });
+  }).catch((error) => console.error("[Telegram] Fayl olinmadi:", error));
+}
+
+/** Tries again what did not come: the server was stopped, the connection broke, or files did not come over yet. */
+export async function fetchFiles(io: Server, client: TelegramClient, contactId: string) {
+  const contact = await findContact(contactId);
+  if (!contact?.active) return;
+  const waiting = await prisma.telegramMessage.findMany({
+    where: {
+      contactId,
+      message: {
+        type: MessageType.TEXT,
+        OR: ["photo", "video", "voice", "audio", "document", "sticker"].map((kind) => ({ text: { startsWith: `[${MEDIA[kind]}${ELSEWHERE}` } }))
+      }
+    },
+    orderBy: { telegramId: "desc" },
+    take: 100,
+    include: { message: { select: { text: true } } }
+  });
+  if (waiting.length === 0) return;
+  const sources = await withTimeout(client.getMessages(inputPeer(contact), waiting.map((w) => w.telegramId)));
+  for (const source of sources) {
+    const link = waiting.find((w) => w.telegramId === source?.id);
+    // With another Telegram account the same number can belong to another message.
+    if (!source || !link || BigInt(source.chat.id) !== contact.telegramId || textOf(source) !== link.message.text) continue;
+    fetchFile(io, client, contact, source, link.messageId);
+  }
 }
 
 /** Telegram's time has whole seconds only; its growing numbers keep the order within one. */
@@ -180,7 +226,7 @@ const replySelect = {
 } as const;
 
 /** Saves a message from Telegram, also one the owner wrote on the phone. */
-async function receive(io: Server, contact: TelegramContact, source: TelegramText, { isRead = false, quiet = false } = {}) {
+async function receive(io: Server, client: TelegramClient, contact: TelegramContact, source: TelegramText, { isRead = false, quiet = false } = {}) {
   const text = source.isService ? "" : textOf(source);
   if (text) {
     const { ownerId, userId } = contact;
@@ -205,11 +251,12 @@ async function receive(io: Server, contact: TelegramContact, source: TelegramTex
         include: { replyTo: replySelect }
       });
       io.to(`user:${ownerId}`).emit("message:new", message);
+      fetchFile(io, client, contact, source, message.id);
       if (!source.isOutgoing && !isRead && !quiet && !isUserOnline(ownerId)) {
         const sender = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true, avatarUrl: true } });
         await sendPushToUser(ownerId, {
           title: sender?.displayName ?? "Telegram",
-          body: buildPushPreview(message),
+          body: buildPushPreview({ ...message, text: text.replace(/^\[([^\]:]+): Telegram'da oching\]/, "$1") }),
           avatarUrl: sender?.avatarUrl,
           data: { kind: "message", senderId, messageId: message.id }
         }).catch((error) => console.error("[Telegram] Push yuborilmadi:", error));
@@ -252,7 +299,7 @@ export async function fetchMissed(io: Server, client: TelegramClient, contactId:
       for (const [i, message] of missed.reverse().entries()) {
         const isRead = !message.isOutgoing && message.id <= dialog.lastReadIngoing;
         // One notification for all of them.
-        await receive(io, contact, message, { isRead, quiet: i < missed.length - 1 });
+        await receive(io, client, contact, message, { isRead, quiet: i < missed.length - 1 });
       }
     }
     await markRead(io, contact, dialog.lastReadOutgoing, true);
@@ -271,7 +318,7 @@ export function listen(io: Server, ownerId: string, client: TelegramClient) {
     })().catch((error) => console.error("[Telegram] Xabar qabul qilinmadi:", error));
 
   client.onNewMessage.add((message) => {
-    if (message.chat.type === "user") about(message.chat.id, (contact) => receive(io, contact, message));
+    if (message.chat.type === "user") about(message.chat.id, (contact) => receive(io, client, contact, message));
   });
   client.onHistoryRead.add((update: HistoryReadUpdate) => {
     // Groups and channels have ids below zero.

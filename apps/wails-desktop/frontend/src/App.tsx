@@ -158,7 +158,7 @@ import { ReminderCallCard } from "./components/call/ReminderCallCard";
 import { SettingsModal } from "./components/settings/SettingsModal";
 import { DevBridge } from "./components/dev/DevBridge";
 import { groupAlbums } from "./utils/albums";
-import { isImageFile } from "./utils/messageUtils";
+import { isImageFile, isSticker } from "./utils/messageUtils";
 import { RightPanel } from "./components/chat/RightPanel";
 import { BurgerMenu } from "./components/navigation/BurgerMenu";
 import {
@@ -470,7 +470,7 @@ function App() {
   const chatImages = useMemo(
     () =>
       (chatMode === "group" ? groupMessages : messages).flatMap((m) =>
-        m.type === "FILE" && isImageFile(m) ? [normalizeFileUrl(m.fileUrl) ?? ""] : [],
+        m.type === "FILE" && isImageFile(m) && !isSticker(m) ? [normalizeFileUrl(m.fileUrl) ?? ""] : [],
       ),
     [chatMode, groupMessages, messages],
   );

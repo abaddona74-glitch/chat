@@ -16,7 +16,7 @@ type GroupSocketHandlersOptions = {
   setGroupMessages: Dispatch<SetStateAction<GroupMessage[]>>;
   updateChatActivity: (chatId: string, timestamp?: string | number | undefined) => void;
   noteLastMessage: (chatId: string, message?: LastMessage | null) => void;
-  editLastMessage: (chatId: string, messageId: string, text?: string | null) => void;
+  editLastMessage: (chatId: string, messageId: string, change: Partial<LastMessage>) => void;
   forgetDeletedMessages: (messageIds: string[]) => boolean;
   fetchGroups: () => Promise<void>;
   currentUserIdRef: MutableRefObject<string>;
@@ -187,7 +187,7 @@ export function useGroupSocketHandlers({
       );
 
       socket.on("group:message:edited", (updated: GroupMessage) => {
-        editLastMessage(updated.groupId, updated.id, updated.text);
+        editLastMessage(updated.groupId, updated.id, { text: updated.text });
         setGroupMessages((prev) =>
           prev.map((m) =>
             m.id === updated.id

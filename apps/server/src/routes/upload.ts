@@ -9,7 +9,7 @@ import { authRequired } from "../middleware/auth.js";
 const uploadDir = path.resolve(process.cwd(), env.UPLOAD_DIR);
 fs.mkdirSync(uploadDir, { recursive: true });
 
-const BLOCKED_EXTENSIONS = new Set([
+export const BLOCKED_EXTENSIONS = new Set([
   ".exe", ".bat", ".cmd", ".sh", ".bash", ".vbs", ".vbe", ".msi", ".com", ".scr", ".pif",
   ".hta", ".cpl", ".jar", ".ps1", ".ps2", ".psc1", ".psc2", ".php", ".phtml", ".cgi"
 ]);

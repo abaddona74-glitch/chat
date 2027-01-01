@@ -80,6 +80,7 @@ export function bubbleClass(message: Message): string {
     const call = parseCallLogMessage(message.text);
     return call ? `bubble is-call${call.isMissed ? " missed" : ""}` : "bubble";
   }
+  if (message.type === "FILE" && isSticker(message)) return "bubble is-sticker";
   if (message.type === "FILE" && !isVideoFile(message) && !isMusicFile(message) && isImageFile(message)) {
     return captionOf(message) ? "bubble is-photo has-caption" : "bubble is-photo";
   }
@@ -132,6 +133,9 @@ export function isImageFile(message: FileInfo): boolean {
     ext ?? "",
   );
 }
+
+/** From Telegram; drawn without a bubble. */
+export const isSticker = (message: FileInfo) => !!message.fileMime?.endsWith(";sticker");
 
 export function isVideoFile(message: FileInfo): boolean {
   if (message.fileMime?.startsWith("video/")) return true;
@@ -397,6 +401,15 @@ export function renderMessage(
         messageId={message.id}
         voiceQueue={voiceQueue}
       />
+    );
+  }
+  if (isSticker(message)) {
+    const src = normalizeFileUrl(message.fileUrl) ?? "";
+    const label = message.fileName?.replace(/\.\w+$/, "") ?? "Stiker";
+    return isVideoFile(message) ? (
+      <video className="sticker" src={src} aria-label={label} autoPlay loop muted playsInline />
+    ) : (
+      <img className="sticker" src={src} alt={label} />
     );
   }
   if (isVideoFile(message)) {

@@ -1,5 +1,5 @@
 import type { LastMessage } from "../types";
-import { captionOf, isImageFile, isVideoFile, parseCallLogMessage } from "./messageUtils";
+import { captionOf, isImageFile, isSticker, isVideoFile, parseCallLogMessage } from "./messageUtils";
 
 const WEEKDAYS = ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"];
 
@@ -17,6 +17,7 @@ function contentOf(message: LastMessage): string {
   if (message.type === "VOICE") return "Ovozli xabar";
   if (message.type === "LOCATION") return "Joylashuv";
   if (message.type === "FILE") {
+    if (isSticker(message)) return message.fileName?.replace(/\.\w+$/, "") ?? "Stiker";
     const caption = plainText(captionOf(message));
     const kind = isImageFile(message) ? "Rasm" : isVideoFile(message) ? "Video" : "";
     if (caption) return `${kind || "Fayl"}: ${caption}`;

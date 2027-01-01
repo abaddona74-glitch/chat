@@ -24,10 +24,10 @@ export function useLastMessages() {
   );
 
   const editLastMessage = useCallback(
-    (chatId: string, messageId: string, text?: string | null) => {
+    (chatId: string, messageId: string, change: Partial<LastMessage>) => {
       const prev = lastMessagesRef.current;
       if (prev[chatId]?.id !== messageId) return;
-      commit({ ...prev, [chatId]: { ...prev[chatId], text } });
+      commit({ ...prev, [chatId]: { ...prev[chatId], ...change } });
     },
     [commit],
   );
